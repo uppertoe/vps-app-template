@@ -1,6 +1,7 @@
 # Copy this folder to apps/starterapp/ in the server repo, then pin the image
 # by digest (image: ghcr.io/OWNER/REPO:main@sha256:...). CI moves the "main"
-# tag with every build, and Renovate proposes each new digest.
+# tag with every build, and the server repo's Renovate proposes each new
+# digest. Renovate leaves this copy unpinned.
 services:
   starterapp:
     image: ghcr.io/OWNER/REPO:main

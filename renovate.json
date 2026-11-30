@@ -15,6 +15,11 @@
       "matchPackageNames": ["github.com/uppertoe/vps-app-kit", "uppertoe/vps-app-kit"],
       "matchUpdateTypes": ["minor", "major", "digest"],
       "automerge": false
+    },
+    {
+      "description": "deploy/ is copied to the server repo, which pins the app's image there. A pin here would change nothing that runs, and each merge would build a new image for Renovate to propose again.",
+      "matchFileNames": ["deploy/**"],
+      "enabled": false
     }
   ]
 }

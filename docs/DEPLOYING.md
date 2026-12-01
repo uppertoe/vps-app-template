@@ -50,12 +50,13 @@ These steps run in the server repo, as the scaffold's
    `renovate.json5`'s first-party list, add it there. Renovate then proposes
    each new digest of the `main` tag, CI in the server repo checks it, and
    Renovate merges it.
-4. **Turn on push to deploy.** In the app's repository, set `servers` in
-   `.github/workflows/ci.yml` to the server repo, and add the repository
-   secret `RENOVATE_DISPATCH_TOKEN` (the scaffold's `docs/04-server-repo.md`,
-   "Push to deploy for a first-party app", describes the token). Each push
-   to `main` then reaches the server in about fifteen minutes. Without
-   these, new images wait for Renovate's daily run.
+4. **Turn on push to deploy.** Add the repository secret
+   `RENOVATE_DISPATCH_TOKEN` to the app's repository
+   (`gh secret set RENOVATE_DISPATCH_TOKEN -R <owner>/<repo>`); the scaffold's
+   `docs/04-server-repo.md`, "Push to deploy for a first-party app",
+   describes the token. Each push to `main` then reaches every server that
+   runs the app in about fifteen minutes. Without it, new images wait for
+   Renovate's daily run.
 5. **Settings.** Copy `.env.example` to `apps/<name>/.env` on the server and
    fill it in. `PUBLIC_URL` is the app's address.
 6. **Roles.** Once the app is deployed, the sign-in service's admin pages

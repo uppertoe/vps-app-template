@@ -160,3 +160,5 @@ rm -- "$0"
 echo
 echo "The app is set up. Commit the result, then read AGENTS.md before adding features."
 echo "Run it locally with: make run"
+echo "When the app goes on a server, the platform owner turns on push to deploy with:"
+echo "  gh secret set RENOVATE_DISPATCH_TOKEN -R $owner/$repo"

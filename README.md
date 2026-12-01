@@ -87,7 +87,9 @@ improvements to the template do not reach an existing app.
 
 CI publishes the image on every push to `main`. The platform owner puts it
 on the server; `docs/DEPLOYING.md` sets out what you send them and what they
-do with it.
+do with it. Once the app is on the server and push to deploy is turned on,
+each push to `main` reaches the server in about fifteen minutes, with no one
+merging by hand.
 
 ## Data class
 

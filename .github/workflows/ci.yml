@@ -16,3 +16,12 @@ jobs:
       packages: write
       id-token: write
       attestations: write
+    with:
+      # The server repos that run this app (owner/name, space-separated),
+      # such as "anaes-data-lab/rch-server-image". The platform owner fills
+      # this in when the app goes on a server. With the token below, each
+      # published image reaches those servers in minutes; empty, they pick
+      # it up at Renovate's daily run.
+      servers: ""
+    secrets:
+      RENOVATE_DISPATCH_TOKEN: ${{ secrets.RENOVATE_DISPATCH_TOKEN }}

@@ -48,13 +48,20 @@ These steps run in the server repo, as the scaffold's
    is and never edited in the server repo.
 3. **Let Renovate follow it.** If the image is outside the namespaces in
    `renovate.json5`'s first-party list, add it there. Renovate then proposes
-   each new digest of the `main` tag, and CI in the server repo checks it.
-4. **Settings.** Copy `.env.example` to `apps/<name>/.env` on the server and
+   each new digest of the `main` tag, CI in the server repo checks it, and
+   Renovate merges it.
+4. **Turn on push to deploy.** In the app's repository, set `servers` in
+   `.github/workflows/ci.yml` to the server repo, and add the repository
+   secret `RENOVATE_DISPATCH_TOKEN` (the scaffold's `docs/04-server-repo.md`,
+   "Push to deploy for a first-party app", describes the token). Each push
+   to `main` then reaches the server in about fifteen minutes. Without
+   these, new images wait for Renovate's daily run.
+5. **Settings.** Copy `.env.example` to `apps/<name>/.env` on the server and
    fill it in. `PUBLIC_URL` is the app's address.
-5. **Roles.** Once the app is deployed, the sign-in service's admin pages
+6. **Roles.** Once the app is deployed, the sign-in service's admin pages
    list it with the roles from its snippet. Give each role to the people the
    author named: a domain group, a list or named people.
-6. **Group members.** If `app.yaml` lists groups under `members`, the
+7. **Group members.** If `app.yaml` lists groups under `members`, the
    app reads those groups' members from the gateway. Add the app to
    `MEMBER_READERS` in `apps/auth/.env` (`<name>=<group>,<group>`), set
    `MEMBER_READER_TOKEN_<NAME>` there to a new token
@@ -65,11 +72,11 @@ These steps run in the server repo, as the scaffold's
    `.caddy` file; never add the app to `auth_proxy`, and never publish port
    8081. After deploying, `docker compose exec <name> /app -members <group>`
    shows what the app receives.
-7. **Backups.** If the app holds anything worth keeping, copy
+8. **Backups.** If the app holds anything worth keeping, copy
    `backup.env.example` to `backup/services/<name>.env`, set its password,
    and run the backup playbook. The backup copies the hourly snapshot in
    `/data/snapshot`, never the live database.
-8. **DNS and deploy.** Point `<subdomain>.<domain>` at the server, commit,
+9. **DNS and deploy.** Point `<subdomain>.<domain>` at the server, commit,
    and run `./deploy`.
 
 ### Checking the image's provenance

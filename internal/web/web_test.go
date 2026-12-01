@@ -174,3 +174,12 @@ func TestOversizedBodyRefused(t *testing.T) {
 		t.Fatal("an oversized note was saved")
 	}
 }
+
+// Signing out and back in returns to the app, not the gateway's welcome page.
+func TestSignOutReturnsHere(t *testing.T) {
+	h := newServer(t, Site{})
+	want := `href="https://auth.example.org/logout?rd=` + url.QueryEscape(origin+"/") + `"`
+	if body := get(h, "/notes", "a@example.org", "user").Body.String(); !strings.Contains(body, want) {
+		t.Errorf("the sign-out link does not carry the app's address; want %s", want)
+	}
+}

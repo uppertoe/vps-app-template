@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"net/url"
 
 	"github.com/uppertoe/vps-app-kit/access"
 	"github.com/uppertoe/vps-app-kit/assets"
@@ -66,7 +67,11 @@ type Site struct {
 	ContactEmail     string
 	HealthUnattested bool
 	AuthURL          string
-	AdminRole        string
+	// SignOutURL is the gateway's sign-out page, carrying this app's home
+	// page as rd, so that signing in again returns here rather than to the
+	// gateway's welcome page. New sets it from AuthURL and PUBLIC_URL.
+	SignOutURL string
+	AdminRole  string
 	// DataClass is app.yaml's data_class: none, personal or health.
 	DataClass string
 }
@@ -87,6 +92,11 @@ func New(d Deps) (*Server, error) {
 		d.Log = slog.Default()
 	}
 	d.Site.AdminRole = AdminRole
+	if d.Site.AuthURL != "" && d.Config.PublicURL != "" {
+		d.Site.SignOutURL = d.Site.AuthURL + "/logout?rd=" + url.QueryEscape(d.Config.PublicURL+"/")
+	} else if d.Site.AuthURL != "" {
+		d.Site.SignOutURL = d.Site.AuthURL + "/logout"
+	}
 	s := &Server{cfg: d.Config, store: d.Store, log: d.Log, http: d.HTTP, mail: d.Mail, members: d.Members,
 		static: static, brand: brandSet, site: d.Site}
 	s.pages, err = parsePages(s)

@@ -46,9 +46,11 @@ the usual changes; follow the nearest one.
   nothing more: `x-text="remaining"`, `x-on:click="toggle"`. Expressions such
   as `x-on:click="open = !open"` do not run under the CSP; add a method.
 - Never use `x-html`. Use `x-text`.
-- No inline styles: no `style=` attributes and no `<style>` blocks. Add a
-  class to `internal/web/static/app.css`. Colours and fonts come from
-  `brand/brand.css`.
+- No inline styles: no `style=` attributes and no `<style>` blocks. Build
+  pages from the elements in `docs/DESIGN.md`, and add a class to
+  `internal/web/static/app.css` only for something they do not cover.
+  Colours come from the palette in `brand/brand.yaml`: change it there and
+  run `make generate`, never `brand/brand.css` by hand.
 - Never load anything from another site: no CDN scripts, fonts or images.
   Third-party JavaScript is vendored under `static/js/vendor/` and recorded,
   with its hash, in `static/js/VENDOR.json`.

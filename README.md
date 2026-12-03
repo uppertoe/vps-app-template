@@ -48,7 +48,7 @@ image locally, and Python with Playwright only to run the browser check.
 | `internal/web/server.go` | Every route, each with its access level |
 | `internal/web/templates/`, `static/` | Pages, styles and Alpine components |
 | `internal/store/` | SQLite access and numbered migrations |
-| `brand/` | Logo, icons, colours and fonts; a neutral brand fills every slot |
+| `brand/` | Logo, icons, the palette and fonts; a default brand fills every slot (see docs/DESIGN.md) |
 | `deploy/apps/<name>/` | The folder to copy into the server repo; the `.caddy` file is generated |
 | `design-docs/` | Pages for the design docs site; `connections.md` is generated |
 | `compliance/` | Where a health app records that its safeguards are in place |

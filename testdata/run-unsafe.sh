@@ -47,6 +47,12 @@ for dir in "$root"/testdata/unsafe/*/; do
   copy="$work/$name"
   cp -R "$base" "$copy"
   (cd "$copy" && bash "$dir/apply.sh")
+  # A variant whose pattern no longer matches changes nothing and would pass
+  # for the wrong reason; say so instead.
+  if [[ -z "$(cd "$copy" && git status --porcelain)" ]]; then
+    echo "FAIL $name: apply.sh changed nothing; its pattern no longer matches the template"; failed=1
+    rm -rf "$copy"; continue
+  fi
   set +e
   (cd "$copy" && "$KITLINT" all -base HEAD . >"$work/$name.txt" 2>&1)
   rc=$?

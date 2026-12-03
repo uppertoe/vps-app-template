@@ -1,5 +1,10 @@
 {{define "content"}}
-<h1>{{.Site.Title}}</h1>
-<p class="lede">Replace this page with a short description of what the app helps people do.</p>
-<p><a class="button" href="/notes">Sign in to see the shared notes</a></p>
+<div class="page-head">
+  <div>
+    <h1>{{.Site.Title}}</h1>
+    <p class="lede">Replace this page with a short description of what the app helps people do.</p>
+    <p class="actions"><a class="button button--primary" href="/notes">Sign in to see the shared notes{{template "icon-arrow"}}</a></p>
+  </div>
+  {{template "shapes-wide" "shapes--large"}}
+</div>
 {{end}}

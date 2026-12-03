@@ -1,14 +1,20 @@
 {{define "note-list"}}
 <section id="note-list" aria-live="polite">
-  {{with .Data.Error}}<p class="error" role="alert">{{.}}</p>{{end}}
+  {{with .Data.Error}}<div class="message message--danger error" role="alert">{{template "icon-alert"}}<p>{{.}}</p></div>{{end}}
   {{if .Data.Notes}}
-  <ul class="notes">
+  <ol class="notes">
     {{range .Data.Notes}}
-    <li class="card"><p>{{.Body}}</p><p class="hint">Saved {{date .CreatedAt}}</p></li>
+    <li><div><p class="note-body">{{.Body}}</p><p class="hint">Saved {{date .CreatedAt}}</p></div></li>
     {{end}}
-  </ul>
+  </ol>
   {{else}}
-  <p class="hint">No notes have been saved yet.</p>
+  <div class="empty">
+    {{template "shapes" ""}}
+    <div>
+      <p class="empty-title">No notes have been saved yet.</p>
+      <p class="hint">The first note you save is listed here for everyone who can sign in.</p>
+    </div>
+  </div>
   {{end}}
 </section>
 {{end}}

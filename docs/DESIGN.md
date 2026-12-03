@@ -1,0 +1,78 @@
+# Design
+
+The app's look is bold type, a highlighter and shapes cut from a five-colour
+palette. The stylesheet (`internal/web/static/app.css`) provides every
+element below, so a new page is built from these classes rather than new
+styles. Run `make run` and open `/elements` to see each one in the current
+palette, in light and dark.
+
+## The palette
+
+The palette lives in `brand/brand.yaml`. Paste a link from
+[Coolors](https://coolors.co), or list five hex values, then run
+`make generate`. The generator writes `brand/brand.css` and prints any colour
+it changed. A colour that carries text is darkened in light mode (and
+lightened in dark mode) until its text reaches 4.5:1, and the stylesheet's
+opening comment lists the same changes. CI fails if `brand.css` does not
+match `brand.yaml`.
+
+Each colour has a role. The lead colour (set by `lead`, 1 by default) is the
+main colour: the strip along the top of the masthead, the primary button and
+the footer. The next colour is the highlight: the marked word in a heading,
+the current page in the menu and the focus ring. The other three are accents
+for numbered items, stickers and the illustrations. Apps that share a
+palette can each lead with a different colour, so that people can tell them
+apart at a glance.
+
+Text is the palette's darkest colour when that is dark enough for body text,
+and a near-black otherwise. Green, amber and red are fixed for states
+(approved, waiting, declined, errors), so a red palette never reads as an
+error. Set `dark_mode: false` to keep the app light on every device.
+
+The logo and icons in `brand/` are separate files with fixed colours.
+Replace them with the organisation's own, or redraw the default mark in the
+new palette.
+
+## Type
+
+Headings use Unbounded, and body text uses Atkinson Hyperlegible Next, which
+was designed for readers with low vision. Both are self-hosted in
+`brand/fonts/` under the SIL Open Font License. Each page has one `h1`; wrap
+one word of it in `<span class="hl">` to give it the highlighter.
+
+## Elements
+
+| Element | Markup | Use it for |
+|---|---|---|
+| Primary button | `button button--primary` | The one main action on a screen. It alone carries the shadow. |
+| Button | `button` | Other actions, such as Clear or Back. |
+| Quiet button | `button button--quiet` | Cancel, and actions that leave the page as it was. |
+| Delete button | `button button--danger`; `button--danger-solid` inside a dialog | Anything that removes data. Always red. |
+| Badge | `badge`, `badge--strong`, `badge--success`, `--warning`, `--danger` | Roles, and the state of a record. |
+| Sticker | `<p class="sticker"><span class="sticker-number">2</span>new</p>` | Genuine news only, such as a count of new items. |
+| Field | `field`, with `label` and an input; `aria-invalid="true"` and `field-error` for an error | Every form input. An error says what is wrong and what to do. |
+| Segmented choice | `segmented` around labelled radio buttons | One of two to four options. |
+| Checkbox and switch | `check`; `switch` with `<span class="switch-track">` | A yes or no in a form; a setting that takes effect at once. |
+| Message | `message`, `message--success`, `message--danger` | The result of an action. Say what has and has not happened. |
+| Tabs | `<ul class="tabs">` of links, the current one with `aria-current="page"` | Views of one list, each at its own address. |
+| Panel and card | `panel` (tinted); `card` (bordered) | A panel holds the page's main form; a card holds a summary. |
+| List | `<ol class="notes">` | Records, numbered and coloured in turn. |
+| Table | `table-wrap` around a `table`; `num` for figures | Records with several facts each, in fixed columns. |
+| Empty state | `empty` with `{{template "shapes" ""}}` | A list with nothing in it yet. |
+| Loading | `placeholder` | Content that htmx is still fetching. |
+| Dialog | `<dialog class="dialog" x-ref="dialog">` inside `x-data="confirm"` | Asking before something that cannot be undone. |
+| Illustrations | `{{template "shapes" ""}}`, `{{template "shapes-wide" ""}}`, plus `shapes--large` or `shapes--tumbled` | Empty pages, error pages and the home page. |
+| Icons | `{{template "icon-arrow"}}`, `icon-check`, `icon-alert`, `icon-info`, `icon-menu` | Inside buttons and messages; they take the text colour. |
+
+## Motion
+
+The primary button lifts on hover and presses into its shadow when clicked,
+and the sticker tilts on hover. Loading placeholders pulse. People who ask
+their device for reduced motion get none of this.
+
+## Phones
+
+Every control is at least 44 pixels high. The menu folds into a Menu
+button, the main form's buttons run the full width, and decorative shapes
+beside a heading are hidden. The browser check (`e2e/browser_check.py`)
+opens every page at 390 pixels wide and fails if any page scrolls sideways.

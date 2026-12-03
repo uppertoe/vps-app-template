@@ -99,11 +99,22 @@ the usual changes; follow the nearest one.
   `app.yaml`. A service that sends the app deliveries uses an
   `access.Webhook` route and the kit's `webhook` package. `docs/RECIPES.md`
   shows each.
-- Secrets live in `.env` on the server, never in code, `app.yaml`, the design
-  docs or a commit. Add the setting's name to
-  `deploy/apps/starterapp/.env.example` with the value `CHANGE_ME`.
+- Secrets live in the server's encrypted settings file, never in code,
+  `app.yaml`, the design docs or a commit to this repository. Add the
+  setting's name to `deploy/apps/starterapp/.env.example` with the value
+  `CHANGE_ME`.
 - Never run other programs (`os/exec`, `os.StartProcess`) or load code at run
   time (`plugin`).
+
+## Anything on the server
+
+Setting a value on the server, checking a deploy, or running a command there
+follows the scaffold's guide, "Working on a server"
+(`scaffold/docs/16-working-on-a-server.md` in the server repo, or
+https://github.com/uppertoe/vps-base-template/blob/main/docs/16-working-on-a-server.md). Read it before touching a server. Never edit a `.env` file on the box,
+never run `docker compose` there, and never put a password or token in a
+command line, because the server's audit log records every command's
+arguments.
 
 ## Logging
 

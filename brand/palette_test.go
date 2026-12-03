@@ -1,0 +1,79 @@
+package brand
+
+import (
+	"bytes"
+	"fmt"
+	"io/fs"
+	"testing"
+)
+
+// brand.css must be what make generate writes from brand.yaml today.
+func TestCSSIsCurrent(t *testing.T) {
+	want, _, err := GenerateCSS(brandYAML)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := fs.ReadFile(files, "brand.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, want) {
+		t.Fatal("brand/brand.css differs from brand.yaml's palette; run make generate and commit the result")
+	}
+}
+
+// Every palette, whatever its colours, must give readable text in both
+// modes, with every colour leading in turn.
+func TestEveryPaletteIsReadable(t *testing.T) {
+	palettes := []string{
+		"https://coolors.co/2a9d8f-e9c46a-f4a261-e76f51-264653",
+		"https://coolors.co/1982c4-ffca3a-ff595e-8ac926-6a4c93",
+		"https://coolors.co/ffadad-ffd6a5-fdffb6-caffbf-9bf6ff", // pastels only
+		"https://coolors.co/000000-14213d-fca311-e5e5e5-ffffff",
+		"https://coolors.co/03071e-370617-6a040f-9d0208-d00000", // dark reds only
+		"https://coolors.co/ffffff-fefefe-fdfdfd-fcfcfc-fbfbfb", // all white
+		"https://coolors.co/39ff14-ff00ff-00ffff-ffff00-ff6700", // neon
+		"808080 7f7f7f 818181 7e7e7e 828282",                    // mid greys
+	}
+	for _, p := range palettes {
+		colours, err := ParsePalette(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for lead := 1; lead <= 5; lead++ {
+			th, err := Derive(colours, lead)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for mode, tokens := range map[string][]Token{"light": th.Light, "dark": th.Dark} {
+				for _, pair := range TextPairs(tokens) {
+					if c := Contrast(pair[0], pair[1]); c < MinText {
+						t.Errorf("%s lead %d %s: %s on %s is %.2f:1", p, lead, mode, pair[0], pair[1], c)
+					}
+				}
+			}
+			v := map[string]string{}
+			for _, tk := range th.Dark {
+				v[tk.Name] = tk.Value
+			}
+			for _, n := range []string{"primary", "highlight", "accent-1", "accent-2", "accent-3"} {
+				if c := Contrast(v[n], v["ground"]); c < minFill {
+					t.Errorf("%s lead %d dark: %s does not stand out from the page (%.2f:1)", p, lead, n, c)
+				}
+			}
+		}
+	}
+}
+
+func TestPaletteNeedsFiveColours(t *testing.T) {
+	if _, err := ParsePalette("https://coolors.co/2a9d8f-e9c46a"); err == nil {
+		t.Fatal("two colours accepted")
+	}
+	got, _ := ParsePalette("#2A9D8F, e9c46a; f4a261 e76f51 264653 ffffff")
+	if fmt.Sprint(got) != "[#2a9d8f #e9c46a #f4a261 #e76f51 #264653]" {
+		t.Fatalf("parsed %v", got)
+	}
+	if _, err := Derive(got, 6); err == nil {
+		t.Fatal("lead 6 accepted")
+	}
+}

@@ -8,24 +8,26 @@
 <link rel="icon" href="{{brand "icon-32.png"}}" sizes="32x32">
 <link rel="icon" href="{{brand "icon.svg"}}" type="image/svg+xml">
 <link rel="apple-touch-icon" href="{{brand "icon-180.png"}}">
+<link rel="preload" href="{{brand "fonts/unbounded.woff2"}}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{brand "fonts/atkinson-hyperlegible-next.woff2"}}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{brand "brand.css"}}">
 <link rel="stylesheet" href="{{asset "app.css"}}">
 <script src="{{asset "js/app.js"}}" defer></script>
 <script src="{{asset "js/vendor/htmx.min.js"}}" defer></script>
 <script src="{{asset "js/vendor/alpine-csp.min.js"}}" defer></script>
 </head>
-<body>
+<body class="layout">
 {{if .Site.HealthUnattested}}
 <div class="banner" role="alert">This is a prototype. It is not approved to hold real patient information, so please do not enter any.</div>
 {{end}}
 <header class="masthead">
-  <a class="masthead-name" href="/"><img src="{{brand "logo.svg"}}" alt="" width="28" height="28"> {{.Site.Title}}</a>
+  <a class="masthead-name" href="/"><img src="{{brand "logo.svg"}}" alt="" width="32" height="32"> {{.Site.Title}}</a>
   {{if .SignedIn}}
-  <nav class="masthead-nav" x-data="menu">
-    <button type="button" class="menu-button" x-on:click="toggle" x-bind:aria-expanded="expanded">Menu</button>
+  <nav class="masthead-nav" aria-label="Main" x-data="menu">
+    <button type="button" class="menu-button" x-on:click="toggle" x-bind:aria-expanded="expanded">{{template "icon-menu"}}Menu</button>
     <ul class="menu" x-bind:class="menuClass">
-      <li><a href="/notes">Shared notes</a></li>
-      {{if .Identity.HasRole .Site.AdminRole}}<li><a href="/admin">Administration</a></li>{{end}}
+      <li><a href="/notes"{{if eq .Path "/notes"}} aria-current="page"{{end}}>Shared notes</a></li>
+      {{if .Identity.HasRole .Site.AdminRole}}<li><a href="/admin"{{if eq .Path "/admin"}} aria-current="page"{{end}}>Administration</a></li>{{end}}
       <li><a href="{{.Site.SignOutURL}}">Sign out</a></li>
     </ul>
   </nav>

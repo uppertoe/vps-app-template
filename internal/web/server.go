@@ -121,6 +121,8 @@ func (s *Server) Routes() *router.Router {
 
 	rt.HandleFunc("GET /admin", access.Role(AdminRole), s.admin)
 
+	s.devRoutes(rt)
+
 	return rt
 }
 

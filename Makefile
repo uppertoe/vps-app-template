@@ -30,14 +30,16 @@ lint:
 	GOTOOLCHAIN=$$(go env GOVERSION) go run $(GOVULNCHECK) ./...
 	go run $(KIT)/cmd/kitlint@$(KIT_VERSION) all .
 
-# Regenerate the files built from the code and the manifest. Commit the
-# result; CI fails if these files differ from a fresh generation.
+# Regenerate the files built from the code, the manifest and the palette in
+# brand/brand.yaml. Commit the result; CI fails if these files differ from a
+# fresh generation.
 generate:
+	go run ./brand/gen
 	go run ./cmd/server -caddy > deploy/apps/starterapp/starterapp.caddy
 	go run ./cmd/server -connections > design-docs/connections.md
 
 check-generated: generate
-	git diff --exit-code -- deploy design-docs
+	git diff --exit-code -- deploy design-docs brand/brand.css
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/starterapp ./cmd/server

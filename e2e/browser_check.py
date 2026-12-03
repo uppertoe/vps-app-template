@@ -22,7 +22,11 @@ PAGES = [
     ("/privacy", None),
     ("/notes", "staff@example.org|user"),
     ("/admin", "staff@example.org|user,admin"),
+    ("/elements", None),
 ]
+# Pages that must refuse, and show the app's error page while doing so.
+REFUSED = {("/admin", "staff@example.org|user"): 403}
+PAGES += list(REFUSED)
 WIDTHS = [1280, 390]
 
 
@@ -51,11 +55,17 @@ def main():
                 page.on("requestfailed", lambda r: seen.append(f"request failed: {r.url} ({r.failure})"))
                 resp = page.goto(BASE + path)
                 page.wait_for_load_state("networkidle")
-                if resp is None or resp.status != 200:
+                want = REFUSED.get((path, identity), 200)
+                if resp is None or resp.status != want:
                     seen.append(f"status {resp.status if resp else 'none'}")
                 overflow = page.evaluate("document.documentElement.scrollWidth > window.innerWidth")
                 if overflow:
                     seen.append("the page scrolls sideways")
+                if want != 200:
+                    # The browser logs the page's own refusal; that is the point.
+                    seen = [s for s in seen if f"status of {want}" not in s]
+                    if not page.locator("main h1").count():
+                        seen.append("the refusal is not the app's error page")
                 problems += [f"{path} at {width}px: {s}" for s in seen]
                 ctx.close()
 
@@ -73,7 +83,11 @@ def main():
             problems.append(f"Alpine counter reads {counter!r}")
         page.click("form button[type=submit]")
         page.wait_for_selector("#note-list li:has-text('Hello')")
-        if page.input_value("#note-body") != "":
+        # The form clears on htmx's after-request event, which follows the
+        # swap; wait for it, or the next fill races the clearing.
+        try:
+            page.wait_for_function("document.querySelector('#note-body').value === ''", timeout=5000)
+        except Exception:
             problems.append("the form was not cleared after saving")
         if page.url != BASE + "/notes":
             problems.append(f"htmx did not handle the form; the page moved to {page.url}")

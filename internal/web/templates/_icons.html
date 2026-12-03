@@ -1,0 +1,9 @@
+{{/* Icons and the illustration set, shared by every page. Icons take the
+     text colour; the shapes take the palette (see docs/DESIGN.md). */}}
+{{define "icon-arrow"}}<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>{{end}}
+{{define "icon-menu"}}<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>{{end}}
+{{define "icon-check"}}<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>{{end}}
+{{define "icon-alert"}}<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>{{end}}
+{{define "icon-info"}}<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>{{end}}
+{{define "shapes"}}<div class="shapes {{.}}" aria-hidden="true"><span></span><span></span><span></span><span></span></div>{{end}}
+{{define "shapes-wide"}}<div class="shapes shapes--wide {{.}}" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>{{end}}

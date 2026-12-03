@@ -1,0 +1,126 @@
+{{define "content"}}
+{{/* Every element in app.css, for checking a palette or a change to the
+     styles. Served at /elements in a development build only. The names
+     and notes are made up. */}}
+<div class="page-head">
+  <div>
+    <h1>The <span class="hl">kit</span>, piece by piece</h1>
+    <p class="lede">Every element the app's stylesheet provides, in the current palette. docs/DESIGN.md says when to use each one.</p>
+  </div>
+  <p class="sticker"><span class="sticker-number">2</span>new this week</p>
+</div>
+<div class="stack">
+  <section>
+    <h2>Buttons</h2>
+    <div class="actions">
+      <button type="button" class="button button--primary">Save the note{{template "icon-arrow"}}</button>
+      <button type="button" class="button">Clear</button>
+      <button type="button" class="button button--quiet">Cancel</button>
+      <button type="button" class="button button--danger">Delete the note</button>
+    </div>
+  </section>
+  <section>
+    <h2>Badges</h2>
+    <p class="actions">
+      <span class="badge badge--strong">Admin</span>
+      <span class="badge">Registrar</span>
+      <span class="badge badge--success">Approved</span>
+      <span class="badge badge--warning">Waiting</span>
+      <span class="badge badge--danger">Declined</span>
+    </p>
+  </section>
+  <section class="card">
+    <h2>Fields</h2>
+    <div class="field">
+      <label for="el-theatre">Theatre</label>
+      <input id="el-theatre" type="text" value="Theatre 4">
+    </div>
+    <div class="field">
+      <label for="el-date">Date of the list</label>
+      <input id="el-date" type="text" value="31/02/2026" aria-invalid="true" aria-describedby="el-date-error">
+      <p id="el-date-error" class="field-error">{{template "icon-alert"}}February has only 28 days in 2026. Please check the date.</p>
+    </div>
+    <div class="field">
+      <label for="el-site">Site</label>
+      <select id="el-site"><option>Main theatres</option><option>Day surgery</option></select>
+    </div>
+    <fieldset>
+      <legend>Who can see this note</legend>
+      <div class="segmented">
+        <label><input type="radio" name="el-vis" checked>Everyone</label>
+        <label><input type="radio" name="el-vis">Consultants</label>
+        <label><input type="radio" name="el-vis">Only me</label>
+      </div>
+    </fieldset>
+    <label class="check"><input type="checkbox" checked>Email me when someone replies</label>
+    <label class="switch"><input type="checkbox" role="switch" checked><span class="switch-track"></span>Pin to the top of the list</label>
+  </section>
+  <section>
+    <h2>Messages</h2>
+    <div class="message message--success" role="status">{{template "icon-check"}}<p><strong>The note has been saved.</strong> Everyone who signs in can now read it.</p></div>
+    <div class="message message--danger">{{template "icon-alert"}}<p><strong>We have not saved the note.</strong> If the problem continues, you can contact us for assistance.</p></div>
+    <div class="message">{{template "icon-info"}}<p>Notes older than a year are archived on 1 January.</p></div>
+  </section>
+  <section>
+    <h2>Tabs</h2>
+    <ul class="tabs">
+      <li><a href="/elements" aria-current="page">This week</a></li>
+      <li><a href="/elements">Earlier</a></li>
+      <li><a href="/elements">Archived</a></li>
+    </ul>
+    <h2>Loading</h2>
+    <div class="placeholder" aria-hidden="true"><span></span><div class="placeholder-lines"><span></span><span></span></div></div>
+  </section>
+  <section>
+    <h2>Empty state</h2>
+    <div class="empty">
+      {{template "shapes" ""}}
+      <div>
+        <p class="empty-title">No notes have been saved yet.</p>
+        <p class="hint">The first note you save is listed here for everyone who can sign in.</p>
+      </div>
+    </div>
+  </section>
+  <section>
+    <h2>List</h2>
+    <ol class="notes">
+      <li><div><p class="note-body">The new block trolley is in bay 2. Please return it there after each list.</p><p class="hint">Saved 2 December 2026, 9:14 am</p></div></li>
+      <li><div><p class="note-body">Registrar teaching is in the seminar room this Thursday at 7.30.</p><p class="hint">Saved 1 December 2026, 4:02 pm</p></div></li>
+      <li><div><p class="note-body">Theatre 4 list moves to the afternoon on Friday.</p><p class="hint">Saved 30 November 2026, 11:40 am</p></div></li>
+    </ol>
+  </section>
+  <section>
+    <h2>Table</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col" class="num">Last signed in</th></tr></thead>
+        <tbody>
+          <tr><td>Ana Ruiz</td><td>Admin</td><td class="num">3 Dec 2026</td></tr>
+          <tr><td>Sam Okafor</td><td>Registrar</td><td class="num">28 Nov 2026</td></tr>
+          <tr><td>Lee Chen</td><td>Consultant</td><td class="num">Never</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <section x-data="confirm">
+    <h2>Dialog</h2>
+    <button type="button" class="button button--danger" x-on:click="ask">Delete the note</button>
+    <dialog class="dialog" x-ref="dialog" aria-labelledby="el-dialog-title">
+      <h2 id="el-dialog-title">Delete this note?</h2>
+      <p>Everyone loses access to the note at once. A deleted note cannot be restored.</p>
+      <div class="actions actions--end">
+        <button type="button" class="button" x-on:click="cancel">Keep the note</button>
+        <button type="button" class="button button--danger-solid" x-on:click="cancel">Delete the note</button>
+      </div>
+    </dialog>
+  </section>
+  <section>
+    <h2>Illustrations</h2>
+    <div class="actions">
+      {{template "shapes" ""}}
+      {{template "shapes-wide" ""}}
+      {{template "shapes" "shapes--tumbled"}}
+    </div>
+  </section>
+</div>
+{{end}}

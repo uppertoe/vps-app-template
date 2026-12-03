@@ -37,4 +37,13 @@ document.addEventListener("alpine:init", () => {
       if (event.detail && event.detail.successful) { this.text = ""; }
     },
   }));
+
+  // A dialog that asks before something that cannot be undone. A button
+  // with x-on:click="ask" opens the <dialog x-ref="dialog"> inside the
+  // component, and x-on:click="cancel" closes it. The confirming button is
+  // an ordinary submit button in a form inside the dialog.
+  Alpine.data("confirm", () => ({
+    ask() { this.$refs.dialog.showModal(); },
+    cancel() { this.$refs.dialog.close(); },
+  }));
 });

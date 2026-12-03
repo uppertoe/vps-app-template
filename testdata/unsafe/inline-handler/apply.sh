@@ -1,1 +1,1 @@
-perl -0pi -e 's{<a class="button" }{<a class="button" onclick="go()" }' internal/web/templates/home.html
+perl -0pi -e 's{<a class="button button--primary" }{<a class="button button--primary" onclick="go()" }' internal/web/templates/home.html

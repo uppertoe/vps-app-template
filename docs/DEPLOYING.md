@@ -34,7 +34,9 @@ on the server by the platform owner, or handed over in person.
 ## What the platform owner does
 
 These steps run in the server repo, as the scaffold's
-`docs/04-server-repo.md` describes.
+`docs/04-server-repo.md` describes. The scaffold's
+`docs/16-working-on-a-server.md` covers settings and one-off commands on the
+server in detail (https://github.com/uppertoe/vps-base-template/blob/main/docs/16-working-on-a-server.md).
 
 1. **Add the app.** Copy `deploy/apps/<name>/` from the app's repository to
    `apps/<name>/`. Pin the image by digest:
@@ -57,28 +59,41 @@ These steps run in the server repo, as the scaffold's
    describes the token. Each push to `main` then reaches every server that
    runs the app in about fifteen minutes. Without it, new images wait for
    Renovate's daily run.
-5. **Settings.** Copy `.env.example` to `apps/<name>/.env` on the server and
-   fill it in. `PUBLIC_URL` is the app's address.
+5. **Settings.** Set each name from `.env.example` in the server repo's
+   encrypted file, `secrets/apps/<name>/.env.sops`, one at a time:
+   `printf '%s' "$VALUE" | bash scripts/set-app-secret.sh <name> <KEY>`, or
+   `--prompt` to type it unseen. `PUBLIC_URL` is the app's address. Nothing
+   is edited on the server: the deploy renders the file there.
 6. **Roles.** Once the app is deployed, the sign-in service's admin pages
    list it with the roles from its snippet. Give each role to the people the
    author named: a domain group, a list or named people.
 7. **Group members.** If `app.yaml` lists groups under `members`, the
-   app reads those groups' members from the gateway. Add the app to
-   `MEMBER_READERS` in `apps/auth/.env` (`<name>=<group>,<group>`), set
-   `MEMBER_READER_TOKEN_<NAME>` there to a new token
-   (`openssl rand -hex 32`; the name upper-cased, with `-` as `_`), and put
-   the same token in the app's `.env` as `GATEWAY_MEMBERS_TOKEN`, with
-   `GATEWAY_MEMBERS_URL=http://auth-members:8081`. The route renderer gives the app
-   a private network to the gateway from the `scaffold-members` line in its
-   `.caddy` file; never add the app to `auth_proxy`, and never publish port
-   8081. After deploying, `docker compose exec <name> /app -members <group>`
-   shows what the app receives.
-8. **Backups.** If the app holds anything worth keeping, copy
-   `backup.env.example` to `backup/services/<name>.env`, set its password,
-   and run the backup playbook. The backup copies the hourly snapshot in
-   `/data/snapshot`, never the live database.
-9. **DNS and deploy.** Point `<subdomain>.<domain>` at the server, commit,
-   and run `./deploy`.
+   app's snippet carries a `scaffold-members` line, and the route renderer
+   adds the app to the gateway's list of readers by itself. The only secret
+   is a token shared by the app and the gateway (the name upper-cased, with
+   `-` as `_`):
+
+   ```bash
+   T=$(openssl rand -hex 32)
+   printf '%s' "$T" | bash scripts/set-app-secret.sh auth MEMBER_READER_TOKEN_<NAME>
+   printf '%s' "$T" | bash scripts/set-app-secret.sh <name> GATEWAY_MEMBERS_TOKEN
+   unset T
+   ```
+
+   Set `GATEWAY_MEMBERS_URL=http://auth-members:8081` in the app's settings
+   the same way. The renderer also gives the app a private network to the
+   gateway; never add the app to `auth_proxy`, and never publish port 8081.
+   After deploying,
+   `sudo docker exec deploy-<name>-1 /app -members <group>` on the server's
+   admin alias shows what the app receives.
+8. **Backups.** If the app holds anything worth keeping, set the names from
+   `backup.env.example` with `set-app-secret.sh --backup <name> <KEY>`, which
+   writes `secrets/backup/services/<name>.env.sops`. The deploy installs it
+   for restic. The backup copies the hourly snapshot in `/data/snapshot`,
+   never the live database.
+9. **DNS and deploy.** Point `<subdomain>.<domain>` at the server, then
+   commit signed and push. The server deploys the push by itself; the guide
+   says how to tell the deploy has finished.
 
 ### Checking the image's provenance
 

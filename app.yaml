@@ -54,3 +54,5 @@ members: []
 libraries:
   - module: gopkg.in/yaml.v3
     purpose: Reads brand/brand.yaml
+  - module: github.com/uppertoe/vps-site-brands
+    purpose: The organisations' shared brand packs, which brand.yaml's pack names

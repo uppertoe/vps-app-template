@@ -71,7 +71,8 @@ func main() {
 		fatal(err)
 	}
 	site := web.Site{Title: m.Title, Organisation: b.Organisation, ContactEmail: b.ContactEmail,
-		HealthUnattested: app.HealthUnattested(m), DataClass: string(m.DataClass)}
+		HealthUnattested: app.HealthUnattested(m), DataClass: string(m.DataClass),
+		Pack: b.Pack, HeadingFont: b.HeadingFont()}
 
 	if *routes || *caddy {
 		// The route list needs no database or settings.

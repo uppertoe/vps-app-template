@@ -74,6 +74,12 @@ type Site struct {
 	AdminRole  string
 	// DataClass is app.yaml's data_class: none, personal or health.
 	DataClass string
+	// Pack is brand.yaml's pack, the organisation's shared brand, or empty
+	// when the app uses its own palette.
+	Pack string
+	// HeadingFont is the heading font's path under the brand files, for the
+	// layout's preload; empty when the headings use the body font.
+	HeadingFont string
 }
 
 // New builds the server. Store may be nil when only the route list is

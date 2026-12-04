@@ -14,6 +14,7 @@ The app is built with these third-party libraries, besides the platform's own ki
 | Library | What it is for |
 |---|---|
 | `gopkg.in/yaml.v3` | Reads brand/brand.yaml |
+| `github.com/uppertoe/vps-site-brands` | The organisations' shared brand packs, which brand.yaml's pack names |
 
 ## What leaves the server
 

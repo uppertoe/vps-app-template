@@ -3,6 +3,13 @@ organisation: Your organisation
 # Where people can ask about the app, shown in the footer and on error pages.
 contact_email: contact@example.org
 
+# The organisation's shared brand pack: rch, mch or neutral, from
+# github.com/uppertoe/vps-site-brands. A pack sets the palette, the heading
+# font and the header band, so that the app matches the organisation's
+# sites, and the palette and lead below are then not used. Leave it empty to
+# use the app's own palette. Run make generate after changing it.
+pack: ""
+
 # The app's five colours: paste a Coolors link (https://coolors.co) or list
 # five hex values. Then run make generate, which writes brand/brand.css and
 # says which colours it darkened or lightened to keep text readable.

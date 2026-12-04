@@ -34,6 +34,26 @@ the usual changes; follow the nearest one.
 - Never add routes under `/dev/`. That path is reserved for the local sign-in
   stand-in, which exists only in `make run`.
 
+### The same levels as the organisation's static sites
+
+The static sites name their access levels differently. When the author
+describes an app's pages in the sites' terms, use this table:
+
+| Static site | Kit level | Who gets in |
+|---|---|---|
+| public | `Public("reason")` | Anyone. |
+| protected | `UserOrNetwork()` | A person with the user role; a hospital computer that nobody has signed in to, when the gateway gives the user role to the hospital's network; or a card that holds the user role. |
+| signed_in | `Role("user")` | A person who has signed in, even on a hospital computer. A break-glass card is refused unless the route uses `CardRole`. |
+| emergency | `CardRole("name")` | A break-glass card holding that role, and anyone with an ordinary role. |
+
+The app learns what kind of reader it has from `gateway.From`: whether a
+person is named, and whether the request came with a card. It needs no
+reader header of the kind the static sites use.
+
+Apps do not save pages for offline use. If an app shows a person what they
+recently viewed, it keeps that list on the server, against the person's
+address, and never for a hospital network or a card, which name nobody.
+
 ## The page
 
 - Templates use `html/template`, which escapes every value. Never use
@@ -49,8 +69,11 @@ the usual changes; follow the nearest one.
 - No inline styles: no `style=` attributes and no `<style>` blocks. Build
   pages from the elements in `docs/DESIGN.md`, and add a class to
   `internal/web/static/app.css` only for something they do not cover.
-  Colours come from the palette in `brand/brand.yaml`: change it there and
-  run `make generate`, never `brand/brand.css` by hand.
+  Colours come from `brand/brand.yaml`: either an organisation's pack
+  (`pack: rch`, `mch` or `neutral`) or the app's own palette. Change it there
+  and run `make generate`, never `brand/brand.css` by hand. Before choosing,
+  ask the author which organisation the app belongs to; if it is one with a
+  pack, use the pack, and otherwise leave `pack` empty.
 - Never load anything from another site: no CDN scripts, fonts or images.
   Third-party JavaScript is vendored under `static/js/vendor/` and recorded,
   with its hash, in `static/js/VENDOR.json`.

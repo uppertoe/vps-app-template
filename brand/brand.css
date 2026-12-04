@@ -50,12 +50,16 @@
   --brand-success-ink: #14532d;
   --brand-success-tint: #e3f4ea;
   --brand-warning: #b7791f;
-  --brand-warning-ink: #6b4300;
+  --brand-warning-ink: #4a2f00;
   --brand-warning-tint: #fff3d1;
   --brand-danger: #b42318;
   --brand-on-danger: #ffffff;
   --brand-danger-ink: #7f1d1d;
   --brand-danger-tint: #fde4e4;
+  --brand-band: #238376;
+  --brand-on-band: #ffffff;
+  --brand-motif: none;
+  --brand-line: #238376;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -91,5 +95,9 @@
     --brand-on-danger: #1a0505;
     --brand-danger-ink: #fecaca;
     --brand-danger-tint: #3d1414;
+    --brand-band: #2a9d8f;
+    --brand-on-band: #0f1c21;
+    --brand-motif: none;
+    --brand-line: #2a9d8f;
   }
 }

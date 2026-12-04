@@ -4,3 +4,7 @@ Font License; the licences are beside them. To use other fonts, put the
 .woff2 files here and change the @font-face rules in brand/css.go. The CSP
 allows fonts only from the app itself, so a font from another site will not
 load.
+
+When brand.yaml names a pack, make generate copies the pack's heading font
+and its licence into pack/ here. Never edit pack/ by hand: make generate
+rewrites it.

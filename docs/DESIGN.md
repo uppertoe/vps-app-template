@@ -6,6 +6,21 @@ element below, so a new page is built from these classes rather than new
 styles. Run `make run` and open `/elements` to see each one in the current
 palette, in light and dark.
 
+## An organisation's pack
+
+An app that belongs to an organisation with a shared brand pack (RCH or MCH)
+names it with `pack:` in `brand/brand.yaml` and runs `make generate`. The
+pack comes from `github.com/uppertoe/vps-site-brands`, the same packs the
+organisation's static sites use. It sets the five colours, the heading font
+and the masthead, which becomes the pack's header band with its one motif
+and the line beneath it, so that the app looks like the organisation's
+sites. The generator copies the heading font into `brand/fonts/pack/`, and
+`brand.yaml`'s own palette and `lead` are then not used. A pack that does not
+exist stops `make generate`, and stops the app at start.
+
+Leave `pack` empty for an app with its own look; everything below then
+applies as written. `neutral` is the plain pack, with system headings.
+
 ## The palette
 
 The palette lives in `brand/brand.yaml`. Paste a link from
@@ -35,7 +50,7 @@ new palette.
 
 ## Type
 
-Headings use Unbounded, and body text uses Atkinson Hyperlegible Next, which
+Headings use Unbounded (or the pack's heading font), and body text uses Atkinson Hyperlegible Next, which
 was designed for readers with low vision. Both are self-hosted in
 `brand/fonts/` under the SIL Open Font License. Each page has one `h1`; wrap
 one word of it in `<span class="hl">` to give it the highlighter.
@@ -69,6 +84,25 @@ one word of it in `<span class="hl">` to give it the highlighter.
 The primary button lifts on hover and presses into its shadow when clicked,
 and the sticker tilts on hover. Loading placeholders pulse. People who ask
 their device for reduced motion get none of this.
+
+## Moving around a page
+
+`static/js/ux.js` gives every page the same help as the organisation's
+static sites:
+
+- Each `h2` or `h3` with an `id` gets a button beside it, labelled "Copy a
+  link to this section", that copies a link to that heading and shows "Link
+  copied". Give a heading an `id` when people will want to send a link to
+  it.
+- A Top button appears after two screens of scrolling.
+- The masthead stays at the top of the screen and tightens once the page
+  scrolls.
+- The `/` key puts the cursor in the page's search box, if the page has an
+  `input type="search"`.
+- Moving between pages cross-fades where the browser supports it.
+
+Movement is opacity and position only, between 150 and 200 ms, and none at
+all for people who ask their device for reduced motion.
 
 ## Phones
 

@@ -97,6 +97,37 @@ a:hover { text-decoration-thickness: 5px; }
 .menu a[aria-current="page"] { border-bottom-color: var(--brand-highlight); }
 .menu-button { display: none; }
 
+/* With an organisation's pack (brand.yaml's pack), the masthead is the
+   pack's header band, as on the organisation's sites: its colour, its one
+   motif towards the right-hand end, and its line beneath. */
+.layout--pack .masthead {
+  isolation: isolate;
+  border-top: 0;
+  border-bottom: 0;
+  background: var(--brand-band);
+  color: var(--brand-on-band);
+}
+.layout--pack .masthead::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--brand-motif);
+  mask-image: linear-gradient(90deg, transparent 35%, #000 100%);
+  pointer-events: none;
+}
+.layout--pack .masthead::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -5px;
+  height: 5px;
+  background: var(--brand-line);
+}
+.layout--pack .menu a { color: var(--brand-on-band); }
+.layout--pack .menu a:hover { border-bottom-color: currentColor; }
+
 .page {
   width: 100%;
   max-width: 72rem;
@@ -501,6 +532,13 @@ tbody tr:nth-child(even) { background: var(--brand-primary-tint); }
     box-shadow: 4px 4px 0 var(--brand-shadow);
   }
   .menu.is-open { display: flex; }
+  .layout--pack .menu { color: var(--brand-ink); }
+  .layout--pack .menu a { color: var(--brand-primary); }
+  .layout--pack .menu-button {
+    border-color: var(--brand-on-band);
+    background: transparent;
+    color: var(--brand-on-band);
+  }
   .page-head { gap: 1rem; }
   .sticker { width: 4.5rem; height: 4.5rem; font-size: 0.65rem; }
   .sticker-number { font-size: 1.35rem; }
@@ -513,12 +551,75 @@ tbody tr:nth-child(even) { background: var(--brand-primary-tint); }
   .footer { flex-direction: column; align-items: flex-start; }
 }
 
+/* Moving around a page (js/ux.js). Movement is transform and opacity only,
+   between 150 and 200 ms, and none at all under reduced motion below. */
+@view-transition { navigation: auto; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 180ms; }
+.masthead {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+.masthead.is-compact { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+.copy-link {
+  margin-left: 0.4em;
+  padding: 0 0.3em;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--brand-muted);
+  font: inherit;
+  font-size: 0.8em;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+h2:hover > .copy-link, h3:hover > .copy-link, .copy-link:focus-visible { opacity: 1; }
+@media (hover: none) { .copy-link { opacity: 1; } }
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 1.5rem;
+  z-index: 30;
+  padding: 0.6rem 1rem;
+  border-radius: 12px;
+  background: var(--brand-ink);
+  color: var(--brand-surface);
+  font-weight: 700;
+  opacity: 0;
+  transform: translate(-50%, 0.5rem);
+  transition: opacity 180ms ease, transform 180ms ease;
+  pointer-events: none;
+}
+.toast.is-shown { opacity: 1; transform: translate(-50%, 0); }
+.to-top {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 25;
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 2px solid var(--brand-ink);
+  border-radius: 14px;
+  background: var(--brand-surface);
+  color: var(--brand-ink);
+  font: 700 0.95rem/1 var(--brand-font-body);
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(0.5rem);
+  transition: opacity 180ms ease, transform 180ms ease;
+  pointer-events: none;
+}
+.to-top.is-shown { opacity: 1; transform: none; pointer-events: auto; }
+@media print { .to-top, .toast, .copy-link { display: none; } .masthead { position: static; } }
+
 /* People who ask their device for less motion get none. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     transition: none !important;
     animation: none !important;
   }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none !important; }
   .button--primary:hover { transform: none; }
   .sticker:hover { transform: rotate(8deg); }
 }

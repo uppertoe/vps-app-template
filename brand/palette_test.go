@@ -20,6 +20,24 @@ func TestCSSIsCurrent(t *testing.T) {
 	if !bytes.Equal(got, want) {
 		t.Fatal("brand/brand.css differs from brand.yaml's palette; run make generate and commit the result")
 	}
+	// The pack's font files must be the ones make generate copies today,
+	// and nothing else may sit in fonts/pack/.
+	out, err := Generate(brandYAML)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, data := range out.Files {
+		have, err := fs.ReadFile(files, name)
+		if err != nil || !bytes.Equal(have, data) {
+			t.Errorf("brand/%s is missing or out of date; run make generate and commit the result", name)
+		}
+	}
+	_ = fs.WalkDir(files, "fonts/pack", func(p string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() && out.Files[p] == nil {
+			t.Errorf("brand/%s is not part of the current pack; run make generate", p)
+		}
+		return nil
+	})
 }
 
 // Every palette, whatever its colours, must give readable text in both

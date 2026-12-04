@@ -201,7 +201,7 @@ func Derive(palette []string, lead int) (Theme, error) {
 	// Status colours are fixed, so a red palette never reads as an error.
 	th.Light = append(th.Light,
 		Token{"success", "#1e7d4f"}, Token{"success-ink", "#14532d"}, Token{"success-tint", "#e3f4ea"},
-		Token{"warning", "#b7791f"}, Token{"warning-ink", "#6b4300"}, Token{"warning-tint", "#fff3d1"},
+		Token{"warning", "#b7791f"}, Token{"warning-ink", "#4a2f00"}, Token{"warning-tint", "#fff3d1"},
 		Token{"danger", "#b42318"}, Token{"on-danger", "#ffffff"}, Token{"danger-ink", "#7f1d1d"}, Token{"danger-tint", "#fde4e4"},
 	)
 

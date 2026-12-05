@@ -198,8 +198,8 @@ check.
 
 AWS stays optional. Each AWS connection gets its own IAM user with the least
 access that does the job, made by a setup script in the server repo, as the
-backup and SES scripts already work. Secrets go in the app's `.env` on the
-server and never in `app.yaml`.
+backup and SES scripts already work. Secrets go in the server repo's
+encrypted settings for the app and never in `app.yaml`.
 
 The container egress firewall limits outbound traffic to ports 53, 80, 443
 and 587, and the firewall is the boundary actually enforced. The manifest is

@@ -3,6 +3,15 @@
   "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
   "minimumReleaseAge": "3 days",
   "postUpdateOptions": ["gomodTidy"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The brand pack release that brand/brand.yaml names. After the update, run make pack and make generate on the branch and commit brand/; the tests fail until then.",
+      "managerFilePatterns": ["/^brand/brand\\.yaml$/"],
+      "matchStrings": ["\\n  module: (?<depName>\\S+)\\n  version: (?<currentValue>v\\S+)\\n"],
+      "datasourceTemplate": "go"
+    }
+  ],
   "packageRules": [
     {
       "description": "Kit patch releases merge on their own once CI passes.",

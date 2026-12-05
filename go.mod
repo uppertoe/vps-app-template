@@ -6,7 +6,7 @@ toolchain go1.27.4
 
 require (
 	github.com/uppertoe/vps-app-kit v0.9.0
-	github.com/uppertoe/vps-site-brands v0.1.1
+	github.com/uppertoe/vps-site-brands v0.2.0
 	gopkg.in/yaml.v3 v3.0.1
 )
 

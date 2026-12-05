@@ -44,7 +44,8 @@ to the update bot.
 | `make run` | Runs the app locally with the dev sign-in stand-in |
 | `make test` | Vets and tests the code |
 | `make lint` | Runs CI's checks: formatting, staticcheck, govulncheck and the platform's checks |
-| `make generate` | Regenerates the Caddy snippet and the connections page |
+| `make generate` | Regenerates the stylesheet, the Caddy snippet and the connections page |
+| `make pack` | Copies the brand pack that `brand/brand.yaml` names into `brand/pack/`; run `make generate` after it |
 | `make image` | Builds the container image |
 
 ## Deploying

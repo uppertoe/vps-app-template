@@ -8,18 +8,27 @@ palette, in light and dark.
 
 ## An organisation's pack
 
-An app that belongs to an organisation with a shared brand pack (RCH or MCH)
-names it with `pack:` in `brand/brand.yaml` and runs `make generate`. The
-pack comes from `github.com/uppertoe/vps-site-brands`, the same packs the
-organisation's static sites use. It sets the five colours, the heading font
-and the masthead, which becomes the pack's header band with its one motif
-and the line beneath it, so that the app looks like the organisation's
-sites. The generator copies the heading font into `brand/fonts/pack/`, and
-`brand.yaml`'s own palette and `lead` are then not used. A pack that does not
-exist stops `make generate`, and stops the app at start.
+An app that belongs to an organisation with a shared brand pack names it
+under `pack:` in `brand/brand.yaml`: the pack's `name`, the Go `module` that
+holds it, and the release to copy as `version`. An organisation keeps its
+pack in a repository of its own, and its static sites name the same pack.
+`make pack` copies that release into `brand/pack/` and checks it against
+the brand pack contract, and `make generate` then writes the stylesheet
+from the copy. The pack sets the five colours, the heading font and the
+masthead, which becomes the pack's header band with its one motif and the
+line beneath it, so that the app looks like the organisation's sites. The
+generator copies the heading font into `brand/fonts/pack/`, and
+`brand.yaml`'s own palette and `lead` are then not used.
 
-Leave `pack` empty for an app with its own look; everything below then
-applies as written. `neutral` is the plain pack, with system headings.
+The app's builds read only the copy, so they need no access to a private
+pack repository. The tests fail, and the app stops at start, when the copy
+does not match `brand.yaml` or has been edited by hand. Renovate proposes
+each new release of the pack; run `make pack` and `make generate` on that
+branch before merging it.
+
+Leave `pack.name` empty for an app with its own look; everything below then
+applies as written. `neutral`, from `github.com/uppertoe/vps-site-brands`,
+is the plain pack, with system headings.
 
 ## The palette
 

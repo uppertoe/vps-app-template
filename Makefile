@@ -1,4 +1,4 @@
-.PHONY: run test lint generate check-generated build image vendor-check
+.PHONY: run test lint generate check-generated build image image-access vendor-check
 
 KIT := github.com/uppertoe/vps-app-kit
 # The kit's version from go.mod, so the checker matches the library.
@@ -46,3 +46,8 @@ build:
 
 image:
 	docker build -t starterapp .
+
+# Whether a server can pull the published image without signing in to GHCR.
+# A private image needs the server signed in first (docs/DEPLOYING.md).
+image-access:
+	scripts/image-access.sh

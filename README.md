@@ -51,6 +51,7 @@ image locally, and Python with Playwright only to run the browser check.
 | `brand/` | Logo, icons, the palette or an organisation's pack, and fonts; a default brand fills every slot (see docs/DESIGN.md) |
 | `deploy/apps/<name>/` | The folder to copy into the server repo; the `.caddy` file is generated |
 | `design-docs/` | Pages for the design docs site; `connections.md` is generated |
+| `template-docs/` | Pages that explain the template itself on the docs sites; a new app may delete this folder |
 | `compliance/` | Where a health app records that its safeguards are in place |
 | `docs/SECURITY.md` | The app's security invariants and the tests that prove each |
 

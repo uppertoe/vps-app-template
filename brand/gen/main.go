@@ -17,7 +17,7 @@ func main() {
 	if err != nil {
 		fail(err)
 	}
-	out, err := brand.Generate(in)
+	out, err := brand.GenerateFrom(in, os.DirFS("brand/pack"))
 	if err != nil {
 		fail(err)
 	}

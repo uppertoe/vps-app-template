@@ -3,12 +3,18 @@ organisation: Your organisation
 # Where people can ask about the app, shown in the footer and on error pages.
 contact_email: contact@example.org
 
-# The organisation's shared brand pack: rch, mch or neutral, from
-# github.com/uppertoe/vps-site-brands. A pack sets the palette, the heading
-# font and the header band, so that the app matches the organisation's
-# sites, and the palette and lead below are then not used. Leave it empty to
-# use the app's own palette. Run make generate after changing it.
-pack: ""
+# The organisation's shared brand pack. name is the pack, module is the Go
+# module that holds it, and version is the release to copy. vps-site-brands
+# holds the neutral pack and a fictional example; an organisation's own pack
+# comes from its own module, such as github.com/your-org/site-brand. A pack
+# sets the palette, the heading font and the header band, so that the app
+# matches the organisation's sites, and the palette and lead below are then
+# not used. Leave name empty to use the app's own palette. Run make pack and
+# then make generate after changing it.
+pack:
+  name: ""
+  module: github.com/uppertoe/vps-site-brands
+  version: v0.2.0
 
 # The app's five colours: paste a Coolors link (https://coolors.co) or list
 # five hex values. Then run make generate, which writes brand/brand.css and

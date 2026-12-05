@@ -9,8 +9,8 @@ import (
 	"embed"
 	"fmt"
 	"io/fs"
+	"regexp"
 
-	brands "github.com/uppertoe/vps-site-brands"
 	"gopkg.in/yaml.v3"
 )
 
@@ -19,6 +19,24 @@ var files embed.FS
 
 //go:embed brand.yaml
 var brandYAML []byte
+
+// packFiles is the copy of the organisation's pack that make pack writes
+// into brand/pack/. Builds read only this copy, so they need no access to
+// the pack's own repository.
+//
+//go:embed pack
+var packFiles embed.FS
+
+// KitModule is the kit's module of brand packs and fonts.
+const KitModule = "github.com/uppertoe/vps-site-brands"
+
+// PackRef names an organisation's shared brand pack: the pack, the Go
+// module that holds it, and the release of that module to copy.
+type PackRef struct {
+	Name    string `yaml:"name"`
+	Module  string `yaml:"module"`
+	Version string `yaml:"version"`
+}
 
 // Info is brand.yaml.
 type Info struct {
@@ -30,40 +48,77 @@ type Info struct {
 	Lead int `yaml:"lead"`
 	// DarkMode follows the reader's device when true or left out.
 	DarkMode *bool `yaml:"dark_mode"`
-	// Pack names an organisation's shared brand pack (rch, mch or neutral)
-	// from github.com/uppertoe/vps-site-brands. When set, the pack decides the
-	// palette, the heading font and the header band, so that the app matches
-	// the organisation's sites. Empty: the app uses its own palette.
-	Pack string `yaml:"pack"`
+	// Pack names an organisation's shared brand pack. When its name is set,
+	// the pack decides the palette, the heading font and the header band,
+	// so that the app matches the organisation's sites. An empty name: the
+	// app uses its own palette.
+	Pack PackRef `yaml:"pack"`
 }
 
-// Load parses brand.yaml. A pack that does not exist stops the app at
-// start, rather than showing it in the wrong colours.
+var (
+	packNameRe = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
+	moduleRe   = regexp.MustCompile(`^[a-z0-9-]+(\.[a-z0-9-]+)+(/[A-Za-z0-9._~-]+)+$`)
+	versionRe  = regexp.MustCompile(`^v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$`)
+)
+
+// Check reports what is wrong with the reference itself, before any copy
+// of the pack is looked at.
+func (r PackRef) Check() error {
+	if r.Name == "" {
+		return nil
+	}
+	if !packNameRe.MatchString(r.Name) || r.Name == "fonts" || r.Name == "status" {
+		return fmt.Errorf("brand.yaml: pack.name %q is not a pack name: lower-case letters, digits and hyphens, starting with a letter", r.Name)
+	}
+	if !moduleRe.MatchString(r.Module) {
+		return fmt.Errorf("brand.yaml: pack.module %q must be the Go module that holds the pack, such as %s or github.com/your-org/site-brand", r.Module, KitModule)
+	}
+	if !versionRe.MatchString(r.Version) {
+		return fmt.Errorf("brand.yaml: pack.version %q must be a release tag of %s, such as v0.2.0", r.Version, r.Module)
+	}
+	return nil
+}
+
+// Load parses brand.yaml. A pack reference that does not match the copy in
+// brand/pack/ stops the app at start, rather than showing it in the wrong
+// colours.
 func Load() (Info, error) {
 	var i Info
 	if err := yaml.Unmarshal(brandYAML, &i); err != nil {
 		return i, err
 	}
-	if i.Pack != "" {
-		if _, err := brands.Load(i.Pack); err != nil {
-			return i, fmt.Errorf("brand.yaml: %w", err)
+	if err := i.Pack.Check(); err != nil {
+		return i, err
+	}
+	if i.Pack.Name != "" {
+		if err := checkCopy(PackFS(), i.Pack); err != nil {
+			return i, err
 		}
 	}
 	return i, nil
 }
 
+// PackFS is the copy of the pack in brand/pack/.
+func PackFS() fs.FS {
+	sub, _ := fs.Sub(packFiles, "pack")
+	return sub
+}
+
 // HeadingFont is the path, under the brand files, of the font the headings
 // use, for the layout's preload.
 func (i Info) HeadingFont() string {
-	if i.Pack == "" {
+	if i.Pack.Name == "" {
 		return "fonts/unbounded.woff2"
 	}
-	p, _ := brands.Load(i.Pack)
-	f, err := packFontFile(p.HeadingFont)
-	if err != nil || f == "" {
+	p, err := readPackInfo(PackFS())
+	if err != nil {
 		return ""
 	}
-	return packFontDir + "/" + f
+	f, err := packHeadingFont(PackFS(), p.HeadingFont)
+	if err != nil || f.File == "" {
+		return ""
+	}
+	return packFontDir + "/" + f.File
 }
 
 // Files are served under /brand/ with content-hashed URLs.

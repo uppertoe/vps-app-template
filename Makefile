@@ -1,4 +1,4 @@
-.PHONY: run test lint generate check-generated build image image-access vendor-check
+.PHONY: run test lint pack generate check-generated build image image-access vendor-check
 
 KIT := github.com/uppertoe/vps-app-kit
 # The kit's version from go.mod, so the checker matches the library.
@@ -30,6 +30,15 @@ lint:
 	GOTOOLCHAIN=$$(go env GOVERSION) go run $(GOVULNCHECK) ./...
 	go run $(KIT)/cmd/kitlint@$(KIT_VERSION) all .
 
+# Copy the brand pack that brand/brand.yaml names into brand/pack/, from the
+# release brand.yaml names, and check it against the brand pack contract.
+# Needs Go and the network; a private pack also needs GOPRIVATE and Git's
+# GitHub sign-in (brand/fetch/main.go). Then run make generate.
+pack:
+	@ref="$$(go run ./brand/fetch ref)" || exit 1; \
+	if [ -z "$$ref" ]; then go run ./brand/fetch copy < /dev/null; exit $$?; fi; \
+	(cd "$${TMPDIR:-/tmp}" && GOFLAGS=-mod=mod go mod download -json "$$ref") | go run ./brand/fetch copy
+
 # Regenerate the files built from the code, the manifest and the palette or
 # pack in brand/brand.yaml. Commit the result; CI fails if these files differ from a
 # fresh generation.
@@ -39,7 +48,7 @@ generate:
 	go run ./cmd/server -connections > design-docs/connections.md
 
 check-generated: generate
-	git diff --exit-code -- deploy design-docs brand/brand.css brand/fonts
+	git diff --exit-code -- deploy design-docs brand/brand.css brand/fonts brand/pack
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/starterapp ./cmd/server

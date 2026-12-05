@@ -11,9 +11,6 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// GenerateCSS turns brand.yaml into brand.css. It returns the stylesheet
-// and the notes on any colour it changed; make generate prints the notes,
-// and the stylesheet repeats them in its opening comment.
 // Output is what make generate writes: brand.css, the files it copies from
 // the pack (its heading font and that font's licence, under fonts/pack/),
 // and the notes on any colour it changed.
@@ -31,26 +28,43 @@ func GenerateCSS(brandYAML []byte) ([]byte, []string, error) {
 	return o.CSS, o.Notes, err
 }
 
-// Generate turns brand.yaml into brand.css and the pack files it needs.
+// Generate turns brand.yaml into brand.css and the pack files it needs,
+// reading the pack from the copy built into the app.
 func Generate(brandYAML []byte) (Output, error) {
+	return GenerateFrom(brandYAML, PackFS())
+}
+
+// GenerateFrom is Generate with the pack read from packFS: make generate
+// passes brand/pack/ on disk, and the tests pass each of the kit's packs.
+func GenerateFrom(brandYAML []byte, packFS fs.FS) (Output, error) {
 	var i Info
 	if err := yaml.Unmarshal(brandYAML, &i); err != nil {
 		return Output{}, err
 	}
+	if err := i.Pack.Check(); err != nil {
+		return Output{}, err
+	}
 	var (
-		palette  []string
-		lead     = i.Lead
-		pack     brands.Info
-		packFont string
-		err      error
+		palette []string
+		lead    = i.Lead
+		pack    brands.Info
+		font    headingFont
+		err     error
 	)
-	if i.Pack != "" {
-		palette, pack, err = packPalette(i.Pack)
+	if i.Pack.Name != "" {
+		pack, err = readPackInfo(packFS)
+		if err != nil {
+			return Output{}, err
+		}
+		if pack.Name != i.Pack.Name {
+			return Output{}, fmt.Errorf("brand.yaml names the pack %s, but brand/pack/ holds %s. Run make pack", i.Pack.Name, pack.Name)
+		}
+		palette, pack, err = packPalette(packFS)
 		if err != nil {
 			return Output{}, err
 		}
 		lead = 1
-		if packFont, err = packFontFile(pack.HeadingFont); err != nil {
+		if font, err = packHeadingFont(packFS, pack.HeadingFont); err != nil {
 			return Output{}, err
 		}
 	} else {
@@ -71,8 +85,8 @@ func Generate(brandYAML []byte) (Output, error) {
 
 	var b bytes.Buffer
 	b.WriteString("/* Generated from brand.yaml by make generate. Change brand.yaml, not this\n   file: CI fails when the two disagree.\n\n")
-	if i.Pack != "" {
-		fmt.Fprintf(&b, "   Pack: %s (%s),\n   from github.com/uppertoe/vps-site-brands. The pack sets the palette, the\n   heading font and the header band; brand.yaml's palette and lead are not\n   used.\n", pack.Name, pack.Organisation)
+	if i.Pack.Name != "" {
+		fmt.Fprintf(&b, "   Pack: %s (%s),\n   from %s %s. The pack sets the palette,\n   the heading font and the header band; brand.yaml's palette and lead are\n   not used.\n", pack.Name, pack.Organisation, i.Pack.Module, i.Pack.Version)
 	}
 	fmt.Fprintf(&b, "   Palette: %s. Lead colour: %d.\n", strings.Join(palette, " "), lead)
 	if len(th.Notes) == 0 {
@@ -86,7 +100,7 @@ func Generate(brandYAML []byte) (Output, error) {
 	b.WriteString("*/\n\n")
 
 	heading := `"Unbounded", "Atkinson Hyperlegible Next", system-ui, sans-serif`
-	if i.Pack == "" {
+	if i.Pack.Name == "" {
 		b.WriteString(`@font-face {
   font-family: "Unbounded";
   src: url("/brand/fonts/unbounded.woff2?v=__ASSET_V__") format("woff2");
@@ -94,24 +108,16 @@ func Generate(brandYAML []byte) (Output, error) {
   font-display: swap;
 }
 `)
-	} else if packFont != "" {
-		data, err := fs.ReadFile(brands.Files(), path.Join("brands/fonts", packFont))
-		if err != nil {
-			return Output{}, err
-		}
-		lic, err := fs.ReadFile(brands.Files(), path.Join("brands/fonts", packLicence(pack.HeadingFont)))
-		if err != nil {
-			return Output{}, fmt.Errorf("the licence for %q is missing from the brand packs: %w", pack.HeadingFont, err)
-		}
-		out.Files[path.Join(packFontDir, packFont)] = data
-		out.Files[path.Join(packFontDir, packLicence(pack.HeadingFont))] = lic
+	} else if font.File != "" {
+		out.Files[path.Join(packFontDir, font.File)] = font.Data
+		out.Files[path.Join(packFontDir, font.LicenceName)] = font.Licence
 		fmt.Fprintf(&b, `@font-face {
   font-family: %q;
   src: url("/brand/%s/%s?v=__ASSET_V__") format("woff2");
-  font-weight: 100 900;
+  font-weight: %s;
   font-display: swap;
 }
-`, pack.HeadingFont, packFontDir, packFont)
+`, pack.HeadingFont, packFontDir, font.File, font.Weight)
 		heading = fmt.Sprintf(`%q, "Atkinson Hyperlegible Next", system-ui, sans-serif`, pack.HeadingFont)
 	} else {
 		heading = `"Atkinson Hyperlegible Next", system-ui, sans-serif`
@@ -134,7 +140,7 @@ func Generate(brandYAML []byte) (Output, error) {
 	for _, t := range th.Light {
 		fmt.Fprintf(&b, "  --brand-%s: %s;\n", t.Name, t.Value)
 	}
-	band, err := bandTokens(i.Pack, th, false)
+	band, err := bandTokens(i.Pack.Name, packFS, th, false)
 	if err != nil {
 		return Output{}, err
 	}
@@ -147,7 +153,7 @@ func Generate(brandYAML []byte) (Output, error) {
 		for _, t := range th.Dark {
 			fmt.Fprintf(&b, "    --brand-%s: %s;\n", t.Name, t.Value)
 		}
-		band, err := bandTokens(i.Pack, th, true)
+		band, err := bandTokens(i.Pack.Name, packFS, th, true)
 		if err != nil {
 			return Output{}, err
 		}
@@ -163,7 +169,7 @@ func Generate(brandYAML []byte) (Output, error) {
 // bandTokens are the header band's colour, its text colour, its one motif
 // and the line beneath it. A pack brings its own; an app without a pack uses
 // its main colour and no motif.
-func bandTokens(pack string, th Theme, dark bool) ([]Token, error) {
+func bandTokens(pack string, packFS fs.FS, th Theme, dark bool) ([]Token, error) {
 	if pack == "" {
 		toks := th.Light
 		if dark {
@@ -182,13 +188,13 @@ func bandTokens(pack string, th Theme, dark bool) ([]Token, error) {
 			{"motif", "none"}, {"line", get("primary")},
 		}, nil
 	}
-	light, err := packCSS(pack, false)
+	light, err := packCSS(packFS, false)
 	if err != nil {
 		return nil, err
 	}
 	m := light
 	if dark {
-		d, err := packCSS(pack, true)
+		d, err := packCSS(packFS, true)
 		if err != nil {
 			return nil, err
 		}

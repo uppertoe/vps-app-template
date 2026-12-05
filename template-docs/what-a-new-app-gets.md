@@ -20,7 +20,7 @@ The result is a working app that passes CI on its first push.
 | Pages | Server-rendered templates, with htmx for partial page updates and Alpine for small behaviours in the browser; every form also works without JavaScript |
 | Data | SQLite in one file, with numbered migrations and an hourly snapshot that the server's backup copies |
 | Sign-in | The platform's [gateway](../gateway/_index.md), which tells the app who the person is and which of the app's roles they hold |
-| Look | A brand folder that either names an organisation's shared pack, such as RCH or MCH, or holds the app's own palette, logo and fonts |
+| Look | A brand folder that either names an organisation's shared pack, from the organisation's own repository, or holds the app's own palette, logo and fonts |
 | Local sign-in | A stand-in for the gateway that exists only in the local build, so the maker can try the app as different people |
 | Design docs | A `design-docs/` starter, with a front page, a privacy page and a connections page generated from the manifest |
 | Compliance | A `compliance/` folder where a health app records that the server's safeguards are in place |

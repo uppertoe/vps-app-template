@@ -76,11 +76,16 @@ address, and never for the organisation's network or a card, which name nobody.
 - No inline styles: no `style=` attributes and no `<style>` blocks. Build
   pages from the elements in `docs/DESIGN.md`, and add a class to
   `internal/web/static/app.css` only for something they do not cover.
-  Colours come from `brand/brand.yaml`: either an organisation's pack
-  (`pack: rch`, `mch` or `neutral`) or the app's own palette. Change it there
-  and run `make generate`, never `brand/brand.css` by hand. Before choosing,
-  ask the author which organisation the app belongs to; if it is one with a
-  pack, use the pack, and otherwise leave `pack` empty.
+  Colours come from `brand/brand.yaml`: either an organisation's pack or
+  the app's own palette. Before choosing, ask the author: "Does your
+  organisation have its own brand pack, and if so, what is the pack's name,
+  which repository holds it, and which release should the app use?" Set
+  `pack.name`, `pack.module` and `pack.version` from the answer, such as
+  `acme`, `github.com/your-org/site-brand` and `v0.1.0`, then run
+  `make pack` and `make generate` and commit `brand/`. Without a pack,
+  leave `pack.name` empty. Never edit `brand/brand.css` or `brand/pack/` by
+  hand. If `make pack` cannot read a private pack repository, ask the
+  author to run the two commands it prints.
 - Never load anything from another site: no CDN scripts, fonts or images.
   Third-party JavaScript is vendored under `static/js/vendor/` and recorded,
   with its hash, in `static/js/VENDOR.json`.

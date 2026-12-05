@@ -149,7 +149,7 @@ CODEOWNER="$codeowner" perl -pi -e 's{\@uppertoe\b}{\@$ENV{CODEOWNER}}g' .github
 mv deploy/apps/starterapp "deploy/apps/$name"
 mv "deploy/apps/$name/starterapp.caddy" "deploy/apps/$name/$name.caddy"
 # The example sender names the app, not the template.
-perl -pi -e 's{^#EMAIL_FROM=Starter app <starter\@example\.org>$}{#EMAIL_FROM=$ENV{TITLE} <$ENV{SUBDOMAIN}\@example.org>}' "deploy/apps/$name/.env.example"
+perl -pi -e 's{^#EMAIL_FROM=.* <starter\@example\.org>$}{#EMAIL_FROM=$ENV{TITLE} <$ENV{SUBDOMAIN}\@example.org>}' "deploy/apps/$name/.env.example"
 
 echo "Regenerating the Caddy snippet and the connections page."
 go run ./cmd/server -caddy > "deploy/apps/$name/$name.caddy"

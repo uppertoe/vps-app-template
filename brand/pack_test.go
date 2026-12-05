@@ -3,7 +3,6 @@ package brand
 import (
 	"bytes"
 	"io/fs"
-	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -206,13 +205,8 @@ func fontPack(t *testing.T) fstest.MapFS {
 		}
 		m[f] = &fstest.MapFile{Data: []byte(s)}
 	}
-	for _, f := range []string{"test-sans.woff2", "LICENSE-test-sans.txt"} {
-		b, err := os.ReadFile("testdata/" + f)
-		if err != nil {
-			t.Fatal(err)
-		}
-		m["fonts/"+f] = &fstest.MapFile{Data: b}
-	}
+	m["fonts/test-sans.woff2"] = &fstest.MapFile{Data: testSans}
+	m["fonts/LICENSE-test-sans.txt"] = &fstest.MapFile{Data: []byte(testSansLicence)}
 	return m
 }
 
@@ -228,8 +222,7 @@ func TestPackWithOwnFont(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want, _ := os.ReadFile("testdata/test-sans.woff2")
-	if !bytes.Equal(out.Files["fonts/pack/test-sans.woff2"], want) {
+	if !bytes.HasPrefix(testSans, []byte("wOF2")) || !bytes.Equal(out.Files["fonts/pack/test-sans.woff2"], testSans) {
 		t.Errorf("the pack's font is not copied to fonts/pack/: %v", keys(out.Files))
 	}
 	if len(out.Files["fonts/pack/LICENSE-test-sans.txt"]) == 0 {

@@ -45,11 +45,11 @@ func GenerateFrom(brandYAML []byte, packFS fs.FS) (Output, error) {
 		return Output{}, err
 	}
 	var (
-		palette  []string
-		lead     = i.Lead
-		pack     brands.Info
-		packFont string
-		err      error
+		palette []string
+		lead    = i.Lead
+		pack    brands.Info
+		font    headingFont
+		err     error
 	)
 	if i.Pack.Name != "" {
 		pack, err = readPackInfo(packFS)
@@ -64,7 +64,7 @@ func GenerateFrom(brandYAML []byte, packFS fs.FS) (Output, error) {
 			return Output{}, err
 		}
 		lead = 1
-		if packFont, err = packFontFile(pack.HeadingFont); err != nil {
+		if font, err = packHeadingFont(packFS, pack.HeadingFont); err != nil {
 			return Output{}, err
 		}
 	} else {
@@ -108,24 +108,16 @@ func GenerateFrom(brandYAML []byte, packFS fs.FS) (Output, error) {
   font-display: swap;
 }
 `)
-	} else if packFont != "" {
-		data, err := fs.ReadFile(brands.Files(), path.Join("brands/fonts", packFont))
-		if err != nil {
-			return Output{}, err
-		}
-		lic, err := fs.ReadFile(brands.Files(), path.Join("brands/fonts", packLicence(pack.HeadingFont)))
-		if err != nil {
-			return Output{}, fmt.Errorf("the licence for %q is missing from vps-site-brands: %w", pack.HeadingFont, err)
-		}
-		out.Files[path.Join(packFontDir, packFont)] = data
-		out.Files[path.Join(packFontDir, packLicence(pack.HeadingFont))] = lic
+	} else if font.File != "" {
+		out.Files[path.Join(packFontDir, font.File)] = font.Data
+		out.Files[path.Join(packFontDir, font.LicenceName)] = font.Licence
 		fmt.Fprintf(&b, `@font-face {
   font-family: %q;
   src: url("/brand/%s/%s?v=__ASSET_V__") format("woff2");
-  font-weight: 100 900;
+  font-weight: %s;
   font-display: swap;
 }
-`, pack.HeadingFont, packFontDir, packFont)
+`, pack.HeadingFont, packFontDir, font.File, font.Weight)
 		heading = fmt.Sprintf(`%q, "Atkinson Hyperlegible Next", system-ui, sans-serif`, pack.HeadingFont)
 	} else {
 		heading = `"Atkinson Hyperlegible Next", system-ui, sans-serif`

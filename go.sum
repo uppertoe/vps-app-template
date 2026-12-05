@@ -14,7 +14,7 @@ github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec h1:W09IVJc94
 github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec/go.mod h1:qqbHyh8v60DhA7CoWK5oRCqLrMHRGoxYCSS9EjAz6Eo=
 github.com/uppertoe/vps-app-kit v0.9.0 h1:LRFbdh4szmGFFA6b3kS8sjwcmJm232p/G3d2P0l6v2A=
 github.com/uppertoe/vps-app-kit v0.9.0/go.mod h1:LExoNj/lyYiKdTzd3epOyoakabP7CwoSYfIlFXLWKIk=
-github.com/uppertoe/vps-site-brands v0.2.0 h1:j8atzfqF/a66Fwe15OODYUWb0lGEizQ6OsEDHoEGwKM=
+github.com/uppertoe/vps-site-brands v0.2.0 h1:QWnXqQ7FwPttsTkMkqpN1RrJO9yRVp0LNsmqSiqrED4=
 github.com/uppertoe/vps-site-brands v0.2.0/go.mod h1:BQlYxo7U+L5IGpCO8OqgUQJKrXMLU5GOkQci/DZlvBs=
 golang.org/x/mod v0.42.0 h1:ICeL3t2L30ljSPHHxDnR4fqVcBt/zR2zJAb9juavmQg=
 golang.org/x/mod v0.42.0/go.mod h1:u5fzIrRInkL8MaO1cbRkUHT64v303YIT5KEqpNr7jRs=

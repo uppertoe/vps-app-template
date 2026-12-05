@@ -98,12 +98,23 @@ func main() {
 		fail(err)
 	}
 	src := brand.Source{Module: ref.Module, Version: ref.Version, Pack: ref.Name, Sum: sum, Files: map[string]string{}}
-	for _, f := range brands.Required {
+	copyFiles := append([]string{}, brands.Required...)
+	if entries, err := fs.ReadDir(mod, path.Join("brands", ref.Name, contract.FontDir)); err == nil {
+		for _, e := range entries {
+			if !e.IsDir() {
+				copyFiles = append(copyFiles, path.Join(contract.FontDir, e.Name()))
+			}
+		}
+	}
+	for _, f := range copyFiles {
 		b, err := fs.ReadFile(mod, path.Join("brands", ref.Name, f))
 		if err != nil {
 			fail(err)
 		}
-		if err := os.WriteFile(filepath.Join(dest, f), b, 0o644); err != nil {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dest, f)), 0o755); err != nil {
+			fail(err)
+		}
+		if err := os.WriteFile(filepath.Join(dest, filepath.FromSlash(f)), b, 0o644); err != nil {
 			fail(err)
 		}
 		src.Files[f] = brand.SHA256(b)
@@ -121,8 +132,19 @@ func clearCopy() error {
 		return err
 	}
 	for _, e := range entries {
-		if e.Name() == "README.md" || e.IsDir() {
+		if e.Name() == "README.md" {
 			continue
+		}
+		if e.IsDir() && e.Name() == contract.FontDir {
+			fonts, err := os.ReadDir(filepath.Join(dest, e.Name()))
+			if err != nil {
+				return err
+			}
+			for _, f := range fonts {
+				if err := os.Remove(filepath.Join(dest, e.Name(), f.Name())); err != nil {
+					return err
+				}
+			}
 		}
 		if err := os.Remove(filepath.Join(dest, e.Name())); err != nil {
 			return err

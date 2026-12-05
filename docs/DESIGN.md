@@ -17,8 +17,10 @@ the brand pack contract, and `make generate` then writes the stylesheet
 from the copy. The pack sets the five colours, the heading font and the
 masthead, which becomes the pack's header band with its one motif and the
 line beneath it, so that the app looks like the organisation's sites. The
-generator copies the heading font into `brand/fonts/pack/`, and
-`brand.yaml`'s own palette and `lead` are then not used.
+generator copies the heading font into `brand/fonts/pack/`, whether the
+pack ships it or vps-site-brands serves it, and the app serves it from its
+own address under the CSP's `font-src 'self'`. Body text stays Atkinson
+Hyperlegible Next. `brand.yaml`'s own palette and `lead` are then not used.
 
 The app's builds read only the copy, so they need no access to a private
 pack repository. The tests fail, and the app stops at start, when the copy

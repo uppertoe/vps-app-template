@@ -1,13 +1,16 @@
 package brand
 
 import (
+	"bytes"
 	"io/fs"
+	"os"
 	"regexp"
 	"strings"
 	"testing"
 	"testing/fstest"
 
 	brands "github.com/uppertoe/vps-site-brands"
+	"github.com/uppertoe/vps-site-brands/contract"
 )
 
 // kitPack is one of the kit's packs as a folder of its own, as make pack
@@ -172,4 +175,100 @@ func cssToken(block, name string) string {
 		}
 	}
 	return ""
+}
+
+// fontPack is the kit's example pack, renamed acme, with a heading font of
+// its own: Test Sans, a one-glyph font generated for the tests (see
+// make-test-font.py in vps-site-brands' contract/testdata).
+func fontPack(t *testing.T) fstest.MapFS {
+	t.Helper()
+	m := fstest.MapFS{}
+	for _, f := range brands.Required {
+		b, err := fs.ReadFile(brands.Files(), "brands/example/"+f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := string(b)
+		switch f {
+		case "brand.yaml":
+			s = strings.Replace(s, "name: example", "name: acme", 1)
+			s = strings.Replace(s, "heading_font: Figtree", "heading_font: Test Sans", 1)
+		case "brand.css":
+			s = strings.Replace(s, `@import url("../fonts/fonts.css");`, `@import url("../fonts/fonts.css");
+
+@font-face {
+  font-family: "Test Sans";
+  src: url("fonts/test-sans.woff2") format("woff2");
+  font-weight: 300 800;
+  font-display: swap;
+}`, 1)
+			s = strings.Replace(s, `"Figtree", var`, `"Test Sans", var`, 1)
+		}
+		m[f] = &fstest.MapFile{Data: []byte(s)}
+	}
+	for _, f := range []string{"test-sans.woff2", "LICENSE-test-sans.txt"} {
+		b, err := os.ReadFile("testdata/" + f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m["fonts/"+f] = &fstest.MapFile{Data: b}
+	}
+	return m
+}
+
+// A pack that ships its own heading font: the app copies that font and its
+// licence into its own files and serves it from /brand/, which the CSP's
+// font-src 'self' allows.
+func TestPackWithOwnFont(t *testing.T) {
+	m := fontPack(t)
+	for _, p := range contract.Pack(m, "acme") {
+		t.Fatalf("the test pack breaks the contract: %s", p)
+	}
+	out, err := GenerateFrom([]byte("pack:\n  name: acme\n  module: example.org/site-brand\n  version: v0.1.0\n"), m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, _ := os.ReadFile("testdata/test-sans.woff2")
+	if !bytes.Equal(out.Files["fonts/pack/test-sans.woff2"], want) {
+		t.Errorf("the pack's font is not copied to fonts/pack/: %v", keys(out.Files))
+	}
+	if len(out.Files["fonts/pack/LICENSE-test-sans.txt"]) == 0 {
+		t.Errorf("the font's licence is not copied: %v", keys(out.Files))
+	}
+	css := string(out.CSS)
+	for _, s := range []string{`font-family: "Test Sans";`, `url("/brand/fonts/pack/test-sans.woff2?v=__ASSET_V__")`, "font-weight: 300 800;", `--brand-font-heading: "Test Sans"`} {
+		if !strings.Contains(css, s) {
+			t.Errorf("brand.css lacks %s", s)
+		}
+	}
+	if strings.Contains(css, "https:") || strings.Contains(css, "//fonts") {
+		t.Error("brand.css names another site")
+	}
+}
+
+// make pack's copy of a pack with fonts lists each font in SOURCE, and a
+// font that SOURCE does not list is refused.
+func TestCopyWithFonts(t *testing.T) {
+	m := fontPack(t)
+	ref := PackRef{Name: "acme", Module: "example.org/site-brand", Version: "v0.1.0"}
+	src := Source{Module: ref.Module, Version: ref.Version, Pack: ref.Name, Sum: "h1:x", Files: map[string]string{}}
+	for p, f := range m {
+		src.Files[p] = SHA256(f.Data)
+	}
+	m[SourceFile] = &fstest.MapFile{Data: src.Bytes()}
+	if err := checkCopy(m, ref); err != nil {
+		t.Fatalf("a fresh copy with fonts was refused: %v", err)
+	}
+	m["fonts/spare.woff2"] = m["fonts/test-sans.woff2"]
+	if err := checkCopy(m, ref); err == nil || !strings.Contains(err.Error(), "fonts/spare.woff2 is not part of the pack") {
+		t.Errorf("an extra font was not refused: %v", err)
+	}
+}
+
+func keys(m map[string][]byte) []string {
+	var out []string
+	for k := range m {
+		out = append(out, k)
+	}
+	return out
 }

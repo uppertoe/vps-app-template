@@ -114,11 +114,11 @@ func (i Info) HeadingFont() string {
 	if err != nil {
 		return ""
 	}
-	f, err := packFontFile(p.HeadingFont)
-	if err != nil || f == "" {
+	f, err := packHeadingFont(PackFS(), p.HeadingFont)
+	if err != nil || f.File == "" {
 		return ""
 	}
-	return packFontDir + "/" + f
+	return packFontDir + "/" + f.File
 }
 
 // Files are served under /brand/ with content-hashed URLs.

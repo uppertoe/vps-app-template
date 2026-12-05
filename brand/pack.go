@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"io/fs"
+	"path"
 	"regexp"
 	"sort"
 	"strings"
@@ -101,19 +102,31 @@ func checkCopy(fsys fs.FS, ref PackRef) error {
 		return fmt.Errorf("brand.yaml names the pack %s from %s %s, but brand/pack/ holds %s from %s %s. %s", ref.Name, ref.Module, ref.Version, src.Pack, src.Module, src.Version, again)
 	}
 	for _, f := range brands.Required {
+		if src.Files[f] == "" {
+			return fmt.Errorf("brand/pack/SOURCE does not list %s. %s", f, again)
+		}
+	}
+	for f, sum := range src.Files {
 		b, err := fs.ReadFile(fsys, f)
 		if err != nil {
 			return fmt.Errorf("brand/pack/%s is missing. %s", f, again)
 		}
-		if SHA256(b) != src.Files[f] {
+		if SHA256(b) != sum {
 			return fmt.Errorf("brand/pack/%s differs from the copy that make pack made. Change the pack in its own repository, not here. %s", f, again)
 		}
 	}
-	entries, _ := fs.ReadDir(fsys, ".")
-	for _, e := range entries {
-		if src.Files[e.Name()] == "" && !contains(keptFiles, e.Name()) {
-			return fmt.Errorf("brand/pack/%s is not part of the pack. %s", e.Name(), again)
+	var extra error
+	_ = fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || extra != nil {
+			return err
 		}
+		if src.Files[p] == "" && !contains(keptFiles, p) {
+			extra = fmt.Errorf("brand/pack/%s is not part of the pack. %s", p, again)
+		}
+		return nil
+	})
+	if extra != nil {
+		return extra
 	}
 	if problems := contract.Pack(fsys, ref.Name); len(problems) > 0 {
 		var lines []string
@@ -204,6 +217,58 @@ func packPalette(fsys fs.FS) ([]string, brands.Info, error) {
 		return nil, info, fmt.Errorf("pack %s: needs two section colours besides its main colour and highlight", info.Name)
 	}
 	return append(pal, ink), info, nil
+}
+
+// headingFont is the pack's heading font as make generate copies it: the
+// font file and its licence, from the pack's own fonts/ folder or from
+// vps-site-brands.
+type headingFont struct {
+	File, LicenceName, Weight string
+	Data, Licence             []byte
+}
+
+// packHeadingFont finds the heading font a pack names: one the pack ships
+// in its own fonts/ folder, or one vps-site-brands serves. An empty family
+// gives an empty font: the headings use the body font.
+func packHeadingFont(packFS fs.FS, family string) (headingFont, error) {
+	if family == "" {
+		return headingFont{}, nil
+	}
+	css, err := fs.ReadFile(packFS, "brand.css")
+	if err != nil {
+		return headingFont{}, err
+	}
+	for _, f := range contract.FontFaces(string(css)) {
+		if f.Family != family || f.Style != "normal" || f.File == "" {
+			continue
+		}
+		data, err := fs.ReadFile(packFS, f.File)
+		if err != nil {
+			return headingFont{}, fmt.Errorf("brand/pack/%s is missing: run make pack", f.File)
+		}
+		licPath := contract.FontLicence(packFS, family)
+		if licPath == "" {
+			return headingFont{}, fmt.Errorf("the pack has no licence for %q beside its font: run make pack", family)
+		}
+		lic, err := fs.ReadFile(packFS, licPath)
+		if err != nil {
+			return headingFont{}, err
+		}
+		return headingFont{File: path.Base(f.File), LicenceName: path.Base(licPath), Weight: f.Weight, Data: data, Licence: lic}, nil
+	}
+	file, err := packFontFile(family)
+	if err != nil {
+		return headingFont{}, err
+	}
+	data, err := fs.ReadFile(brands.Files(), path.Join("brands/fonts", file))
+	if err != nil {
+		return headingFont{}, err
+	}
+	lic, err := fs.ReadFile(brands.Files(), path.Join("brands/fonts", packLicence(family)))
+	if err != nil {
+		return headingFont{}, fmt.Errorf("the licence for %q is missing from vps-site-brands: %w", family, err)
+	}
+	return headingFont{File: file, LicenceName: packLicence(family), Weight: "100 900", Data: data, Licence: lic}, nil
 }
 
 // packFontFile is the woff2 file the kit's fonts.css names for a family,

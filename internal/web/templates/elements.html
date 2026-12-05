@@ -23,7 +23,7 @@
     <h2>Badges</h2>
     <p class="actions">
       <span class="badge badge--strong">Admin</span>
-      <span class="badge">Registrar</span>
+      <span class="badge">Member</span>
       <span class="badge badge--success">Approved</span>
       <span class="badge badge--warning">Waiting</span>
       <span class="badge badge--danger">Declined</span>
@@ -32,23 +32,23 @@
   <section class="card">
     <h2>Fields</h2>
     <div class="field">
-      <label for="el-theatre">Theatre</label>
-      <input id="el-theatre" type="text" value="Theatre 4">
+      <label for="el-room">Room</label>
+      <input id="el-room" type="text" value="Room 4">
     </div>
     <div class="field">
-      <label for="el-date">Date of the list</label>
+      <label for="el-date">Date of the meeting</label>
       <input id="el-date" type="text" value="31/02/2026" aria-invalid="true" aria-describedby="el-date-error">
       <p id="el-date-error" class="field-error">{{template "icon-alert"}}February has only 28 days in 2026. Please check the date.</p>
     </div>
     <div class="field">
       <label for="el-site">Site</label>
-      <select id="el-site"><option>Main theatres</option><option>Day surgery</option></select>
+      <select id="el-site"><option>Main office</option><option>North office</option></select>
     </div>
     <fieldset>
       <legend>Who can see this note</legend>
       <div class="segmented">
         <label><input type="radio" name="el-vis" checked>Everyone</label>
-        <label><input type="radio" name="el-vis">Consultants</label>
+        <label><input type="radio" name="el-vis">Team leaders</label>
         <label><input type="radio" name="el-vis">Only me</label>
       </div>
     </fieldset>
@@ -84,9 +84,9 @@
   <section>
     <h2>List</h2>
     <ol class="notes">
-      <li><div><p class="note-body">The new block trolley is in bay 2. Please return it there after each list.</p><p class="hint">Saved 2 December 2026, 9:14 am</p></div></li>
-      <li><div><p class="note-body">Registrar teaching is in the seminar room this Thursday at 7.30.</p><p class="hint">Saved 1 December 2026, 4:02 pm</p></div></li>
-      <li><div><p class="note-body">Theatre 4 list moves to the afternoon on Friday.</p><p class="hint">Saved 30 November 2026, 11:40 am</p></div></li>
+      <li><div><p class="note-body">The new projector is in the store room. Please return it there after each meeting.</p><p class="hint">Saved 2 December 2026, 9:14 am</p></div></li>
+      <li><div><p class="note-body">Staff training is in the seminar room this Thursday at 7.30.</p><p class="hint">Saved 1 December 2026, 4:02 pm</p></div></li>
+      <li><div><p class="note-body">The Room 4 meeting moves to the afternoon on Friday.</p><p class="hint">Saved 30 November 2026, 11:40 am</p></div></li>
     </ol>
   </section>
   <section>
@@ -96,8 +96,8 @@
         <thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col" class="num">Last signed in</th></tr></thead>
         <tbody>
           <tr><td>Ana Ruiz</td><td>Admin</td><td class="num">3 Dec 2026</td></tr>
-          <tr><td>Sam Okafor</td><td>Registrar</td><td class="num">28 Nov 2026</td></tr>
-          <tr><td>Lee Chen</td><td>Consultant</td><td class="num">Never</td></tr>
+          <tr><td>Sam Okafor</td><td>Member</td><td class="num">28 Nov 2026</td></tr>
+          <tr><td>Lee Chen</td><td>Team leader</td><td class="num">Never</td></tr>
         </tbody>
       </table>
     </div>

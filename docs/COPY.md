@@ -1,7 +1,7 @@
 # Writing for the app
 
 Write the way one educated Australian speaks to another. The people reading
-are usually senior clinicians, so assume intelligence and do not explain the
+are usually experienced staff, so assume intelligence and do not explain the
 obvious.
 
 - Use Australian English spelling and idiom.

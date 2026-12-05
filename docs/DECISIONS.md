@@ -1,0 +1,103 @@
+# Decisions for your app
+
+Seven decisions shape who can reach your app and what happens to the
+information in it. The assistant that builds the app goes through them with
+you, one at a time, before it writes the first page, and records each
+answer in `app.yaml` and `design-docs/_index.md`. You can change most of
+them later. The three marked as hard to undo are worth settling first.
+
+Opening a page to more people later is easy, but information that has been
+seen or sent cannot be taken back. When you are unsure, choose the narrower
+option.
+
+## 1. Decide who can reach each page
+
+Every page has one access level, which the assistant sets in
+`internal/web/server.go`.
+
+- A **public** page can be opened by anyone in the world. Anyone can also
+  fill in a form on a public page, including automated programs that send
+  rubbish.
+- A **signed-in** page needs a person who has signed in with the app's User
+  role.
+- A page for **a named role**, such as Administrator, needs a person who
+  holds that role.
+
+Recommended: signed in, unless the page is meant for people outside the
+organisation.
+
+## 2. Decide whether the organisation's network may open pages without sign-in
+
+This decision is hard to undo.
+
+The server owner can give the app's User role to the organisation's
+network. A page that allows the network then opens without sign-in on any
+device connected to that network. If the guest network reaches the app from
+the same address as the organisation's own computers, visitors' phones on
+the guest Wi-Fi can open the page too. The app cannot tell who is reading
+such a page, so the page cannot show or save anything about the reader.
+
+Recommended: allow the network only on pages that you would be comfortable
+for a visitor in reception to read.
+
+## 3. Decide who holds each role
+
+The app lists its roles in `app.yaml`, and the server owner decides who
+holds each one on the sign-in service, never in the app. A role can be
+given to everyone with one organisation's email address, which is thousands
+of people, to a list or to named people. It can also be given to guests who
+register themselves, which admits anyone who has an email address.
+
+Tell the server owner who each role is for, such as "the team
+leaders" or "the training coordinators".
+
+Recommended: give the Administrator role to named people only.
+
+## 4. Decide who can see each record
+
+A record that belongs to one person, such as their own notes, should be
+shown only to that person. A record that everyone with the role shares
+should say so on the page, so that nobody writes in it what they would keep
+private.
+
+Recommended: settle this before the first record is saved, because
+changing it later means checking every page that shows records.
+
+## 5. Decide what the app keeps about people
+
+This decision is hard to undo.
+
+- An app that holds no information about identifiable people is class
+  **none**.
+- An app that holds names or email addresses, including staff's, is class
+  **personal**, and needs a privacy page that says what it holds and for how
+  long.
+- An app that holds anything about a patient is class **health**. Free text
+  about a patient counts, even without a name, if it could identify them.
+  A health app cannot go into use until the server owner has recorded the
+  safeguards that health information needs.
+
+Recommended: keep patient information out of the app unless it is the
+app's purpose, and tell the server owner before you start if it is.
+
+## 6. Decide what leaves the server
+
+This decision is hard to undo.
+
+Every outside service the app calls, such as an AI model or an email
+service, receives the information the app sends it. The service may keep
+that information, and may keep it outside Australia. The assistant lists
+each service in `app.yaml` with what it receives.
+
+Recommended: send each service only what it needs, and never send health
+information to one without the server owner's agreement.
+
+## 7. Decide whether anyone needs a page without an account
+
+A break-glass card lets someone without an account, such as relief staff at
+night, open chosen pages by scanning a QR code. A card opens only the pages
+the app allows for cards. Whoever holds a card can read everything it
+opens, so a card that is lost or photographed works for the finder until
+the server owner withdraws it.
+
+Recommended: no card pages, unless a real situation calls for one.

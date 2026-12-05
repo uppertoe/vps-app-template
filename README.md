@@ -10,6 +10,11 @@ The template is meant to be safe to build on with an AI assistant. The kit
 makes the risky things hard to write, and CI fails on the rest; `AGENTS.md`
 sets out the rules in the form an assistant follows.
 
+Before you start, read `docs/DECISIONS.md`. It sets out the seven decisions
+that decide who can reach the app and what happens to the information in
+it, with what each choice means, and the assistant goes through them with
+you.
+
 ## Starting an app
 
 You need Git, Go 1.26 or later (Go downloads the exact version the app

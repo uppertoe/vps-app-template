@@ -59,7 +59,7 @@ reader header of the kind the static sites use.
 
 Apps do not save pages for offline use. If an app shows a person what they
 recently viewed, it keeps that list on the server, against the person's
-address, and never for a hospital network or a card, which name nobody.
+address, and never for the organisation's network or a card, which name nobody.
 
 ## The page
 

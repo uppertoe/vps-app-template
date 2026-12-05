@@ -24,21 +24,21 @@ Every page has one access level, which the assistant sets in
   holds that role.
 
 Recommended: signed in, unless the page is meant for people outside the
-hospital.
+organisation.
 
-## 2. Decide whether the hospital network may open pages without sign-in
+## 2. Decide whether the organisation's network may open pages without sign-in
 
 This decision is hard to undo.
 
-The server owner can give the app's User role to a hospital network. A page
-that allows the network then opens without sign-in on any device connected
-to that network. That includes visitors' and patients' phones on the guest
-Wi-Fi, because the guest network reaches the app from the same address as
-the hospital's own computers. The app cannot tell who is reading such a
-page, so the page cannot show or save anything about the reader.
+The server owner can give the app's User role to the organisation's
+network. A page that allows the network then opens without sign-in on any
+device connected to that network. If the guest network reaches the app from
+the same address as the organisation's own computers, visitors' phones on
+the guest Wi-Fi can open the page too. The app cannot tell who is reading
+such a page, so the page cannot show or save anything about the reader.
 
 Recommended: allow the network only on pages that you would be comfortable
-for a family in the waiting room to read.
+for a visitor in reception to read.
 
 ## 3. Decide who holds each role
 
@@ -48,8 +48,8 @@ given to everyone with one organisation's email address, which is thousands
 of people, to a list or to named people. It can also be given to guests who
 register themselves, which admits anyone who has an email address.
 
-Tell the server owner who each role is for, such as "the department's
-consultants" or "the fellowship coordinators".
+Tell the server owner who each role is for, such as "the team
+leaders" or "the training coordinators".
 
 Recommended: give the Administrator role to named people only.
 
@@ -94,7 +94,7 @@ information to one without the server owner's agreement.
 
 ## 7. Decide whether anyone needs a page without an account
 
-A break-glass card lets someone without an account, such as a locum at
+A break-glass card lets someone without an account, such as relief staff at
 night, open chosen pages by scanning a QR code. A card opens only the pages
 the app allows for cards. Whoever holds a card can read everything it
 opens, so a card that is lost or photographed works for the finder until

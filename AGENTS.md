@@ -49,8 +49,8 @@ describes an app's pages in the sites' terms, use this table:
 | Static site | Kit level | Who gets in |
 |---|---|---|
 | public | `Public("reason")` | Anyone. |
-| protected | `UserOrNetwork()` | A person with the user role; any device on a hospital network that the gateway gives the user role, including visitors' phones on the guest Wi-Fi; or a card that holds the user role. |
-| signed_in | `Role("user")` | A person who has signed in, even on a hospital computer. A break-glass card is refused unless the route uses `CardRole`. |
+| protected | `UserOrNetwork()` | A person with the user role; any device on the organisation's network, when the gateway gives that network the user role, which includes visitors' phones on the guest Wi-Fi if the guest network reaches the server from the same address as the organisation's own computers; or a card that holds the user role. |
+| signed_in | `Role("user")` | A person who has signed in, even on a computer on the organisation's network. A break-glass card is refused unless the route uses `CardRole`. |
 | emergency | `CardRole("name")` | A break-glass card holding that role, and anyone with an ordinary role. |
 
 The app learns what kind of reader it has from `gateway.From`: whether a

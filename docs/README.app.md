@@ -32,9 +32,10 @@ Renovate proposes each new version of `vps-app-kit` as a pull request. Patch
 releases merge on their own once CI passes; minor and major releases, and the
 CI workflow, wait for you to merge them. If such a pull request fails because
 a generated file changed, run `make generate`, commit, and push to its
-branch. If the repository is under your own account rather than
-`anaes-data-lab`, install the Renovate GitHub app (github.com/apps/renovate)
-on it; otherwise ask the platform owner to add it to the update bot.
+branch. If the repository is under your own account rather than the
+organisation that holds the server's apps, install the Renovate GitHub app
+(github.com/apps/renovate) on it; otherwise ask the platform owner to add it
+to the update bot.
 
 ## Commands
 

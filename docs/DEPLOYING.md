@@ -16,17 +16,19 @@ page sets out what each of you does.
    say what it holds and for how long.
 3. **Check `app.yaml`.** The data class must be honest, and every outside
    service the app talks to must be listed.
-4. **Give the server's account read access to the image.** If the
-   repository is private and under your own account, open the package on
-   GitHub (Packages, then the image, then Package settings) and add the
-   platform owner's account with read access, so that the server can pull
-   it and its update bot can see new builds. An image in `anaes-data-lab`,
-   or from a public repository, needs nothing.
+4. **Check who can pull the image.** Run `make image-access`. An image
+   from a public repository is public, and the server pulls it without
+   signing in. An image from a private repository is private: the server
+   must be signed in to GHCR with a token that can read it, as "A private
+   image" below describes, and the platform owner's account needs read
+   access to the package (on GitHub: Packages, then the image, then Package
+   settings) so that the server's update bot can see new builds. An image
+   in the same organisation as the server's token needs no extra access.
 5. **Send the platform owner a short note** with the repository's address,
    the address the app should be served at, any settings it needs in its
    `.env` (the names from `deploy/apps/<name>/.env.example`, never the
    values), and who should hold each of its roles, such as "the user role
-   for everyone at rch.org.au, and the admin role for me".
+   for everyone at example.org, and the admin role for me".
 
 Never send a secret by email or chat. Settings such as API keys are entered
 on the server by the platform owner, or handed over in person.
@@ -43,7 +45,9 @@ server in detail (https://github.com/uppertoe/vps-base-template/blob/main/docs/1
    `image: ghcr.io/<owner>/<repo>:main@sha256:<digest>`, where
    `docker buildx imagetools inspect ghcr.io/<owner>/<repo>:main` shows the
    digest. Add `- apps/<name>/docker-compose.yml` to the `include:` list in
-   the root `docker-compose.yml`.
+   the root `docker-compose.yml`. If the image is private, the server must
+   be signed in to GHCR before the first deploy, as "A private image" below
+   describes.
 2. **Render the routes.** Run
    `bash scaffold/docker/render-caddy-routes.sh && git add .generated`. The
    app's `.caddy` file is generated from its routes, so it is copied as it
@@ -94,6 +98,37 @@ server in detail (https://github.com/uppertoe/vps-base-template/blob/main/docs/1
 9. **DNS and deploy.** Point `<subdomain>.<domain>` at the server, then
    commit signed and push. The server deploys the push by itself; the guide
    says how to tell the deploy has finished.
+
+### A private image
+
+The server pulls each image when it deploys. For a private image it must
+already be signed in to GHCR, or the deploy fails with "unauthorized".
+`make image-access` in the app's repository says whether the image is
+private. The sign-in is made once per server and covers every private image
+the token can read.
+
+1. Create a classic GitHub token with only the `read:packages` scope (GHCR
+   does not accept fine-grained tokens), from an account that can read the
+   app's package, and note its expiry date.
+2. From your own computer, sign the server in, and store the same token as
+   the server repo's `GHCR_READ_TOKEN` repository secret, which its CI uses
+   to check the image's provenance. The token is typed unseen and passed on
+   stdin, so it appears in no command line on either machine:
+
+   ```bash
+   printf 'GHCR token: '; read -rs GHCR_TOKEN; echo
+   printf '%s' "$GHCR_TOKEN" | ssh <admin-alias> 'sudo -n docker login ghcr.io -u <github-user> --password-stdin'
+   printf '%s' "$GHCR_TOKEN" | gh secret set GHCR_READ_TOKEN -R <owner>/<server-repo>
+   unset GHCR_TOKEN
+   ```
+
+   `<admin-alias>` is the server's admin SSH alias, and `<github-user>` is
+   the account that owns the token. On a server in restricted mode the
+   deploy pulls as root, so the sign-in is root's. On a server that is not
+   in restricted mode, sign in as the deploy user instead: drop `sudo -n`
+   and use the deploy user's alias.
+
+Before the token expires, repeat step 2 with a new one.
 
 ### Checking the image's provenance
 

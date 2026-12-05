@@ -32,6 +32,8 @@ jobs:
       - run: testdata/run-unsafe.sh
       - name: Every recipe in docs/RECIPES.md compiles
         run: python3 testdata/check-recipes.py
+      - name: The server bundle loads without settings and allows a slow start
+        run: testdata/check-deploy-bundle.sh
 
   browser:
     name: Pages work in a browser under the CSP

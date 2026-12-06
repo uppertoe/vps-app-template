@@ -159,7 +159,7 @@ if [[ $yes -ne 1 ]]; then
 fi
 
 # Files that belong to the template, not to an app.
-rm -rf docs/design-note.md testdata .github/workflows/template-selftest.yml
+rm -rf docs/design-note.md testdata template-docs .github/workflows/template-selftest.yml
 
 # Every text file, excluding vendored code and images.
 files=()

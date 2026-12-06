@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"time"
 
 	"github.com/uppertoe/vps-app-kit/access"
 	"github.com/uppertoe/vps-app-kit/assets"
@@ -66,6 +67,10 @@ type Server struct {
 	brand   *assets.Set
 	pages   *pages
 	site    Site
+	// zone is the app's time zone, TIME_ZONE: dates and times are shown
+	// in it and read in it (see "Dates, times and time zones" in
+	// docs/RECIPES.md).
+	zone *time.Location
 }
 
 // Site is what every page shows about the app.
@@ -114,7 +119,10 @@ func New(d Deps) (*Server, error) {
 		d.Site.SignOutURL = d.Site.AuthURL + "/logout"
 	}
 	s := &Server{cfg: d.Config, store: d.Store, log: d.Log, http: d.HTTP, mail: d.Mail, members: d.Members,
-		static: static, brand: brandSet, site: d.Site}
+		static: static, brand: brandSet, site: d.Site, zone: d.Config.Zone}
+	if s.zone == nil {
+		s.zone = time.UTC
+	}
 	if d.Store != nil {
 		s.own = d.Store.Records()
 	}

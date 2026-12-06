@@ -24,7 +24,7 @@ func parsePages(s *Server) (*pages, error) {
 	funcs := template.FuncMap{
 		"asset": s.static.URL,
 		"brand": s.brand.URL,
-		"date":  func(t time.Time) string { return t.In(time.Local).Format("2 January 2006, 3:04 pm") },
+		"date":  func(t time.Time) string { return t.In(s.zone).Format("2 January 2006, 3:04 pm") },
 	}
 	all, err := fs.Glob(embedded, "templates/*.html")
 	if err != nil {

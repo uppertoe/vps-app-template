@@ -14,6 +14,13 @@ func TestLoad(t *testing.T) {
 	if c.PublicURL != "https://starter.example.org" || c.AuthURL != "https://auth.example.org" {
 		t.Fatalf("%+v", c)
 	}
+	if c.Zone.String() != "UTC" {
+		t.Fatalf("the zone without TIME_ZONE is %v, want UTC", c.Zone)
+	}
+	t.Setenv("TIME_ZONE", "Australia/Melbourne")
+	if c, err := Load(); err != nil || c.Zone.String() != "Australia/Melbourne" {
+		t.Fatalf("TIME_ZONE: %v %v", c.Zone, err)
+	}
 }
 
 func TestRefusals(t *testing.T) {
@@ -28,6 +35,8 @@ func TestRefusals(t *testing.T) {
 		"credentials":          {"PUBLIC_URL": "https://u:p@starter.example.org"},
 		"query":                {"PUBLIC_URL": "https://starter.example.org/?x=1"},
 		"log mail on a server": {"PUBLIC_URL": "https://starter.example.org", "EMAIL_BACKEND": "log", "EMAIL_FROM": "A <a@example.org>"},
+		"unknown zone":         {"PUBLIC_URL": "https://starter.example.org", "TIME_ZONE": "Australia/Nowhere"},
+		"server's own zone":    {"PUBLIC_URL": "https://starter.example.org", "TIME_ZONE": "Local"},
 	}
 	for name, env := range cases {
 		t.Run(name, func(t *testing.T) {

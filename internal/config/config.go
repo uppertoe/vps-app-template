@@ -10,6 +10,9 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"time"
+
+	"github.com/uppertoe/vps-app-kit/wallclock"
 )
 
 // Config is every setting the app reads.
@@ -37,6 +40,11 @@ type Config struct {
 	// an app that lists groups under members in app.yaml.
 	MembersURL   string
 	MembersToken string
+
+	// Zone is the time zone in which the app shows dates and times and
+	// reads the ones people type, from TIME_ZONE, such as
+	// Australia/Melbourne. It is UTC when TIME_ZONE is not set.
+	Zone *time.Location
 }
 
 const placeholder = "CHANGE_ME"
@@ -57,6 +65,11 @@ func Load() (Config, error) {
 		MembersToken: env("GATEWAY_MEMBERS_TOKEN", ""),
 	}
 	var errs []error
+	zone, err := wallclock.Zone(env("TIME_ZONE", "UTC"))
+	if err != nil {
+		errs = append(errs, errors.New("TIME_ZONE must name a time zone, such as Australia/Melbourne or UTC"))
+	}
+	c.Zone = zone
 	for _, k := range []string{"PUBLIC_URL", "AUTH_URL", "SMTP_HOST", "SMTP_USER", "SMTP_PASS", "EMAIL_FROM", "GATEWAY_MEMBERS_URL", "GATEWAY_MEMBERS_TOKEN"} {
 		if strings.Contains(os.Getenv(k), placeholder) {
 			errs = append(errs, fmt.Errorf("%s still holds the %s placeholder from .env.example", k, placeholder))

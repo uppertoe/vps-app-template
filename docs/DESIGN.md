@@ -93,11 +93,44 @@ one word of it in `<span class="hl">` to give it the highlighter.
 | Panel and card | `panel` (tinted); `card` (bordered) | A panel holds the page's main form; a card holds a summary. |
 | List | `<ol class="notes">` | Records, numbered and coloured in turn. |
 | Table | `table-wrap` around a `table`; `num` for figures | Records with several facts each, in fixed columns. |
+| Week grid | `week-wrap` around `week`; `week-day`, `week-time` and `week-item` placed with `at-col-N`, `at-row-N` and `span-N` | A week of bookings or shifts. "A week grid" below shows the markup. |
+| Bar | `bar-track` around `bar bar-N`, N from 0 to 100 in steps of 5, with the figure written beside it | A share, such as how much of a room's week is booked. |
 | Empty state | `empty` with `{{template "shapes" ""}}` | A list with nothing in it yet. |
 | Loading | `placeholder` | Content that htmx is still fetching. |
 | Dialog | `<dialog class="dialog" x-ref="dialog">` inside `x-data="confirm"` | Asking before something that cannot be undone. |
 | Illustrations | `{{template "shapes" ""}}`, `{{template "shapes-wide" ""}}`, plus `shapes--large` or `shapes--tumbled` | Empty pages, error pages and the home page. |
 | Icons | `{{template "icon-arrow"}}`, `icon-check`, `icon-alert`, `icon-info`, `icon-menu` | Inside buttons and messages; they take the text colour. |
+
+## A week grid
+
+The CSP refuses every `style` attribute, so an item on the grid is placed by
+its classes, which the handler works out from the item's times. The first
+column holds the times, and the days are columns 2 to 8. The first row holds
+the days' names, and each row after it is one slot, such as half an hour,
+counted from the grid's first hour. `span-N` makes an item N slots tall, up
+to 48:
+
+```html
+<div class="week-wrap">
+  <div class="week">
+    <div class="week-day at-col-2 at-row-1">Mon 7</div>
+    <div class="week-time at-col-1 at-row-2">09:00</div>
+    <a class="week-item at-col-2 at-row-2 span-3" href="/bookings/12"><span class="visually-hidden">Monday 7 December, </span>09:00 to 10:30, Room 4</a>
+  </div>
+</div>
+```
+
+Place an item by its times on the wall clock in the app's zone, so that it
+sits where people expect, and write its times in its text, with the day in a
+`visually-hidden` span for people who hear the page rather than see it. On the day the
+clocks change, an item may then look an hour longer or shorter than it is,
+so show its length in real hours wherever the length matters (see "Dates,
+times and time zones" in `docs/RECIPES.md`). The grid scrolls sideways
+inside `week-wrap` on a phone, and the page itself does not.
+
+A small bar is placed the same way: `bar-N` sets its width to N per cent, in
+steps of five, so round the share to the nearest five and write the exact
+figure beside the bar.
 
 ## Motion
 

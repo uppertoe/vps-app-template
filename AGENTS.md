@@ -183,7 +183,11 @@ address, and never for the organisation's network or a card, which name nobody.
 - The kit's README sets out exactly how each cell passes, under "How a cell
   passes" (https://github.com/uppertoe/vps-app-kit#how-a-cell-passes): how
   testkit seeds records, how it searches every answer for records the reader
-  may not see, and which status codes count as a refusal.
+  may not see, and which status codes count as a refusal. A table with no
+  owner column, such as a list that administrators keep, has only `yes` and
+  `no` cells; "Tables with no owner column"
+  (https://github.com/uppertoe/vps-app-kit#tables-with-no-owner-column)
+  says how such a table is seeded and tested.
 - Never turn a `no` cell into `yes` or `own`, or an `own` cell into `yes`,
   to make a test pass. A failing matrix test means the code does something
   the author has not agreed to: fix the code, or ask the author.
@@ -195,6 +199,15 @@ address, and never for the organisation's network or a card, which name nobody.
   such as a store test that expects a refusal, with
   `testkit.SkipInMutationRun(t)`; see "Tests outside the access matrix" in
   `docs/RECIPES.md`.
+- Records that must never clash, such as two bookings of one room at one
+  time, are checked inside the transaction that saves them, refused by a
+  trigger or constraint in the database as well, and tested with
+  simultaneous requests to two copies of the app; follow "Bookings that
+  must not overlap" in `docs/RECIPES.md`.
+- Dates and times are stored in UTC, read and shown in the app's time zone
+  (`TIME_ZONE`, held in `s.zone`), and never guessed across a change of the
+  clocks; follow "Dates, times and time zones" in `docs/RECIPES.md`. Never
+  use `time.Local`.
 - All data lives in SQLite through `internal/store`. Every query passes its
   values as parameters (`?`). Never build SQL by joining strings.
 - A schema change is a new file, `internal/store/migrations/0002_<what>.sql`.

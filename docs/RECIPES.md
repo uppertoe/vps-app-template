@@ -158,11 +158,15 @@ the app has its own first page. Then remove them in one change:
    whose one statement is `DROP TABLE notes;`. Never edit or delete
    `0001_init.sql`: once it has run anywhere, the app refuses to start on a
    changed migration, and CI fails on one.
-6. Run `make generate`, commit what it changed, and run `make ci`.
+6. Replace the made-up notes in `internal/web/templates/elements.html`,
+   which `make run` serves at `/elements`, with examples in the app's own
+   words, so that the elements are shown as the app will use them.
+7. Run `make generate`, commit what it changed, and run `make ci`.
 
 `e2e/browser_check.py` skips its notes steps once `/notes` answers 404. Add
-the app's own pages to its `PAGES` list. The made-up notes in
-`elements.html` only illustrate the design elements, and may stay.
+the app's own pages to its `PAGES` list. An app started before
+`scripts/init.sh` removed `template-docs/` may delete that folder, which
+describes the template rather than the app.
 
 ## Records that belong to one person
 
@@ -1600,6 +1604,777 @@ func init() {
 
 Run `make generate`, which adds the loans to `design-docs/records.md` and
 says there who may add them and which column records who did.
+
+## Dates, times and time zones
+
+The app has one time zone, which the platform owner sets as `TIME_ZONE` in
+the server's settings, such as `Australia/Melbourne`. It is UTC until then,
+and `s.zone` holds it. The kit's `wallclock` package embeds the time-zone
+database, so the image needs none of its own. Five rules hold throughout:
+
+- Store every instant in UTC with `wallclock.Stamp`. Every stamp has the
+  same width, so SQL that compares two stamps compares the instants.
+- Read a date and time that a person typed with `wallclock.Parse`, in
+  `s.zone`. When the clocks go forward, some times do not exist that night,
+  and when they go back, some times happen twice. `wallclock.Refuse` turns
+  both away, so that the person chooses another time. Use
+  `wallclock.Earlier` or `wallclock.Later` only when the author has decided
+  which instant the app means.
+- Show an instant with `t.In(s.zone)`. The templates' `date` function
+  already does.
+- Count a duration as `end.Sub(start)`, which is in real hours. A shift
+  from 22:00 to 08:00 is nine hours on the night the clocks go forward and
+  eleven on the night they go back. `wallclock.Day` gives the first and
+  last instants of a date, 23 or 25 hours apart when the clocks change.
+- Write the times in a calendar file (`.ics`) in UTC with `wallclock.ICS`.
+  The person's calendar shows them in the person's own zone.
+
+`internal/web/when.go` reads a form's date and time fields, as
+`<input type="date">` and `<input type="time">` send them, and gives the
+person a sentence when the time cannot be used:
+
+```go
+package web
+
+import (
+	"errors"
+	"time"
+
+	"github.com/uppertoe/vps-app-kit/wallclock"
+)
+
+// localTime reads a date (YYYY-MM-DD) and a time (HH:MM) in the app's time
+// zone. The second result is a sentence for the person when the time
+// cannot be used, and empty otherwise.
+func (s *Server) localTime(date, clock string) (time.Time, string) {
+	t, err := wallclock.Parse(s.zone, date, clock, wallclock.Refuse)
+	switch {
+	case errors.Is(err, wallclock.ErrSkipped):
+		return t, "That time does not exist on that day, because the clocks go forward. Please choose another time."
+	case errors.Is(err, wallclock.ErrRepeated):
+		return t, "That time happens twice on that day, because the clocks go back. Please choose another time."
+	case err != nil:
+		return t, "Please give the date and the time in full."
+	}
+	return t, ""
+}
+```
+
+Test every place the app reads or shows a time on the days the clocks
+change, in a zone that changes them. In Melbourne in 2030 the clocks go back
+from 03:00 to 02:00 on 7 April and forward from 02:00 to 03:00 on
+6 October. `internal/web/when_test.go`:
+
+```go
+package web
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/uppertoe/vps-app-kit/wallclock"
+)
+
+func TestTimesAcrossTheChanges(t *testing.T) {
+	mel, err := wallclock.Zone("Australia/Melbourne")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &Server{zone: mel}
+	for _, c := range []struct{ date, clock, utc, refused string }{
+		{"2030-10-06", "01:30", "2030-10-05T15:30:00Z", ""},
+		{"2030-10-06", "02:30", "", "does not exist"},
+		{"2030-10-06", "03:30", "2030-10-05T16:30:00Z", ""},
+		{"2030-04-07", "02:30", "", "happens twice"},
+		{"2030-04-07", "03:30", "2030-04-06T17:30:00Z", ""},
+		{"2030-04-07", "", "", "in full"},
+	} {
+		at, refused := s.localTime(c.date, c.clock)
+		switch {
+		case c.refused != "" && !strings.Contains(refused, c.refused):
+			t.Errorf("%s %s: %q, want a refusal that says %q", c.date, c.clock, refused, c.refused)
+		case c.refused == "" && (refused != "" || wallclock.Stamp(at) != c.utc):
+			t.Errorf("%s %s: %s %q, want %s", c.date, c.clock, wallclock.Stamp(at), refused, c.utc)
+		}
+	}
+	// From 22:00 to 08:00 is nine real hours on the night the clocks go
+	// forward, and the calendar file holds the instants in UTC.
+	from, _ := s.localTime("2030-10-05", "22:00")
+	to, _ := s.localTime("2030-10-06", "08:00")
+	if to.Sub(from) != 9*time.Hour || wallclock.ICS(from) != "20301005T120000Z" {
+		t.Errorf("%v from %s", to.Sub(from), wallclock.ICS(from))
+	}
+}
+```
+
+## Bookings that must not overlap
+
+Some records must never clash, such as two bookings of one room at the same
+time. Two people may ask for the same room at the same moment, and during a
+deploy two copies of the app, the old and the new, write to the one database
+file. Three things together keep the bookings apart:
+
+- The check that nothing overlaps runs inside the transaction that saves
+  the booking. Every transaction the kit's `sqlitex` opens begins
+  `IMMEDIATE`, taking the database's write lock before its first
+  statement. Within one copy of the app, transactions then run one at a
+  time. A second copy's transaction waits up to five seconds for the lock,
+  and then reads every booking saved before it, so its check is still
+  exact. Nothing needs to take the lock by hand.
+- A trigger in the database refuses an overlapping booking, whichever code
+  writes it. The check gives the person a plain answer, and the trigger is
+  the guarantee.
+- When the other copy held the lock for longer than five seconds, the
+  transaction fails with `SQLITE_BUSY` before it has written anything.
+  `sqlitex.RetryBusy` runs the whole transaction again, up to four times.
+
+A check made in one statement and a write made in another, outside a
+transaction, are not protected: keep both inside the one function that
+`RetryBusy` runs.
+
+The reservations belong to the person who made them, and administrators
+read them all:
+
+```yaml
+records:
+  - table: reservations
+    label: Reservations
+    owner: owner_email
+    read: managed:admin
+    change: managed:admin
+```
+
+`internal/store/migrations/0009_reservations.sql`. The room is a name here
+to keep the example short; a real app refers to a list that administrators
+keep, as in "A list that everyone reads and administrators keep":
+
+```sql
+CREATE TABLE reservations (
+    id          INTEGER PRIMARY KEY,
+    owner_email TEXT NOT NULL, -- from ownership's Create grant, never from a form
+    room        TEXT NOT NULL CHECK (length(room) BETWEEN 1 AND 80),
+    purpose     TEXT NOT NULL CHECK (length(purpose) BETWEEN 1 AND 200),
+    starts_at   TEXT NOT NULL, -- wallclock.Stamp: UTC, one width
+    ends_at     TEXT NOT NULL,
+    CHECK (ends_at > starts_at)
+);
+CREATE INDEX reservations_room_time ON reservations(room, starts_at);
+CREATE INDEX reservations_owner ON reservations(owner_email, starts_at);
+
+-- Two reservations of one room may touch but never overlap, whichever
+-- process writes them.
+CREATE TRIGGER reservations_no_overlap
+BEFORE INSERT ON reservations
+BEGIN
+    SELECT RAISE(ABORT, 'reservation overlaps another')
+    WHERE EXISTS (SELECT 1 FROM reservations
+        WHERE room = NEW.room AND starts_at < NEW.ends_at AND ends_at > NEW.starts_at);
+END;
+CREATE TRIGGER reservations_no_overlap_on_change
+BEFORE UPDATE OF room, starts_at, ends_at ON reservations
+BEGIN
+    SELECT RAISE(ABORT, 'reservation overlaps another')
+    WHERE EXISTS (SELECT 1 FROM reservations
+        WHERE id <> NEW.id AND room = NEW.room AND starts_at < NEW.ends_at AND ends_at > NEW.starts_at);
+END;
+```
+
+`internal/store/reservations.go`. The check reads every person's
+reservations of the room, times only, so it declares that with
+`Unrestricted`, whose reason the records page publishes:
+
+```go
+package store
+
+import (
+	"context"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/uppertoe/vps-app-kit/ownership"
+	"github.com/uppertoe/vps-app-kit/sqlitex"
+	"github.com/uppertoe/vps-app-kit/wallclock"
+)
+
+// Reservation is one booking of a room.
+type Reservation struct {
+	ID         int64
+	Room       string
+	Purpose    string
+	Start, End time.Time
+}
+
+// ErrOverlap is returned when another reservation of the room overlaps
+// the time asked for.
+var ErrOverlap error = Sentence("Someone has already booked that room for part of that time. Please choose another time.")
+
+// ErrReservation is returned for a reservation without a room or a
+// purpose, or one that ends before it starts.
+var ErrReservation error = Sentence("Please give the room, what the booking is for, and a finishing time after the starting time.")
+
+// overlapText is the trigger's message in the migration.
+const overlapText = "reservation overlaps another"
+
+// overlapCheck lets the booking check read every reservation of the room.
+var overlapCheck = ownership.Unrestricted("reservations", "The booking check reads the times of every reservation of the room, inside the transaction that saves a reservation, so that two never overlap")
+
+// Reserve books the room for the person the grant names. The check that no
+// other reservation overlaps runs inside the transaction that saves this
+// one, and the database's trigger refuses an overlap that gets past it.
+func (s *Store) Reserve(ctx context.Context, g ownership.Grant, room, purpose string, start, end time.Time) (int64, error) {
+	owner, err := g.Owner("reservations")
+	if err != nil {
+		return 0, err
+	}
+	room, purpose = strings.TrimSpace(room), strings.TrimSpace(purpose)
+	if room == "" || purpose == "" || utf8.RuneCountInString(room) > 80 || utf8.RuneCountInString(purpose) > 200 || !end.After(start) {
+		return 0, ErrReservation
+	}
+	var id int64
+	err = sqlitex.RetryBusy(ctx, func() error {
+		tx, err := s.db.BeginTx(ctx, nil) // takes the write lock now
+		if err != nil {
+			return err
+		}
+		defer tx.Rollback()
+		cond, args, err := overlapCheck.Scope().Where("reservations")
+		if err != nil {
+			return err
+		}
+		var clash bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM reservations WHERE `+cond+`
+			AND room = ? AND starts_at < ? AND ends_at > ?)`,
+			append(args, room, wallclock.Stamp(end), wallclock.Stamp(start))...).Scan(&clash); err != nil {
+			return err
+		}
+		if clash {
+			return ErrOverlap
+		}
+		res, err := tx.ExecContext(ctx, `INSERT INTO reservations(owner_email, room, purpose, starts_at, ends_at) VALUES (?, ?, ?, ?, ?)`,
+			owner, room, purpose, wallclock.Stamp(start), wallclock.Stamp(end))
+		if err != nil && strings.Contains(err.Error(), overlapText) {
+			return ErrOverlap
+		}
+		if err != nil {
+			return err
+		}
+		if id, err = res.LastInsertId(); err != nil {
+			return err
+		}
+		return tx.Commit()
+	})
+	return id, err
+}
+
+// Reservations lists the reservations in the scope, earliest first.
+func (s *Store) Reservations(ctx context.Context, scope ownership.Scope) ([]Reservation, error) {
+	cond, args, err := scope.Where("reservations")
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT id, room, purpose, starts_at, ends_at FROM reservations WHERE `+cond+`
+		ORDER BY starts_at LIMIT 500`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Reservation
+	for rows.Next() {
+		var v Reservation
+		var a, b string
+		if err := rows.Scan(&v.ID, &v.Room, &v.Purpose, &a, &b); err != nil {
+			return nil, err
+		}
+		v.Start, _ = wallclock.ParseStamp(a)
+		v.End, _ = wallclock.ParseStamp(b)
+		out = append(out, v)
+	}
+	return out, rows.Err()
+}
+```
+
+The routes, in `Routes`. The calendar file sits under the same path, so it
+has the same access level:
+
+```go
+rt.HandleFunc("GET /reservations", access.Role("user"), s.reservations)
+rt.HandleFunc("POST /reservations", access.Role("user"), s.reserve)
+rt.HandleFunc("GET /reservations/calendar.ics", access.Role("user"), s.reservationsCalendar)
+```
+
+`internal/web/reservations.go`. A refused booking shows the form again with
+the sentence and what the person typed, answering 409 for an overlap and
+422 for anything else. The page places the person's reservations in this
+week on the week grid (`docs/DESIGN.md`), by their times on the wall clock:
+
+```go
+package web
+
+import (
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/uppertoe/vps-app-kit/wallclock"
+
+	"github.com/uppertoe/vps-app-template/internal/store"
+)
+
+type reservationsView struct {
+	Reservations []store.Reservation
+	Week         []weekDay
+	Times        []weekTime
+	Items        []weekItem
+	Error        string
+	Form         url.Values
+	Zone         string
+}
+
+// The week grid runs from 07:00 to 22:00 in half-hour rows.
+const (
+	gridFirstHour = 7
+	gridLastHour  = 22
+	gridSlot      = 30 // minutes
+)
+
+type weekDay struct {
+	Label, Long string
+	Col         int
+}
+
+type weekTime struct {
+	Label string
+	Row   int
+}
+
+type weekItem struct {
+	Text, Day      string
+	Col, Row, Span int
+}
+
+func (s *Server) reservations(w http.ResponseWriter, r *http.Request) {
+	s.showReservations(w, r, http.StatusOK, "", nil)
+}
+
+func (s *Server) showReservations(w http.ResponseWriter, r *http.Request, status int, refused string, form url.Values) {
+	scope, err := s.own.Visible(r.Context(), "reservations")
+	if err != nil {
+		s.refuse(w, r, err)
+		return
+	}
+	list, err := s.store.Reservations(r.Context(), scope)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	v := reservationsView{Reservations: list, Error: refused, Form: form, Zone: s.zone.String()}
+	s.placeWeek(&v, time.Now())
+	s.render(w, r, status, "reservations.html", "Reservations", v)
+}
+
+// placeWeek fills the week grid for the week, Monday first, that holds now.
+func (s *Server) placeWeek(v *reservationsView, now time.Time) {
+	today := now.In(s.zone)
+	monday := today.AddDate(0, 0, -((int(today.Weekday()) + 6) % 7))
+	for i := range 7 {
+		d := monday.AddDate(0, 0, i)
+		v.Week = append(v.Week, weekDay{Label: d.Format("Mon 2"), Long: d.Format("Monday 2 January"), Col: i + 2})
+	}
+	for h := gridFirstHour; h < gridLastHour; h++ {
+		v.Times = append(v.Times, weekTime{Label: fmt.Sprintf("%02d:00", h), Row: 2 + (h-gridFirstHour)*60/gridSlot})
+	}
+	first := wallclock.Date(s.zone, monday)
+	for _, res := range v.Reservations {
+		start, end := res.Start.In(s.zone), res.End.In(s.zone)
+		day := wallclock.Date(s.zone, start)
+		col := -1
+		for i, d := range v.Week {
+			if wallclock.Date(s.zone, monday.AddDate(0, 0, i)) == day {
+				col = d.Col
+			}
+		}
+		if col < 0 || day < first {
+			continue
+		}
+		from := clamp(start.Hour()*60 + start.Minute() - gridFirstHour*60)
+		to := clamp(end.Hour()*60 + end.Minute() - gridFirstHour*60)
+		if wallclock.Date(s.zone, end) != day {
+			to = clamp((gridLastHour - gridFirstHour) * 60)
+		}
+		if to <= from {
+			continue // outside the hours the grid shows
+		}
+		v.Items = append(v.Items, weekItem{
+			Text: start.Format("15:04") + " to " + end.Format("15:04") + ", " + res.Room,
+			Day:  start.Format("Monday 2 January") + ", ",
+			Col:  col, Row: 2 + from/gridSlot, Span: (to - from + gridSlot - 1) / gridSlot,
+		})
+	}
+}
+
+func clamp(m int) int { return max(0, min(m, (gridLastHour-gridFirstHour)*60)) }
+
+func (s *Server) reserve(w http.ResponseWriter, r *http.Request) {
+	grant, err := s.own.Create(r.Context(), "reservations")
+	if err != nil {
+		s.refuse(w, r, err)
+		return
+	}
+	start, refused := s.localTime(r.FormValue("date"), r.FormValue("from"))
+	end, refusedEnd := s.localTime(r.FormValue("date"), r.FormValue("to"))
+	if refused == "" {
+		refused = refusedEnd
+	}
+	if refused != "" {
+		s.showReservations(w, r, http.StatusUnprocessableEntity, refused, r.PostForm)
+		return
+	}
+	_, err = s.store.Reserve(r.Context(), grant, r.FormValue("room"), r.FormValue("purpose"), start, end)
+	var sentence store.Sentence
+	switch {
+	case errors.Is(err, store.ErrOverlap):
+		s.showReservations(w, r, http.StatusConflict, err.Error(), r.PostForm)
+		return
+	case errors.As(err, &sentence):
+		s.showReservations(w, r, http.StatusUnprocessableEntity, err.Error(), r.PostForm)
+		return
+	case err != nil:
+		s.fail(w, r, err)
+		return
+	}
+	http.Redirect(w, r, "/reservations", http.StatusSeeOther)
+}
+
+// reservationsCalendar sends the person's reservations as a calendar file,
+// with every time in UTC.
+func (s *Server) reservationsCalendar(w http.ResponseWriter, r *http.Request) {
+	scope, err := s.own.Visible(r.Context(), "reservations")
+	if err != nil {
+		s.refuse(w, r, err)
+		return
+	}
+	list, err := s.store.Reservations(r.Context(), scope)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	host := s.cfg.PublicURL
+	if u, err := url.Parse(host); err == nil {
+		host = u.Hostname()
+	}
+	var b strings.Builder
+	b.WriteString("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//" + s.site.Name + "//reservations//EN\r\n")
+	stamp := wallclock.ICS(time.Now())
+	for _, v := range list {
+		b.WriteString("BEGIN:VEVENT\r\n")
+		icsLine(&b, "UID", fmt.Sprintf("reservation-%d@%s", v.ID, host))
+		icsLine(&b, "DTSTAMP", stamp)
+		icsLine(&b, "DTSTART", wallclock.ICS(v.Start))
+		icsLine(&b, "DTEND", wallclock.ICS(v.End))
+		icsLine(&b, "SUMMARY", icsText(v.Room+": "+v.Purpose))
+		b.WriteString("END:VEVENT\r\n")
+	}
+	b.WriteString("END:VCALENDAR\r\n")
+	w.Header().Set("Content-Type", "text/calendar; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="reservations.ics"`)
+	_, _ = w.Write([]byte(b.String()))
+}
+
+// icsText escapes text for a calendar file (RFC 5545).
+func icsText(s string) string {
+	return strings.NewReplacer(`\`, `\\`, ";", `\;`, ",", `\,`, "\r\n", `\n`, "\n", `\n`, "\r", `\n`).Replace(s)
+}
+
+// icsLine writes one line, folded at 75 bytes without splitting a
+// character.
+func icsLine(b *strings.Builder, name, value string) {
+	line := name + ":" + value
+	for len(line) > 75 {
+		cut := 75
+		for cut > 0 && !utf8.RuneStart(line[cut]) {
+			cut--
+		}
+		b.WriteString(line[:cut] + "\r\n ")
+		line = line[cut:]
+	}
+	b.WriteString(line + "\r\n")
+}
+```
+
+`internal/web/templates/reservations.html`:
+
+```html
+{{/* internal/web/templates/reservations.html */}}
+{{define "content"}}
+<h1>Your <span class="hl">reservations</span></h1>
+<div class="stack">
+<form class="panel" method="post" action="/reservations">
+  <p class="panel-title">Book a room</p>
+  {{with .Data.Error}}<div class="message message--danger" role="alert">{{template "icon-alert"}}<p>{{.}}</p></div>{{end}}
+  <div class="field"><label for="res-room">Room</label><input id="res-room" name="room" type="text" maxlength="80" required value="{{.Data.Form.Get "room"}}"></div>
+  <div class="field"><label for="res-purpose">What the booking is for</label><input id="res-purpose" name="purpose" type="text" maxlength="200" required value="{{.Data.Form.Get "purpose"}}"></div>
+  <div class="field"><label for="res-date">Date</label><input id="res-date" name="date" type="date" required value="{{.Data.Form.Get "date"}}"></div>
+  <div class="field"><label for="res-from">From</label><input id="res-from" name="from" type="time" step="1800" required value="{{.Data.Form.Get "from"}}"></div>
+  <div class="field"><label for="res-to">To</label><input id="res-to" name="to" type="time" step="1800" required value="{{.Data.Form.Get "to"}}"></div>
+  <p class="hint">Times are in {{.Data.Zone}}.</p>
+  <div class="actions"><button type="submit" class="button button--primary">Book the room</button></div>
+</form>
+<section>
+  <h2>This week</h2>
+  <div class="week-wrap">
+    <div class="week">
+      {{range .Data.Week}}<div class="week-day at-col-{{.Col}} at-row-1"><span aria-hidden="true">{{.Label}}</span></div>{{end}}
+      {{range .Data.Times}}<div class="week-time at-col-1 at-row-{{.Row}}">{{.Label}}</div>{{end}}
+      {{range .Data.Items}}<div class="week-item at-col-{{.Col}} at-row-{{.Row}} span-{{.Span}}"><span class="visually-hidden">{{.Day}}</span>{{.Text}}</div>{{end}}
+    </div>
+  </div>
+</section>
+<section>
+  <h2>Every reservation</h2>
+  <ol class="notes">
+    {{range .Data.Reservations}}
+    <li><div><p class="note-body">{{.Room}}: {{.Purpose}}</p><p class="hint">{{date .Start}} to {{date .End}}</p></div></li>
+    {{end}}
+  </ol>
+  <p><a href="/reservations/calendar.ics">Download your reservations as a calendar file</a></p>
+</section>
+</div>
+{{end}}
+```
+
+Each person sees and downloads only their own reservations, and an
+administrator sees everyone's:
+
+```markdown
+| See your reservations `reservation.list` | own | own | yes | no | no | no |
+| Book a room `reservation.add` | yes | yes | yes | no | no | no |
+| Download your reservations `reservation.calendar` | own | own | yes | no | no | no |
+```
+
+`internal/web/reservations_test.go` registers the rows. Each seeded or
+created reservation books a room named after its marker, so that none of
+them overlaps another:
+
+```go
+package web
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/uppertoe/vps-app-kit/testkit"
+
+	"github.com/uppertoe/vps-app-template/internal/store"
+)
+
+func init() {
+	matrixActions["reservation.list"] = testkit.List("reservations", func() *http.Request {
+		return httptest.NewRequest(http.MethodGet, "/reservations", nil)
+	})
+	matrixActions["reservation.add"] = testkit.Create("reservations", func(marker string) *http.Request {
+		v := url.Values{"room": {"Room " + marker}, "purpose": {"Meeting " + marker}, "date": {"2030-06-03"}, "from": {"09:00"}, "to": {"10:00"}}
+		r := httptest.NewRequest(http.MethodPost, "/reservations", strings.NewReader(v.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		return r
+	})
+	matrixActions["reservation.calendar"] = testkit.List("reservations", func() *http.Request {
+		return httptest.NewRequest(http.MethodGet, "/reservations/calendar.ics", nil)
+	})
+	matrixSeeds["reservations"] = func(t *testing.T, st *store.Store, owner testkit.Identity, marker string) string {
+		ctx := owner.Context(context.Background())
+		g, err := st.Records().Create(ctx, "reservations")
+		if err != nil {
+			t.Fatal(err)
+		}
+		start := time.Date(2030, 6, 3, 9, 0, 0, 0, time.UTC)
+		id, err := st.Reserve(ctx, g, "Room "+marker, "Meeting "+marker, start, start.Add(time.Hour))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fmt.Sprint(id)
+	}
+}
+```
+
+Then prove the guarantee. `internal/web/reservations_race_test.go` starts
+two copies of the app on one database file, as a deploy does, and sends
+twenty overlapping bookings of one room at the same moment, half to each
+copy. Exactly one may be saved, and every other person must be told that
+the room is taken. Bookings that touch at their ends must all be saved:
+
+```go
+package web
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/uppertoe/vps-app-kit/gateway"
+	"github.com/uppertoe/vps-app-kit/sqlitex"
+
+	"github.com/uppertoe/vps-app-template/internal/config"
+	"github.com/uppertoe/vps-app-template/internal/store"
+)
+
+// twoCopies starts two copies of the app on one database file, and returns
+// their handlers and the file's path.
+func twoCopies(t *testing.T) ([]http.Handler, string) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "shared.db")
+	var out []http.Handler
+	for range 2 {
+		st, err := store.Open(context.Background(), path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { st.Close() })
+		srv, err := New(Deps{Config: config.Config{PublicURL: origin}, Store: st,
+			Log:  slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError})),
+			Site: Site{Title: "Starter app", Organisation: "Org", ContactEmail: "help@example.org", DataClass: "none"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, srv.Handler())
+	}
+	return out, path
+}
+
+// book sends the requests at the same moment, the i'th to copy i%2, and
+// returns each answer's status.
+func book(copies []http.Handler, forms []url.Values) []int {
+	codes := make([]int, len(forms))
+	var wg sync.WaitGroup
+	gate := make(chan struct{})
+	for i, form := range forms {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			r := httptest.NewRequest(http.MethodPost, "/reservations", strings.NewReader(form.Encode()))
+			r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			r.Header.Set("Origin", origin)
+			r.Header.Set(gateway.HeaderEmail, fmt.Sprintf("person%d@example.org", i))
+			r.Header.Set(gateway.HeaderRoles, "user")
+			w := httptest.NewRecorder()
+			<-gate
+			copies[i%2].ServeHTTP(w, r)
+			codes[i] = w.Code
+		}()
+	}
+	close(gate)
+	wg.Wait()
+	return codes
+}
+
+func countReservations(t *testing.T, path string) int {
+	t.Helper()
+	db, err := sqlitex.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var n int
+	if err := db.QueryRow(`SELECT count(*) FROM reservations`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func TestSimultaneousOverlappingReservations(t *testing.T) {
+	copies, path := twoCopies(t)
+	shapes := [][2]string{{"09:00", "11:00"}, {"10:00", "12:00"}, {"09:30", "10:30"}, {"08:00", "13:00"}}
+	var forms []url.Values
+	for i := range 20 {
+		sh := shapes[i%len(shapes)]
+		forms = append(forms, url.Values{"room": {"Room 4"}, "purpose": {fmt.Sprintf("Meeting %d", i)}, "date": {"2030-06-03"}, "from": {sh[0]}, "to": {sh[1]}})
+	}
+	saved, refused := 0, 0
+	for i, code := range book(copies, forms) {
+		switch code {
+		case http.StatusSeeOther:
+			saved++
+		case http.StatusConflict:
+			refused++
+		default:
+			t.Errorf("booking %d answered %d", i, code)
+		}
+	}
+	if saved != 1 || refused != 19 || countReservations(t, path) != 1 {
+		t.Fatalf("%d saved and %d refused, with %d in the database; want 1, 19 and 1", saved, refused, countReservations(t, path))
+	}
+}
+
+func TestSimultaneousAdjacentReservations(t *testing.T) {
+	copies, path := twoCopies(t)
+	var forms []url.Values
+	for _, sh := range [][2]string{{"08:00", "09:00"}, {"09:00", "10:00"}, {"10:00", "11:00"}, {"11:00", "12:00"}} {
+		forms = append(forms, url.Values{"room": {"Room 4"}, "purpose": {"Training"}, "date": {"2030-06-03"}, "from": {sh[0]}, "to": {sh[1]}})
+	}
+	for i, code := range book(copies, forms) {
+		if code != http.StatusSeeOther {
+			t.Errorf("booking %d answered %d", i, code)
+		}
+	}
+	if n := countReservations(t, path); n != 4 {
+		t.Fatalf("%d reservations saved, want 4", n)
+	}
+}
+```
+
+The trigger is tested on its own, by writing past the store, so that
+removing it fails a test even while the check in the store still holds.
+`internal/store/reservations_test.go`:
+
+```go
+package store
+
+import (
+	"context"
+	"strings"
+	"testing"
+)
+
+func TestDatabaseRefusesAnOverlap(t *testing.T) {
+	st := open(t)
+	ctx := context.Background()
+	insert := `INSERT INTO reservations(owner_email, room, purpose, starts_at, ends_at) VALUES ('a@example.org', 'Room 4', 'x', ?, ?)`
+	if _, err := st.db.ExecContext(ctx, insert, "2030-06-02T23:00:00Z", "2030-06-03T01:00:00Z"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.db.ExecContext(ctx, insert, "2030-06-03T00:00:00Z", "2030-06-03T02:00:00Z"); err == nil || !strings.Contains(err.Error(), overlapText) {
+		t.Fatalf("an overlapping reservation written past the store: %v", err)
+	}
+	if _, err := st.db.ExecContext(ctx, insert, "2030-06-03T01:00:00Z", "2030-06-03T02:00:00Z"); err != nil {
+		t.Fatalf("a reservation that touches the first: %v", err)
+	}
+}
+```
+
+The recipe check (`testdata/check-recipes.py`) also removes the trigger and
+requires `TestDatabaseRefusesAnOverlap` to fail, then removes the check in
+`Reserve` as well and requires `TestSimultaneousOverlappingReservations` to
+fail. Run `make generate`, which adds the reservations and the check's
+reason to `design-docs/records.md`.
 
 ## Tests outside the access matrix
 

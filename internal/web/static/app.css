@@ -174,7 +174,7 @@ a:hover { text-decoration-thickness: 5px; }
 .field { margin-bottom: 1.25rem; }
 label, legend { display: block; font-weight: 700; margin-bottom: 0.4rem; padding: 0; }
 .panel-title { font: 600 1.1rem/1.2 var(--brand-font-heading); margin-bottom: 0.75rem; }
-input[type="text"], input[type="email"], input[type="search"], input[type="date"],
+input[type="text"], input[type="email"], input[type="search"], input[type="date"], input[type="time"],
 input[type="number"], input[type="tel"], input[type="url"], textarea, select {
   width: 100%;
   min-height: 48px;
@@ -478,6 +478,169 @@ td { padding: 0.75rem; border-bottom: 1px solid var(--brand-rule); }
 th:first-child, td:first-child { padding-left: 0; }
 tbody tr:nth-child(even) { background: var(--brand-primary-tint); }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* The week grid places items in a CSS grid by class, because the CSP allows
+   no style attribute. The first column holds the times and each day is one
+   column after it (at-col-2 to at-col-8). The first row holds the days'
+   names, and each row after it is one slot, such as half an hour, counted
+   from the grid's first hour: at-row-2 is the first slot, and span-N makes
+   an item N slots tall. A whole day of half-hour slots ends at row 49. */
+.week-wrap { overflow-x: auto; position: relative; }
+.week {
+  display: grid;
+  grid-template-columns: 3.5rem repeat(7, minmax(4.5rem, 1fr));
+  grid-auto-rows: minmax(1.4rem, auto);
+  min-width: 36rem;
+  border-top: 2px solid var(--brand-ink);
+}
+.week-day { font: 600 0.85rem/1.2 var(--brand-font-heading); padding: 0.4rem 0.3rem; border-bottom: 2px solid var(--brand-ink); }
+.week-time { font-size: 0.8rem; color: var(--brand-muted); padding-right: 0.4rem; text-align: right; font-variant-numeric: tabular-nums; border-top: 1px solid var(--brand-rule); }
+.week-item {
+  margin: 1px 2px;
+  padding: 0.2rem 0.35rem;
+  border-radius: 6px;
+  background: var(--brand-accent-2);
+  color: var(--brand-on-accent-2);
+  font-size: 0.8rem;
+  line-height: 1.2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.week-item--muted { background: var(--brand-primary-tint); color: var(--brand-ink); }
+a.week-item { text-decoration: none; }
+a.week-item:hover, a.week-item:focus-visible { outline: 2px solid var(--brand-highlight); outline-offset: 1px; }
+.at-col-1 { grid-column: 1; }
+.at-col-2 { grid-column: 2; }
+.at-col-3 { grid-column: 3; }
+.at-col-4 { grid-column: 4; }
+.at-col-5 { grid-column: 5; }
+.at-col-6 { grid-column: 6; }
+.at-col-7 { grid-column: 7; }
+.at-col-8 { grid-column: 8; }
+.at-row-1 { grid-row-start: 1; }
+.at-row-2 { grid-row-start: 2; }
+.at-row-3 { grid-row-start: 3; }
+.at-row-4 { grid-row-start: 4; }
+.at-row-5 { grid-row-start: 5; }
+.at-row-6 { grid-row-start: 6; }
+.at-row-7 { grid-row-start: 7; }
+.at-row-8 { grid-row-start: 8; }
+.at-row-9 { grid-row-start: 9; }
+.at-row-10 { grid-row-start: 10; }
+.at-row-11 { grid-row-start: 11; }
+.at-row-12 { grid-row-start: 12; }
+.at-row-13 { grid-row-start: 13; }
+.at-row-14 { grid-row-start: 14; }
+.at-row-15 { grid-row-start: 15; }
+.at-row-16 { grid-row-start: 16; }
+.at-row-17 { grid-row-start: 17; }
+.at-row-18 { grid-row-start: 18; }
+.at-row-19 { grid-row-start: 19; }
+.at-row-20 { grid-row-start: 20; }
+.at-row-21 { grid-row-start: 21; }
+.at-row-22 { grid-row-start: 22; }
+.at-row-23 { grid-row-start: 23; }
+.at-row-24 { grid-row-start: 24; }
+.at-row-25 { grid-row-start: 25; }
+.at-row-26 { grid-row-start: 26; }
+.at-row-27 { grid-row-start: 27; }
+.at-row-28 { grid-row-start: 28; }
+.at-row-29 { grid-row-start: 29; }
+.at-row-30 { grid-row-start: 30; }
+.at-row-31 { grid-row-start: 31; }
+.at-row-32 { grid-row-start: 32; }
+.at-row-33 { grid-row-start: 33; }
+.at-row-34 { grid-row-start: 34; }
+.at-row-35 { grid-row-start: 35; }
+.at-row-36 { grid-row-start: 36; }
+.at-row-37 { grid-row-start: 37; }
+.at-row-38 { grid-row-start: 38; }
+.at-row-39 { grid-row-start: 39; }
+.at-row-40 { grid-row-start: 40; }
+.at-row-41 { grid-row-start: 41; }
+.at-row-42 { grid-row-start: 42; }
+.at-row-43 { grid-row-start: 43; }
+.at-row-44 { grid-row-start: 44; }
+.at-row-45 { grid-row-start: 45; }
+.at-row-46 { grid-row-start: 46; }
+.at-row-47 { grid-row-start: 47; }
+.at-row-48 { grid-row-start: 48; }
+.at-row-49 { grid-row-start: 49; }
+.span-1 { grid-row-end: span 1; }
+.span-2 { grid-row-end: span 2; }
+.span-3 { grid-row-end: span 3; }
+.span-4 { grid-row-end: span 4; }
+.span-5 { grid-row-end: span 5; }
+.span-6 { grid-row-end: span 6; }
+.span-7 { grid-row-end: span 7; }
+.span-8 { grid-row-end: span 8; }
+.span-9 { grid-row-end: span 9; }
+.span-10 { grid-row-end: span 10; }
+.span-11 { grid-row-end: span 11; }
+.span-12 { grid-row-end: span 12; }
+.span-13 { grid-row-end: span 13; }
+.span-14 { grid-row-end: span 14; }
+.span-15 { grid-row-end: span 15; }
+.span-16 { grid-row-end: span 16; }
+.span-17 { grid-row-end: span 17; }
+.span-18 { grid-row-end: span 18; }
+.span-19 { grid-row-end: span 19; }
+.span-20 { grid-row-end: span 20; }
+.span-21 { grid-row-end: span 21; }
+.span-22 { grid-row-end: span 22; }
+.span-23 { grid-row-end: span 23; }
+.span-24 { grid-row-end: span 24; }
+.span-25 { grid-row-end: span 25; }
+.span-26 { grid-row-end: span 26; }
+.span-27 { grid-row-end: span 27; }
+.span-28 { grid-row-end: span 28; }
+.span-29 { grid-row-end: span 29; }
+.span-30 { grid-row-end: span 30; }
+.span-31 { grid-row-end: span 31; }
+.span-32 { grid-row-end: span 32; }
+.span-33 { grid-row-end: span 33; }
+.span-34 { grid-row-end: span 34; }
+.span-35 { grid-row-end: span 35; }
+.span-36 { grid-row-end: span 36; }
+.span-37 { grid-row-end: span 37; }
+.span-38 { grid-row-end: span 38; }
+.span-39 { grid-row-end: span 39; }
+.span-40 { grid-row-end: span 40; }
+.span-41 { grid-row-end: span 41; }
+.span-42 { grid-row-end: span 42; }
+.span-43 { grid-row-end: span 43; }
+.span-44 { grid-row-end: span 44; }
+.span-45 { grid-row-end: span 45; }
+.span-46 { grid-row-end: span 46; }
+.span-47 { grid-row-end: span 47; }
+.span-48 { grid-row-end: span 48; }
+
+/* A bar shows a share as its width, in steps of five per cent (bar-0 to
+   bar-100). Write the figure beside it as text: the bar is a picture of the
+   number, never the only place it appears. */
+.bar-track { background: var(--brand-primary-tint); border-radius: 999px; height: 0.75rem; min-width: 6rem; }
+.bar { background: var(--brand-primary); border-radius: 999px; height: 100%; }
+.bar-0 { width: 0%; }
+.bar-5 { width: 5%; }
+.bar-10 { width: 10%; }
+.bar-15 { width: 15%; }
+.bar-20 { width: 20%; }
+.bar-25 { width: 25%; }
+.bar-30 { width: 30%; }
+.bar-35 { width: 35%; }
+.bar-40 { width: 40%; }
+.bar-45 { width: 45%; }
+.bar-50 { width: 50%; }
+.bar-55 { width: 55%; }
+.bar-60 { width: 60%; }
+.bar-65 { width: 65%; }
+.bar-70 { width: 70%; }
+.bar-75 { width: 75%; }
+.bar-80 { width: 80%; }
+.bar-85 { width: 85%; }
+.bar-90 { width: 90%; }
+.bar-95 { width: 95%; }
+.bar-100 { width: 100%; }
 
 /* Dialogs ask before something that cannot be undone. */
 .dialog {

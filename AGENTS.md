@@ -30,6 +30,17 @@ as `provisional: only the person who wrote a suggestion may read it`. kitlint
 warns on every such line that remains, so CI reminds the author until they
 confirm or change the decision and remove the marker.
 
+The seven decisions are not the only guesses an unattended build makes. Mark
+the others in the same way, where they are written:
+
+- the rule you chose for each table under `records` in `app.yaml`, with a
+  comment above the table's entry that holds the marker and the guess, such
+  as `provisional: a loan is read by its borrower and administrators`;
+- the cells you chose for each row of `design-docs/access-matrix.md`, with
+  a `provisional:` line under the matrix that names the row's id and the
+  reason, such as
+  `provisional: loan.create is for administrators only, because the brief's officer records every loan`.
+
 Three decisions are hard to undo: whether the organisation's network opens
 pages (2), the data class (5) and what leaves the server (6). These are never
 settled silently. When the author can be asked, stop and ask. When the author

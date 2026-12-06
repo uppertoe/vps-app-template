@@ -48,10 +48,16 @@ a:hover { text-decoration-thickness: 5px; }
   box-shadow: 0 0 0 7px var(--brand-highlight);
 }
 
+/* Read by screen readers and hidden from view. The element is positioned
+   absolutely, so a container that scrolls, such as .table-wrap, is also
+   positioned, or the element escapes the scrolling and widens the page. */
 .visually-hidden {
   position: absolute;
   width: 1px;
   height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
@@ -362,6 +368,7 @@ fieldset { margin: 0 0 1.25rem; padding: 0; border: 0; min-width: 0; }
   border-bottom: 2px solid var(--brand-ink);
   font-weight: 700;
   overflow-x: auto;
+  position: relative;
 }
 .tabs a {
   display: block;
@@ -464,7 +471,7 @@ fieldset { margin: 0 0 1.25rem; padding: 0; border: 0; min-width: 0; }
 .notes .note-body { font-weight: 500; white-space: pre-wrap; margin-bottom: 0.4rem; }
 
 /* Tables. */
-.table-wrap { overflow-x: auto; }
+.table-wrap { overflow-x: auto; position: relative; }
 table { width: 100%; border-collapse: collapse; }
 th { text-align: left; padding: 0.6rem 0.75rem; border-bottom: 2px solid var(--brand-ink); }
 td { padding: 0.75rem; border-bottom: 1px solid var(--brand-rule); }

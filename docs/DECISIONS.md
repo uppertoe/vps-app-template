@@ -11,7 +11,10 @@ If the assistant works while you are away, it records a guess for each
 decision as `provisional:` in the log. For the three that are hard to undo,
 it chooses the most restrictive option, marks the line
 `provisional: HARD:`, and does not deploy the app until you have confirmed
-them. Confirm or change each line, then remove the marker.
+them. It marks its guesses about who may read and change each kind of
+record in the same way, in `app.yaml` and under the access matrix in
+`design-docs/access-matrix.md`. Confirm or change each line, then remove the
+marker.
 
 Opening a page to more people later is easy, but information that has been
 seen or sent cannot be taken back. When you are unsure, choose the narrower

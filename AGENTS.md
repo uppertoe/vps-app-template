@@ -14,19 +14,38 @@ When an app is set up, go through `docs/DECISIONS.md` with the author before
 writing any page, and again before a change that touches one of its
 decisions, such as a page with a new access level, a new role or a new
 outside service. Take one decision at a time, explain what each choice means
-in the author's terms, wait for the answer, and record it in `app.yaml` and
-`design-docs/_index.md`. Never decide one of them for the author.
+in the author's terms, wait for the answer, and record it. Never decide one
+of them for the author.
+
+The decisions log is the "Decisions" section of `design-docs/_index.md`, one
+numbered line for each of the seven decisions in `docs/DECISIONS.md`, and
+nowhere else. `app.yaml` holds the setting a decision produces, such as
+`data_class`, and its comment points to the log rather than repeating it.
 
 If you are working unattended and the author cannot be asked, do not stop
 and do not decide silently. Choose the narrower option that
-`docs/DECISIONS.md` recommends, build on it, and record the guess where the
-decision lives, on a line that starts `provisional:` followed by the guess
-and why, such as
-`provisional: only the person who wrote a suggestion may read it` as a
-comment in `app.yaml`. kitlint warns on every such line that remains, so CI
-reminds the author until they confirm or change the decision and remove the
-marker. A decision that `docs/DECISIONS.md` marks as hard to undo is never
-settled provisionally. For those, stop and ask.
+`docs/DECISIONS.md` recommends, build on it, and write the guess in the log on
+a line that starts `provisional:`, followed by the guess and the reason, such
+as `provisional: only the person who wrote a suggestion may read it`. kitlint
+warns on every such line that remains, so CI reminds the author until they
+confirm or change the decision and remove the marker.
+
+Three decisions are hard to undo: whether the organisation's network opens
+pages (2), the data class (5) and what leaves the server (6). These are never
+settled silently. When the author can be asked, stop and ask. When the author
+cannot be asked, take the unattended path:
+
+- Choose the most restrictive option. The network opens no page, the data
+  class is the highest the brief could need, and nothing leaves the server
+  that the brief does not require.
+- Mark the line in the log `provisional: HARD:`, followed by the choice and
+  the reason, such as
+  `provisional: HARD: personal, because the app keeps each member's name`.
+  CI warns about these lines more loudly than any other, under the rule
+  `provisional-hard`.
+- Never deploy the app, and never ask for it to be added to a server, while
+  a `provisional: HARD:` line remains. Say so plainly in your report to the
+  person who will read it.
 
 The app is written in Go, keeps its data in SQLite and renders its pages as
 HTML on the server, with htmx and Alpine for the parts that change. Never
@@ -218,8 +237,9 @@ it or what it holds, update `design-docs/`.
 
 ## Files you must not edit
 
-- `deploy/apps/starterapp/starterapp.caddy`, `design-docs/connections.md`
-  and `design-docs/records.md`, which are generated.
+- `deploy/apps/starterapp/starterapp.caddy`, `deploy/declaration.json`,
+  `design-docs/connections.md` and `design-docs/records.md`, which are
+  generated.
 - `internal/web/static/js/vendor/`, which is changed only with its
   `VENDOR.json` entry.
 - `Dockerfile`'s build flags: never add `-tags dev`.

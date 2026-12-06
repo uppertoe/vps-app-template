@@ -81,8 +81,8 @@ fi
 if [[ "${SKIP_MUTATE:-}" == 1 ]]; then
   skip "kitmutate (SKIP_MUTATE=1 was set)"
 elif grep -q '^records:' app.yaml; then
-  step "The access matrix catches a missing check on every table (kitmutate)"
-  go run "$KIT/cmd/kitmutate@$KIT_VERSION" .
+  step "The access matrix catches a missing check on every table and operation (kitmutate -ops)"
+  go run "$KIT/cmd/kitmutate@$KIT_VERSION" -ops .
 fi
 
 echo

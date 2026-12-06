@@ -68,7 +68,7 @@ func GenerateFrom(brandYAML []byte, packFS fs.FS) (Output, error) {
 			return Output{}, err
 		}
 	} else {
-		palette, err = ParsePalette(i.Palette)
+		palette, err = ParsePalette(string(i.Palette))
 		if err != nil {
 			return Output{}, err
 		}

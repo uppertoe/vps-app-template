@@ -39,8 +39,9 @@ correct as the kit changes.
 Some choices about an app are the author's to make, not the assistant's.
 The decisions checklist, `docs/DECISIONS.md` in the template, is the list
 the assistant walks the author through, one decision at a time, before it
-writes the first page. It records each answer in the manifest and the app's
-design docs.
+writes the first page. It records each answer in one place, the decisions
+log in the app's design docs, and the manifest holds the settings that
+follow from them.
 
 | Decision | Hard to undo |
 |---|---|
@@ -58,6 +59,13 @@ more people later but information that has been seen or sent cannot be
 taken back. The checklist states plainly that a page open to the organisation's
 network also opens on visitors' devices if a guest network reaches the
 server from the same address as the organisation's own computers.
+
+When the assistant works unattended, it records its guess at each decision
+as provisional, and CI lists every provisional line until the author
+confirms it. The three decisions that are hard to undo are never guessed
+silently: the assistant chooses the most restrictive option, marks it as a
+hard decision that CI warns about more loudly than any other, and does not
+deploy the app until a person has confirmed it.
 
 ## Why CI backs the rules
 

@@ -3,8 +3,15 @@
 Seven decisions shape who can reach your app and what happens to the
 information in it. The assistant that builds the app goes through them with
 you, one at a time, before it writes the first page, and records each
-answer in `app.yaml` and `design-docs/_index.md`. You can change most of
-them later. The three marked as hard to undo are worth settling first.
+answer in the "Decisions" section of `design-docs/_index.md`, the app's
+decisions log. You can change most of them later. The three marked as hard
+to undo are worth settling first.
+
+If the assistant works while you are away, it records a guess for each
+decision as `provisional:` in the log. For the three that are hard to undo,
+it chooses the most restrictive option, marks the line
+`provisional: HARD:`, and does not deploy the app until you have confirmed
+them. Confirm or change each line, then remove the marker.
 
 Opening a page to more people later is easy, but information that has been
 seen or sent cannot be taken back. When you are unsure, choose the narrower

@@ -16,9 +16,13 @@ pack:
   module: github.com/uppertoe/vps-site-brands
   version: v0.2.0
 
-# The app's five colours: paste a Coolors link (https://coolors.co) or list
-# five hex values. Then run make generate, which writes brand/brand.css and
-# says which colours it darkened or lightened to keep text readable.
+# The app's five colours: paste a Coolors link (https://coolors.co), or give
+# five hex values in quotes, on one line or as a list:
+#   palette: "#2a9d8f #e9c46a #f4a261 #e76f51 #264653"
+#   palette: ["#2a9d8f", "#e9c46a", "#f4a261", "#e76f51", "#264653"]
+# Without the quotes, YAML reads # as the start of a comment. Then run make
+# generate, which writes brand/brand.css and says which colours it darkened
+# or lightened to keep text readable.
 palette: https://coolors.co/2a9d8f-e9c46a-f4a261-e76f51-264653
 # The colour the app leads with, from 1 to 5. The others follow in palette
 # order: the next is the highlight and the rest are accents. Apps that share

@@ -21,3 +21,9 @@ jobs:
     # app pick it up in minutes. Without it, they pick it up at the daily run.
     secrets:
       RENOVATE_DISPATCH_TOKEN: ${{ secrets.RENOVATE_DISPATCH_TOKEN }}
+    # A pull request that changes the access rules (app.yaml, the access
+    # matrix, internal/store/, or a Go line naming package ownership or
+    # access) also runs kitmutate, so a matrix too weak to notice a missing
+    # check fails the pull request rather than the next weekly run.
+    with:
+      mutation-on-access-changes: true

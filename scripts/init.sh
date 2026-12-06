@@ -7,7 +7,8 @@
 #
 # It asks for the app's name, title, address and data class, renames
 # everything in one pass, removes the files that belong only to the
-# template, regenerates the Caddy snippet, connections and records pages, and runs the
+# template, regenerates the Caddy snippet, connections and records pages and
+# the declaration, and runs the
 # tests. It writes no secrets and changes nothing outside this folder.
 #
 # For CI and scripted use, every answer can be given as a flag. Put real
@@ -180,10 +181,11 @@ mv "deploy/apps/$name/starterapp.caddy" "deploy/apps/$name/$name.caddy"
 # The example sender names the app, not the template.
 perl -pi -e 's{^#EMAIL_FROM=.* <starter\@example\.org>$}{#EMAIL_FROM=$ENV{TITLE} <$ENV{SUBDOMAIN}\@example.org>}' "deploy/apps/$name/.env.example"
 
-echo "Regenerating the Caddy snippet, the connections page and the records page."
+echo "Regenerating the Caddy snippet, the connections page, the records page and the declaration."
 go run ./cmd/server -caddy > "deploy/apps/$name/$name.caddy"
 go run ./cmd/server -connections > design-docs/connections.md
 go run ./cmd/server -records > design-docs/records.md
+go run ./cmd/server -declaration > deploy/declaration.json
 echo "Running the tests."
 go vet ./...
 go test ./...

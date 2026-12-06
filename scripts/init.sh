@@ -171,8 +171,12 @@ while IFS= read -r -d '' f; do files+=("$f"); done < <(
 export NAME="$name" TITLE="$title" SUBDOMAIN="$subdomain" MODULE="$module" \
   OWNER="$owner" IMAGE="ghcr.io/$(lc "$owner")/$(lc "$repo")" PREFIX="$prefix" DATA_CLASS="$data_class" \
   CONTACT="$contact" CONTACT_EMAIL="$contact_email" ORGANISATION="$organisation"
+# The script renames the module path wherever code names it, but a web
+# address such as https://github.com/uppertoe/vps-app-template links to the
+# template itself, which the app's README names as its origin, so the script
+# leaves every such address alone.
 perl -0pi -e '
-  s{github\.com/uppertoe/vps-app-template}{$ENV{MODULE}}g;
+  s{(?<!//)github\.com/uppertoe/vps-app-template}{$ENV{MODULE}}g;
   s{starterapp_}{$ENV{PREFIX}_}g;
   s{starterapp}{$ENV{NAME}}g;
   s{Starter app}{$ENV{TITLE}}g;

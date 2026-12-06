@@ -35,7 +35,7 @@ says so. Who holds each role is decided on the sign-in service's admin
 pages, so a page for one organisation's staff relies on the user role being
 given to that organisation's domain there.
 
-## Health information
+## Sensitive information (`data_class: health`)
 
 `data_class: health` puts a prototype banner on every page and a warning on
 every CI run until `compliance/health-attestation.md` records that the

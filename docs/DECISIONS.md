@@ -32,13 +32,13 @@ This decision is hard to undo.
 
 The server owner can give the app's User role to the organisation's
 network. A page that allows the network then opens without sign-in on any
-device connected to that network. If the guest network reaches the app from
-the same address as the organisation's own computers, visitors' phones on
-the guest Wi-Fi can open the page too. The app cannot tell who is reading
-such a page, so the page cannot show or save anything about the reader.
+device connected to that network. If a guest network reaches the app from
+the same address as the organisation's own computers, visitors' devices can
+open the page too. The app cannot tell who is reading such a page, so the
+page cannot show or save anything about the reader.
 
 Recommended: allow the network only on pages that you would be comfortable
-for a visitor in reception to read.
+for any visitor to the building to read.
 
 ## 3. Decide who holds each role
 
@@ -72,15 +72,16 @@ This decision is hard to undo.
 
 - An app that holds no information about identifiable people is class
   **none**.
-- An app that holds names or email addresses, including staff's, is class
+- An app that holds names or email addresses, including its own users', is class
   **personal**, and needs a privacy page that says what it holds and for how
   long.
-- An app that holds anything about a patient is class **health**. Free text
-  about a patient counts, even without a name, if it could identify them.
-  A health app cannot go into use until the server owner has recorded the
-  safeguards that health information needs.
+- An app that holds sensitive information about a person, such as health
+  records, is class **health**. Free text about a person counts, even
+  without a name, if it could identify them. A `health` app cannot go into
+  use until the server owner has recorded the safeguards that sensitive
+  information needs.
 
-Recommended: keep patient information out of the app unless it is the
+Recommended: keep sensitive information out of the app unless it is the
 app's purpose, and tell the server owner before you start if it is.
 
 ## 6. Decide what leaves the server
@@ -89,16 +90,16 @@ This decision is hard to undo.
 
 Every outside service the app calls, such as an AI model or an email
 service, receives the information the app sends it. The service may keep
-that information, and may keep it outside Australia. The assistant lists
+that information, and may keep it in another country. The assistant lists
 each service in `app.yaml` with what it receives.
 
-Recommended: send each service only what it needs, and never send health
+Recommended: send each service only what it needs, and never send sensitive
 information to one without the server owner's agreement.
 
 ## 7. Decide whether anyone needs a page without an account
 
-A break-glass card lets someone without an account, such as relief staff at
-night, open chosen pages by scanning a QR code. A card opens only the pages
+A break-glass card lets someone without an account, such as a stand-in who
+covers for a colleague, open chosen pages by scanning a QR code. A card opens only the pages
 the app allows for cards. Whoever holds a card can read everything it
 opens, so a card that is lost or photographed works for the finder until
 the server owner withdraws it.

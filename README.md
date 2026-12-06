@@ -58,7 +58,7 @@ image locally, and Python with Playwright only to run the browser check.
 | `deploy/apps/<name>/` | The folder to copy into the server repo; the `.caddy` file is generated |
 | `design-docs/` | Pages for the design docs site; `connections.md` and `records.md` are generated, and `access-matrix.md` says what each kind of reader may do with the app's records |
 | `template-docs/` | Pages that explain the template itself on the docs sites; a new app may delete this folder |
-| `compliance/` | Where a health app records that its safeguards are in place |
+| `compliance/` | Where a `health` app records that its safeguards are in place |
 | `docs/SECURITY.md` | The app's security invariants and the tests that prove each |
 
 ## Keeping the app up to date
@@ -103,7 +103,8 @@ merging by hand.
 
 Set `data_class` in `app.yaml` honestly. A `personal` app holds information
 about identifiable people and needs a privacy page. A `health` app holds
-identifiable health information. Until its safeguards are recorded in
-`compliance/`, every page carries a banner stating that it is a prototype
-and is not for real patient data, and CI warns on every run. Nothing is
+sensitive information about identifiable people, such as health records.
+Until its safeguards are recorded in `compliance/`, every page carries a
+banner stating that it is a prototype and must not hold real sensitive
+information, and CI warns on every run. Nothing is
 blocked, so prototypes can be built and shown.

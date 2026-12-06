@@ -143,10 +143,10 @@ gh attestation verify oci://ghcr.io/<owner>/<repo>:main --owner <owner> \
   --signer-workflow uppertoe/vps-app-kit/.github/workflows/app-ci.yml
 ```
 
-### A health app
+### An app with sensitive information
 
 If `app.yaml` says `data_class: health`, the app shows a prototype banner on
 every page until `compliance/health-attestation.md` exists in its
-repository. Before real patient information goes in, the server must meet
-the tripwire in its compliance pack: hosting in Australia, TOTP for
+repository. Before real sensitive information goes in, the server must
+meet the tripwire in its compliance pack: hosting in the jurisdiction the server's compliance pack requires, TOTP for
 administrators and encryption at rest. The attestation records that it does.

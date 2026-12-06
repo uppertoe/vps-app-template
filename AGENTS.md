@@ -56,7 +56,7 @@ describes an app's pages in the sites' terms, use this table:
 | Static site | Kit level | Who gets in |
 |---|---|---|
 | public | `Public("reason")` | Anyone. |
-| protected | `UserOrNetwork()` | A person with the user role; any device on the organisation's network, when the gateway gives that network the user role, which includes visitors' phones on the guest Wi-Fi if the guest network reaches the server from the same address as the organisation's own computers; or a card that holds the user role. |
+| protected | `UserOrNetwork()` | A person with the user role; any device on a network the gateway gives the user role, which includes visitors' devices if a guest network reaches the server from the same address; or a card that holds the user role. |
 | signed_in | `Role("user")` | A person who has signed in, even on a computer on the organisation's network. A break-glass card is refused unless the route uses `CardRole`. |
 | emergency | `CardRole("name")` | A break-glass card holding that role, and anyone with an ordinary role. |
 
@@ -83,12 +83,12 @@ address, and never for the organisation's network or a card, which name nobody.
 - No inline styles: no `style=` attributes and no `<style>` blocks. Build
   pages from the elements in `docs/DESIGN.md`, and add a class to
   `internal/web/static/app.css` only for something they do not cover.
-  Colours come from `brand/brand.yaml`: either an organisation's pack or
-  the app's own palette. Before choosing, ask the author: "Does your
-  organisation have its own brand pack, and if so, what is the pack's name,
-  which repository holds it, and which release should the app use?" Set
+  Colours come from `brand/brand.yaml`: either a shared brand pack or the
+  app's own palette. Before choosing, ask the author: "Should the app use a
+  shared brand pack? If so, what is the pack's name, which repository holds
+  it, and which release should the app use?" Set
   `pack.name`, `pack.module` and `pack.version` from the answer, such as
-  `acme`, `github.com/your-org/site-brand` and `v0.1.0`, then run
+  `acme`, `github.com/example-org/site-brand` and `v0.1.0`, then run
   `make pack` and `make generate` and commit `brand/`. Without a pack,
   leave `pack.name` empty. Never edit `brand/brand.css` or `brand/pack/` by
   hand. If `make pack` cannot read a private pack repository, ask the
@@ -130,16 +130,16 @@ address, and never for the organisation's network or a card, which name nobody.
   Never edit a migration that has been merged; the app refuses to start if
   one has changed.
 - If the app will hold information about identifiable people, including the
-  names or email addresses of staff, set `data_class` in `app.yaml` to
-  `personal`, or to `health` for health information, and tell the owner.
-  Free text that people type about patients, such as a case summary, can
-  identify a patient even without a name: if it could, the class is
-  `health`. Such
-  an app must fill in `design-docs/privacy.md` and the `/privacy` page
+  names or email addresses of its own users, set `data_class` in `app.yaml`
+  to `personal`, or to `health` for sensitive information such as health
+  records, and tell the owner. Free text that people type about someone can
+  identify that person even without a name: if it could, and the text is
+  sensitive, the class is `health`. Such an app must fill in
+  `design-docs/privacy.md` and the `/privacy` page
   (`templates/privacy.html`) with what it holds, who sees it, where it is
-  kept and for how long; `make lint` fails without them. A health app shows a
-  prototype banner until the safeguards in `compliance/README.md` are
-  recorded.
+  kept and for how long; `make lint` fails without them. A `health` app
+  shows a prototype banner until the safeguards in `compliance/README.md`
+  are recorded.
 
 ## Talking to other services
 

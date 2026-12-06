@@ -34,8 +34,10 @@ Every form works without JavaScript: give it `method` and `action` as well as
 
 ## Times and text
 
-- Store times as RFC 3339 strings in UTC. Show them in Melbourne time with
-  the `date` template function.
+- Store times as RFC 3339 strings in UTC. Show them in the app's time zone
+  with the `date` template function. The time zone is the `TZ` setting in
+  the `Dockerfile` (UTC unless you change it, such as to `Europe/London`);
+  `make run` uses your computer's zone unless you set `TZ`.
 - Store text as the person typed it, trimmed. Escaping happens in the
   template, never before saving.
 

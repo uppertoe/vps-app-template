@@ -124,7 +124,7 @@ func TestAddNote(t *testing.T) {
 }
 
 func TestHealthBanner(t *testing.T) {
-	banner := "It is not approved to hold real patient information"
+	banner := "It is not yet approved to hold the sensitive information it is built for"
 	if strings.Contains(get(newServer(t, Site{}), "/", "", "").Body.String(), banner) {
 		t.Fatal("banner shown on an app that is not a health app")
 	}

@@ -1641,6 +1641,77 @@ A file whose tests all check ownership may instead begin with the build
 constraint `//go:build !ownership_mutate`. A test that does not touch
 ownership, such as a search or a date calculation, needs neither.
 
+## Reading files the host produces
+
+Some apps show what the server itself has produced, such as the evidence a
+host check writes each night. kitlint refuses every host path in the app's
+`docker-compose.yml`, read-only ones included, because the app's repository
+would then choose which of the server's folders the app can read. The
+platform keeps that choice. The app asks for a named volume that the
+platform creates, and mounts it read-only:
+
+```yaml
+    volumes:
+      - starterapp_data:/data
+      # The host's files, read-only. The server repo creates the volume.
+      - evidence:/evidence:ro
+
+volumes:
+  starterapp_data:
+  evidence:
+    name: starterapp-evidence
+    external: true
+```
+
+`external: true` means Docker never creates the volume for the app, so a
+deploy fails until the platform owner has created it, rather than starting
+the app on an empty folder. In the server repo, the app's
+`apps/starterapp/deploy.sh` hook, which every deploy runs as root, creates
+the volume once, bound to the one folder the host writes:
+
+```bash
+#!/usr/bin/env bash
+# Release hook for starterapp: the volume holding the host's files, which
+# the app mounts read-only. Idempotent.
+set -euo pipefail
+install -d -m 0755 /var/lib/vps-evidence/starterapp
+docker volume inspect starterapp-evidence >/dev/null 2>&1 ||
+  docker volume create --driver local --opt type=none --opt o=bind \
+    --opt device=/var/lib/vps-evidence/starterapp starterapp-evidence >/dev/null
+```
+
+Whatever writes the files on the host writes them into that folder and
+nowhere else, and never writes a secret, a log line or anything about a
+person there. Every file in it is readable by the app. Agree the folder, and
+what goes into it, with the platform owner.
+
+The app reads a file by its name with `os.OpenRoot`, which refuses a name
+that leaves the folder, such as `../etc/passwd`, and a link that points out
+of it. `internal/web/evidence.go`:
+
+```go
+package web
+
+import "os"
+
+// evidenceDir is where the platform mounts the host's files, read-only.
+const evidenceDir = "/evidence"
+
+// readEvidence reads one file the host wrote, by its name inside the mount.
+func readEvidence(name string) ([]byte, error) {
+	root, err := os.OpenRoot(evidenceDir)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	return root.ReadFile(name)
+}
+```
+
+Treat what the file says as a report from the host, not a fact: show when
+it was written, and say so plainly when the file is missing or older than
+expected.
+
 ## Calling an outside service
 
 Declare the service in `app.yaml`, with what it is for and what it receives:

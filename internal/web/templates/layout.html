@@ -29,6 +29,7 @@
     <ul class="menu" x-bind:class="menuClass">
       <li><a href="/notes"{{if eq .Path "/notes"}} aria-current="page"{{end}}>Shared notes</a></li>
       {{if .Identity.HasRole .Site.AdminRole}}<li><a href="/admin"{{if eq .Path "/admin"}} aria-current="page"{{end}}>Administration</a></li>{{end}}
+      <li class="menu-who"><span class="menu-who-label">You are signed in as:</span> <span class="menu-who-name">{{.Identity.Display}}</span></li>
       <li><a href="{{.Site.SignOutURL}}">Sign out</a></li>
     </ul>
   </nav>

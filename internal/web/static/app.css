@@ -96,6 +96,9 @@ a:hover { text-decoration-thickness: 5px; }
 .menu a:hover { border-bottom-color: var(--brand-highlight-tint); }
 .menu a[aria-current="page"] { border-bottom-color: var(--brand-highlight); }
 .menu-button { display: none; }
+.menu-who { font-weight: 400; }
+.menu-who-label { display: block; color: var(--brand-muted); font-size: 0.9rem; }
+.menu-who-name { display: block; overflow-wrap: anywhere; }
 
 /* With an organisation's pack (brand.yaml's pack), the masthead is the
    pack's header band, as on the organisation's sites: its colour, its one

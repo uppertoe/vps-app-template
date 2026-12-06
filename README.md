@@ -38,6 +38,24 @@ the browser check.
    computer before there is a repository, run `scripts/init.sh --offline`
    instead: it asks nothing about GitHub, names `example-owner`, and leaves
    a TODO in `.github/CODEOWNERS` in place of an approver.
+
+   You can also start without **Use this template**, such as on a computer
+   that has Git but no GitHub account. Take a fresh copy of the template and
+   set it up offline:
+
+   ```sh
+   git clone --depth 1 https://github.com/uppertoe/vps-app-template.git myapp
+   cd myapp
+   scripts/init.sh --offline
+   ```
+
+   The copy's remote points at the template, so `init.sh` removes it once
+   the copy is set up, and nothing can be pushed back to the template. A
+   copy set up with `--offline` names `example-owner` throughout, so it suits
+   a trial. When you know the app's GitHub owner, repository and approver,
+   take another fresh copy and run `scripts/init.sh` without `--offline`,
+   which names them throughout, then add the repository with
+   `git remote add origin <its address>`.
 3. Run the app with `make run`, then open
    `http://127.0.0.1:8080/dev/identity` and choose who you are signed in as.
    Enter the roles that person holds in the app, separated by commas, such

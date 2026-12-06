@@ -17,6 +17,14 @@
 #     --module github.com/example-owner/rota --owner example-owner --repo rota \
 #     --codeowner example-approver --data-class none --yes
 #
+# To start without "Use this template", clone a fresh copy and run the
+# script in it, usually with --offline:
+#
+#   git clone --depth 1 https://github.com/uppertoe/vps-app-template.git myapp
+#   cd myapp && scripts/init.sh --offline
+#
+# The script then removes the remote, which points at the template.
+#
 # For a trial on this computer, before there is a GitHub repository, add
 # --offline. The script then asks nothing about GitHub and never calls it:
 # the owner is example-owner unless the git remote names one, and CODEOWNERS
@@ -52,8 +60,16 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-# Defaults from the git remote, when there is one.
+# Defaults from the git remote, when there is one. A copy cloned from the
+# template itself, rather than made with "Use this template", still points
+# at the template: that remote names nothing about this app, and the script
+# removes it once the copy is set up, so that nothing is pushed back there.
 remote="$(git remote get-url origin 2>/dev/null || true)"
+template_remote=0
+if [[ "$remote" =~ github\.com[:/][^/]+/vps-app-template(\.git)?/?$ ]]; then
+  template_remote=1
+  remote=""
+fi
 if [[ "$remote" =~ github\.com[:/]([^/]+)/([^/.]+)(\.git)?$ ]]; then
   owner="${owner:-${BASH_REMATCH[1]}}"
   repo="${repo:-${BASH_REMATCH[2]}}"
@@ -191,6 +207,10 @@ go vet ./...
 go test ./...
 
 rm -- "$0"
+if [[ $template_remote -eq 1 ]]; then
+  git remote remove origin
+  echo "Removed the remote, which pointed at the template. Add your own repository with: git remote add origin <its address>"
+fi
 echo
 echo "The app is set up. Commit the result, then read AGENTS.md before adding features."
 echo "Run it locally with: make run"

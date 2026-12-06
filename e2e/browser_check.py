@@ -86,6 +86,7 @@ def main():
                 problems += [f"{path} at {width}px: {s}" for s in seen]
                 ctx.close()
 
+        problems += check_wide_table(browser)
         if notes:
             problems += check_notes_form(browser)
         browser.close()
@@ -96,6 +97,40 @@ def main():
         sys.exit(1)
     extra = ", the htmx form, a refused note, the counter and the menu" if notes else "; the starter's notes are gone, so the form steps were skipped"
     print(f"ok: {len(pages) * len(WIDTHS)} page views{extra}")
+
+
+def check_wide_table(browser):
+    """A table wider than a phone scrolls inside its .table-wrap, and never
+    makes the page scroll sideways, even with a visually hidden label in a
+    header cell. Such a label is positioned absolutely, and without a
+    positioned wrapper it escapes the wrapper's scrolling and widens the
+    page (clean-room round 4)."""
+    ctx = browser.new_context(viewport={"width": 390, "height": 900})
+    page = ctx.new_page()
+    page.goto(BASE + "/elements")
+    page.wait_for_load_state("networkidle")
+    widened = page.evaluate(
+        """() => {
+            const table = document.querySelector('.table-wrap table');
+            if (!table) return false;
+            table.style.minWidth = '60rem';
+            const label = document.createElement('span');
+            label.className = 'visually-hidden';
+            label.textContent = 'Actions';
+            const th = document.createElement('th');
+            th.scope = 'col';
+            th.appendChild(label);
+            table.querySelector('thead tr').appendChild(th);
+            return true;
+        }"""
+    )
+    problems = []
+    if not widened:
+        problems.append("/elements has no table inside .table-wrap to check")
+    elif page.evaluate("document.documentElement.scrollWidth > window.innerWidth"):
+        problems.append("/elements at 390px: a wide table with a visually hidden header label makes the page scroll sideways")
+    ctx.close()
+    return problems
 
 
 def check_notes_form(browser):

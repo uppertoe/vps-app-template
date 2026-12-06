@@ -6,7 +6,8 @@ stand-in, opens each page at desktop and phone width, and fails on any CSP
 violation, console error or failed request. While the starter's notes are
 still in the app, it then adds a note through the htmx form and checks the
 Alpine counter; once the notes have been removed, it skips those steps.
-Add each new page to PAGES.
+It also prints warnings, which never fail the check, for the habits that
+docs/DESIGN.md asks pages to avoid. Add each new page to PAGES.
 
     make run            # in one terminal
     python3 e2e/browser_check.py http://localhost:8080
@@ -53,8 +54,41 @@ def has_notes(browser):
     return resp is not None and resp.status != 404
 
 
+# Habits docs/DESIGN.md asks pages to avoid. Each is reported as a warning
+# and never fails the check: the author may have a reason for the page.
+DESIGN_JS = """(width) => {
+  const out = [];
+  const shown = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  for (const a of document.querySelectorAll('.menu a')) {
+    if (!shown(a)) continue;
+    const s = getComputedStyle(a), lh = parseFloat(s.lineHeight) || parseFloat(s.fontSize) * 1.3;
+    if (a.getBoundingClientRect().height - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom) - parseFloat(s.borderBottomWidth) > lh * 1.5)
+      out.push('the menu link "' + a.textContent.trim() + '" breaks across two lines');
+  }
+  const badges = [...document.querySelectorAll('main .badge')].filter(shown).length;
+  if (badges > 12) out.push(badges + ' badges on one page; a column of states reads better as .status');
+  const h1 = document.querySelectorAll('main h1').length;
+  if (h1 !== 1) out.push(h1 + ' h1 headings; a page has exactly one');
+  for (const t of document.querySelectorAll('main table'))
+    if (!t.closest('.table-wrap')) out.push('a table outside .table-wrap, which cannot scroll on a phone');
+  if (width >= 1024) {
+    let widest = 0;
+    for (const p of document.querySelectorAll('main p, main li, main dd')) {
+      const text = p.textContent.trim();
+      if (text.length < 160 || !shown(p)) continue;
+      const lh = parseFloat(getComputedStyle(p).lineHeight) || 26;
+      const lines = Math.max(1, Math.round(p.getBoundingClientRect().height / lh));
+      if (lines > 1) widest = Math.max(widest, Math.round(text.length / lines));
+    }
+    if (widest > 85) out.push('a paragraph about ' + widest + ' characters wide; keep lines within the measure');
+  }
+  return out;
+}"""
+
+
 def main():
     problems = []
+    warnings = []
     with sync_playwright() as p:
         browser = p.chromium.launch()
         notes = has_notes(browser)
@@ -84,6 +118,8 @@ def main():
                     if not page.locator("main h1").count():
                         seen.append("the refusal is not the app's error page")
                 problems += [f"{path} at {width}px: {s}" for s in seen]
+                if want == 200:
+                    warnings += [f"{path} at {width}px: {w}" for w in page.evaluate(DESIGN_JS, width)]
                 ctx.close()
 
         problems += check_wide_table(browser)
@@ -91,6 +127,8 @@ def main():
             problems += check_notes_form(browser)
         browser.close()
 
+    for line in warnings:
+        print("WARN", line)
     for line in problems:
         print("FAIL", line)
     if problems:

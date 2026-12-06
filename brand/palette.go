@@ -76,13 +76,23 @@ func contrast(a, b rgb) float64 {
 	return (math.Max(x, y) + 0.05) / (math.Min(x, y) + 0.05)
 }
 
+// emptyPalette is the error for a palette YAML read as empty, which is
+// almost always one written without quotes.
+const emptyPalette = `brand.yaml's palette is empty. Put the colours in quotes, such as palette: "#2a9d8f …", because YAML treats an unquoted # as the start of a comment.`
+
+// sentence is an error whose text is a complete sentence for the author,
+// shown exactly as written, full stop included.
+type sentence string
+
+func (s sentence) Error() string { return string(s) }
+
 // ParsePalette reads five colours from a Coolors link
 // (https://coolors.co/2a9d8f-e9c46a-…), hex values on one line, or any text
 // holding six-digit hex groups. Extra colours are ignored.
 func ParsePalette(raw string) ([]string, error) {
 	found := hexGroup.FindAllString(raw, -1)
 	if strings.TrimSpace(raw) == "" {
-		return nil, fmt.Errorf("brand.yaml's palette is empty; YAML reads an unquoted # as the start of a comment, so put the colours in quotes, such as palette: \"#2a9d8f #e9c46a #f4a261 #e76f51 #264653\"")
+		return nil, sentence(emptyPalette)
 	}
 	if len(found) < 5 {
 		return nil, fmt.Errorf("brand.yaml's palette needs five colours, and %d were found in %q", len(found), raw)

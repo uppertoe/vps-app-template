@@ -122,7 +122,7 @@ func TestPaletteForms(t *testing.T) {
 	// Unquoted, the # starts a comment, and the message says so.
 	var i Info
 	_ = yaml.Unmarshal([]byte("palette: #2a9d8f #e9c46a #f4a261 #e76f51 #264653\n"), &i)
-	if _, err := ParsePalette(string(i.Palette)); err == nil || !strings.Contains(err.Error(), "in quotes") {
+	if _, err := ParsePalette(string(i.Palette)); err == nil || err.Error() != `brand.yaml's palette is empty. Put the colours in quotes, such as palette: "#2a9d8f …", because YAML treats an unquoted # as the start of a comment.` {
 		t.Errorf("an unquoted palette: %v", err)
 	}
 }

@@ -70,6 +70,8 @@ type Server struct {
 
 // Site is what every page shows about the app.
 type Site struct {
+	// Name is app.yaml's name, which the gateway signs each identity for.
+	Name             string
 	Title            string
 	Organisation     string
 	ContactEmail     string
@@ -126,7 +128,7 @@ func New(d Deps) (*Server, error) {
 // Routes registers every route. Read it as the app's access policy: each
 // line says who may reach a path. Add a route here and run make generate.
 func (s *Server) Routes() *router.Router {
-	rt := router.New(router.Options{PublicOrigin: s.cfg.PublicURL, Deny: s.deny,
+	rt := router.New(router.Options{PublicOrigin: s.cfg.PublicURL, App: s.site.Name, Log: s.log, Deny: s.deny,
 		AppName: s.site.Title, Busy: s.busy})
 
 	rt.Handle("GET /static/", access.Public("stylesheets, scripts and fonts"), s.static.Handler())

@@ -14,7 +14,7 @@ it chooses the most restrictive option, marks the line
 them. It marks its guesses about who may read and change each kind of
 record in the same way, in `app.yaml` and under the access matrix in
 `design-docs/access-matrix.md`. Confirm or change each line, then remove the
-marker.
+marker. CI counts the lines that remain in each place.
 
 Opening a page to more people later is easy, but information that has been
 seen or sent cannot be taken back. When you are unsure, choose the narrower

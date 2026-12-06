@@ -91,9 +91,13 @@ func TestAccessMatrix(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Every request carries the gateway's signed assertion, and the app
+	// runs in enforce, so testkit also checks that a missing, forged,
+	// misdirected or expired assertion is refused.
+	signer := testkit.SignedIdentity(t, m.Name)
 	srv, err := New(Deps{Config: config.Config{PublicURL: origin}, Store: st,
 		Log:  slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError})),
-		Site: Site{Title: "Starter app", Organisation: "Org", ContactEmail: "help@example.org", DataClass: "none"}})
+		Site: Site{Name: m.Name, Title: "Starter app", Organisation: "Org", ContactEmail: "help@example.org", DataClass: "none"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,6 +108,7 @@ func TestAccessMatrix(t *testing.T) {
 		DB:        db,
 		Queries:   queries,
 		AdminRole: AdminRole,
+		Signer:    signer,
 		Seed: func(t *testing.T, table string, owner testkit.Identity, marker string) string {
 			seed, ok := matrixSeeds[table]
 			if !ok {

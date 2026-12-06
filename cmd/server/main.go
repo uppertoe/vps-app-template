@@ -87,7 +87,7 @@ func main() {
 	if err != nil {
 		fatal(err)
 	}
-	site := web.Site{Title: m.Title, Organisation: b.Organisation, ContactEmail: b.ContactEmail,
+	site := web.Site{Name: m.Name, Title: m.Title, Organisation: b.Organisation, ContactEmail: b.ContactEmail,
 		HealthUnattested: app.HealthUnattested(m), DataClass: string(m.DataClass),
 		Pack: b.Pack.Name, HeadingFont: b.HeadingFont()}
 

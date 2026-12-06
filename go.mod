@@ -5,12 +5,13 @@ go 1.26.0
 toolchain go1.27.4
 
 require (
-	github.com/uppertoe/vps-app-kit v0.12.1-0.20261206134443-f60c7041ce97
+	github.com/uppertoe/vps-app-kit v0.13.0
 	github.com/uppertoe/vps-site-brands v0.2.0
 	gopkg.in/yaml.v3 v3.0.1
 )
 
 require (
+	filippo.io/edwards25519 v1.2.0 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect

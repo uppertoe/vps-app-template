@@ -24,10 +24,6 @@ services:
         required: false
     volumes:
       - starterapp_data:/data
-      # The gateway's published signing keys, read-only, which the app checks
-      # each signed identity against (GATEWAY_ASSERTION in .env). The file
-      # lives beside the gateway in the server repo.
-      - ../auth/signing-keys.pub:/etc/vps-auth/signing-keys.pub:ro
     # A person waits on this app, so it does not swap (see the scaffold's
     # docs/04-server-repo.md). Raise the limit only after measuring.
     cgroup_parent: vps-noswap.slice

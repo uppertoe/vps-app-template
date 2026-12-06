@@ -183,3 +183,29 @@ func TestSignOutReturnsHere(t *testing.T) {
 		t.Errorf("the sign-out link does not carry the app's address; want %s", want)
 	}
 }
+
+// The menu says who is signed in, by the name the gateway gives or, without
+// one, the email address, and says nothing to a visitor.
+func TestSignedInAs(t *testing.T) {
+	h := newServer(t, Site{})
+	label := `<span class="menu-who-label">You are signed in as:</span>`
+	r := httptest.NewRequest("GET", "/notes", nil)
+	r.Header.Set(gateway.HeaderEmail, "silver.heron@example.org")
+	r.Header.Set(gateway.HeaderUser, "Silver Heron")
+	r.Header.Set(gateway.HeaderRoles, "user")
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	body := w.Body.String()
+	if !strings.Contains(body, label+` <span class="menu-who-name">Silver Heron</span>`) {
+		t.Errorf("the menu does not show the display name under the label:\n%s", body)
+	}
+	if strings.Index(body, label) > strings.Index(body, ">Sign out<") {
+		t.Error("the label comes after Sign out")
+	}
+	if !strings.Contains(get(h, "/notes", "ann@example.org", "user").Body.String(), `<span class="menu-who-name">ann@example.org</span>`) {
+		t.Error("without a display name the menu does not show the email address")
+	}
+	if strings.Contains(get(h, "/", "", "").Body.String(), "You are signed in as:") {
+		t.Error("a visitor who is not signed in sees the label")
+	}
+}

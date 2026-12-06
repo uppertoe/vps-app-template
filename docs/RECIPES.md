@@ -207,7 +207,6 @@ package store
 
 import (
 	"context"
-	"errors"
 	"strings"
 
 	"github.com/uppertoe/vps-app-kit/ownership"
@@ -220,7 +219,7 @@ type Draft struct {
 }
 
 // ErrDraftEmpty is returned for an empty draft.
-var ErrDraftEmpty = errors.New("a draft must not be empty")
+var ErrDraftEmpty error = Sentence("The draft is empty. Write something before saving it.")
 
 // Drafts lists the drafts in the scope, newest first. The scope from
 // ownership's Visible holds only the signed-in person's drafts.
@@ -860,6 +859,302 @@ func init() {
 	}
 }
 ```
+
+## Records that belong to another record
+
+Comments on a request belong to the request, not to the person who wrote
+them: whoever may read the request reads its comments, and whoever may change
+the request adds them. Declare the comments as a child of the requests, with
+`child_of` naming the parent's table and `parent` naming the column that holds
+the parent's key. The child needs no rules of its own. Rules it does give
+narrow the parent's and never widen them, so internal notes could add
+`read: role:admin` and `change: role:admin`:
+
+```yaml
+records:
+  - table: requests
+    label: Requests
+    owner: requester_email
+    read: managed:admin
+    change: managed:admin
+  - table: comments
+    label: Comments
+    child_of: requests
+    parent: request_id
+```
+
+The parent column must reference the parent's key, or the app refuses to
+start. SQLite gives a deleted request's key to the next request, and without
+the reference its comments would follow.
+
+`internal/store/migrations/0006_requests.sql`:
+
+```sql
+CREATE TABLE requests (
+    id              INTEGER PRIMARY KEY,
+    requester_email TEXT NOT NULL, -- from ownership's Create grant, never from a form
+    title           TEXT NOT NULL CHECK (length(title) BETWEEN 1 AND 200),
+    created_at      TEXT NOT NULL
+);
+CREATE INDEX requests_requester ON requests(requester_email);
+CREATE TABLE comments (
+    id          INTEGER PRIMARY KEY,
+    request_id  INTEGER NOT NULL REFERENCES requests(id) ON DELETE CASCADE,
+    author_name TEXT NOT NULL,
+    body        TEXT NOT NULL CHECK (length(body) BETWEEN 1 AND 2000),
+    created_at  TEXT NOT NULL
+);
+CREATE INDEX comments_request ON comments(request_id);
+```
+
+`internal/store/requests.go`. A request is added and read as the drafts
+are. The comments' scope from `Visible` holds only comments whose request the
+person may read, and `CreateUnder` gives a grant whose `Under` checks the
+request again in the statement that adds the comment:
+
+```go
+package store
+
+import (
+	"context"
+	"strings"
+
+	"github.com/uppertoe/vps-app-kit/ownership"
+)
+
+// Request is one request, with its comments.
+type Request struct {
+	ID       int64
+	Title    string
+	Comments []Comment
+}
+
+// Comment is one comment on a request.
+type Comment struct {
+	Author string
+	Body   string
+}
+
+// ErrCommentEmpty is returned for an empty comment.
+var ErrCommentEmpty error = Sentence("The comment is empty. Write something before adding it.")
+
+// AddRequest saves a request owned by the person the grant names.
+func (s *Store) AddRequest(ctx context.Context, g ownership.Grant, title string) (int64, error) {
+	owner, err := g.Owner("requests")
+	if err != nil {
+		return 0, err
+	}
+	res, err := s.db.ExecContext(ctx, `INSERT INTO requests(requester_email, title, created_at) VALUES (?, ?, ?)`, owner, strings.TrimSpace(title), now())
+	if err != nil {
+		return 0, err
+	}
+	return res.LastInsertId()
+}
+
+// Request reads the request the grant names, with the comments in the
+// scope, oldest first.
+func (s *Store) Request(ctx context.Context, g ownership.Grant, comments ownership.Scope) (Request, error) {
+	id, err := g.Record("requests", ownership.Read)
+	if err != nil {
+		return Request{}, err
+	}
+	req := Request{}
+	if err := s.db.QueryRowContext(ctx, `SELECT id, title FROM requests WHERE id = ?`, id).Scan(&req.ID, &req.Title); err != nil {
+		return Request{}, err
+	}
+	cond, args, err := comments.Where("comments")
+	if err != nil {
+		return Request{}, err
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT author_name, body FROM comments WHERE `+cond+` AND request_id = ? ORDER BY id`, append(args, id)...)
+	if err != nil {
+		return Request{}, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var c Comment
+		if err := rows.Scan(&c.Author, &c.Body); err != nil {
+			return Request{}, err
+		}
+		req.Comments = append(req.Comments, c)
+	}
+	return req, rows.Err()
+}
+
+// AddComment adds a comment under the request the grant names, written by
+// author, and returns its key. The statement checks the request again, so a
+// request that has changed hands since the check takes no comment, and
+// ownership.Changed answers ErrNotFound.
+func (s *Store) AddComment(ctx context.Context, g ownership.Grant, author, body string) (int64, error) {
+	under, args, err := g.Under("comments")
+	if err != nil {
+		return 0, err
+	}
+	if body = strings.TrimSpace(body); body == "" {
+		return 0, ErrCommentEmpty
+	}
+	res, err := s.db.ExecContext(ctx, `INSERT INTO comments(request_id, author_name, body, created_at)
+		SELECT requests.id, ?, ?, ? FROM requests WHERE `+under, append([]any{author, body, now()}, args...)...)
+	if err := ownership.Changed(res, err); err != nil {
+		return 0, err
+	}
+	return res.LastInsertId()
+}
+```
+
+The routes, in `Routes`:
+
+```go
+rt.HandleFunc("GET /requests/{id}", access.Role("user"), s.request)
+rt.HandleFunc("POST /requests/{id}/comments", access.Role("user"), s.addComment)
+```
+
+The handlers. The request's key comes from the path, never from the form,
+and the comment's author is the name the gateway gives:
+
+```go
+package web
+
+import (
+	"net/http"
+
+	"github.com/uppertoe/vps-app-kit/gateway"
+	"github.com/uppertoe/vps-app-kit/ownership"
+)
+
+func (s *Server) request(w http.ResponseWriter, r *http.Request) {
+	grant, err := s.own.Check(r.Context(), "requests", r.PathValue("id"), ownership.Read)
+	if err != nil {
+		s.refuse(w, r, err)
+		return
+	}
+	comments, err := s.own.Visible(r.Context(), "comments")
+	if err != nil {
+		s.refuse(w, r, err)
+		return
+	}
+	req, err := s.store.Request(r.Context(), grant, comments)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.render(w, r, http.StatusOK, "request.html", req.Title, req)
+}
+
+func (s *Server) addComment(w http.ResponseWriter, r *http.Request) {
+	grant, err := s.own.CreateUnder(r.Context(), "comments", r.PathValue("id"))
+	if err != nil {
+		s.refuse(w, r, err)
+		return
+	}
+	who, _ := gateway.From(r.Context())
+	if _, err := s.store.AddComment(r.Context(), grant, who.Display(), r.FormValue("body")); err != nil {
+		s.refuse(w, r, err)
+		return
+	}
+	http.Redirect(w, r, "/requests/"+r.PathValue("id"), http.StatusSeeOther)
+}
+```
+
+`internal/web/templates/request.html`:
+
+```html
+{{/* internal/web/templates/request.html */}}
+{{define "content"}}
+<h1>{{.Data.Title}}</h1>
+<ol class="notes">
+  {{range .Data.Comments}}
+  <li><div><p class="note-body">{{.Body}}</p><p>{{.Author}}</p></div></li>
+  {{end}}
+</ol>
+<form class="panel" method="post" action="/requests/{{.Data.ID}}/comments">
+  <label class="panel-title" for="comment-body">Your comment</label>
+  <textarea id="comment-body" name="body" rows="3" required></textarea>
+  <div class="actions"><button type="submit" class="button button--primary">Add the comment</button></div>
+</form>
+{{end}}
+```
+
+The page that shows a request with its comments is a row on the requests.
+Adding a comment is a row on the comments, whose cells speak of the request:
+"own" means the reader may comment on their own request, and the app answers
+as though anyone else's did not exist:
+
+```markdown
+| Open a request, with its comments `request.read` | own | own | yes | no | no | no |
+| Comment on a request `comment.add` | own | own | yes | no | no | no |
+```
+
+Then register each row in `internal/web/requests_test.go`. A comment is added
+with `testkit.CreateUnder`, and `matrixChildSeeds` adds one comment under a
+given request. testkit adds a comment under every request it seeds, other
+people's included, and searches every page for comments its reader may not
+see. It also puts another person's request in a forged `request_id` field on
+every comment, and fails a comment saved under any request but the one in
+the path:
+
+```go
+package web
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+
+	"github.com/uppertoe/vps-app-kit/testkit"
+
+	"github.com/uppertoe/vps-app-template/internal/store"
+)
+
+func init() {
+	matrixActions["request.read"] = testkit.OnRecord("requests", func(key string) *http.Request {
+		return httptest.NewRequest(http.MethodGet, "/requests/"+key, nil)
+	})
+	matrixActions["comment.add"] = testkit.CreateUnder("comments", func(parentKey, marker string) *http.Request {
+		r := httptest.NewRequest(http.MethodPost, "/requests/"+parentKey+"/comments", strings.NewReader(url.Values{"body": {"Comment " + marker}}.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		return r
+	})
+	matrixSeeds["requests"] = func(t *testing.T, st *store.Store, owner testkit.Identity, marker string) string {
+		ctx := owner.Context(context.Background())
+		g, err := st.Records().Create(ctx, "requests")
+		if err != nil {
+			t.Fatal(err)
+		}
+		id, err := st.AddRequest(ctx, g, "Request "+marker)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fmt.Sprint(id)
+	}
+	matrixChildSeeds["comments"] = func(t *testing.T, st *store.Store, parentKey string, owner testkit.Identity, marker string) string {
+		ctx := owner.Context(context.Background())
+		g, err := st.Records().CreateUnder(ctx, "comments", parentKey)
+		if err != nil {
+			t.Fatal(err)
+		}
+		id, err := st.AddComment(ctx, g, owner.Email, "Comment "+marker)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fmt.Sprint(id)
+	}
+}
+```
+
+Some actions apply only to a record in one state, such as confirming that a
+resolved request has been resolved. Give the row `.In("resolved")`, and
+register in `matrixStates["requests"]` how a seeded request is put into that
+state through the store. The row's cells then say who may act on a resolved
+request, and the app's own tests check that an open request cannot be
+confirmed.
+
+Run `make generate`, which adds the requests and comments to
+`design-docs/records.md`.
 
 ## Calling an outside service
 

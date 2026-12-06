@@ -35,6 +35,12 @@ def main():
     shutil.copytree(ROOT, app, ignore=shutil.ignore_patterns(".git", "data", "testdata"))
     md = open(os.path.join(app, "docs", "RECIPES.md")).read()
     blocks = re.findall(r"```(\w+)\n(.*?)```", md, re.S)
+    # The empty-record errors read exactly as the owner approved them.
+    for sentence in ("The draft is empty. Write something before saving it.",
+                     "The comment is empty. Write something before adding it."):
+        if f'Sentence("{sentence}")' not in md:
+            print(f"FAIL docs/RECIPES.md no longer gives the approved error {sentence!r}")
+            sys.exit(1)
     go = [b for lang, b in blocks if lang == "go"]
     web = os.path.join(app, "internal", "web")
 

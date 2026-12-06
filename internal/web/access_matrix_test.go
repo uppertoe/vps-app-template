@@ -55,6 +55,18 @@ var matrixSeeds = map[string]func(t *testing.T, st *store.Store, owner testkit.I
 	},
 }
 
+// matrixChildSeeds adds one record to a child table (child_of in app.yaml)
+// under the parent record whose key is parentKey, added by owner, with
+// marker in the text the app shows, and returns its key. Add an entry for
+// each child table; see "Records that belong to another record" in
+// docs/RECIPES.md.
+var matrixChildSeeds = map[string]func(t *testing.T, st *store.Store, parentKey string, owner testkit.Identity, marker string) string{}
+
+// matrixStates puts a seeded record into a state, for a row whose action
+// names one with In, such as a request that has been resolved. Add an entry
+// for each table such a row acts on.
+var matrixStates = map[string]func(t *testing.T, st *store.Store, key string, owner testkit.Identity, state string){}
+
 // TestAccessMatrix checks the app against design-docs/access-matrix.md, as
 // the owner, another person, an administrator, a visitor who is not signed
 // in, a device on the organisation's network and a break-glass card.
@@ -96,6 +108,20 @@ func TestAccessMatrix(t *testing.T) {
 				t.Fatalf("matrixSeeds has no entry for %s", table)
 			}
 			return seed(t, st, owner, marker)
+		},
+		SeedUnder: func(t *testing.T, table, parentKey string, owner testkit.Identity, marker string) string {
+			seed, ok := matrixChildSeeds[table]
+			if !ok {
+				t.Fatalf("matrixChildSeeds has no entry for %s", table)
+			}
+			return seed(t, st, parentKey, owner, marker)
+		},
+		State: func(t *testing.T, table, key string, owner testkit.Identity, state string) {
+			set, ok := matrixStates[table]
+			if !ok {
+				t.Fatalf("matrixStates has no entry for %s", table)
+			}
+			set(t, st, key, owner, state)
 		},
 	}, matrixActions)
 }

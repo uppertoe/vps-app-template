@@ -39,7 +39,9 @@ var matrixActions = map[string]testkit.Action{
 
 // matrixSeeds adds one record owned by owner to each table, with marker in
 // the text the app shows, and returns its key. Add an entry for each table
-// declared under records in app.yaml.
+// declared under records in app.yaml. owner holds, besides their own roles,
+// every role the table's rules name, so a seed through owner.Context passes
+// the same check as the page, even on a table only administrators change.
 var matrixSeeds = map[string]func(t *testing.T, st *store.Store, owner testkit.Identity, marker string) string{
 	"notes": func(t *testing.T, st *store.Store, owner testkit.Identity, marker string) string {
 		ctx := owner.Context(context.Background())

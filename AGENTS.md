@@ -41,6 +41,11 @@ the others in the same way, where they are written:
   reason, such as
   `provisional: loan.create is for administrators only, because the brief's officer records every loan`.
 
+A decision may run over several lines; kitlint reads it to the end of its
+comment or paragraph. kitlint also counts the decisions that remain in the
+log, in `app.yaml` and in the matrix, so the author can see how much of the
+app is still a guess.
+
 Three decisions are hard to undo: whether the organisation's network opens
 pages (2), the data class (5) and what leaves the server (6). These are never
 settled silently. When the author can be asked, stop and ask. When the author
@@ -161,6 +166,15 @@ address, and never for the organisation's network or a card, which name nobody.
   `s.refuse`, which shows the same 404 page whether the record is absent or
   belongs to someone else. A new record's owner comes from the grant, never
   from a form. `docs/RECIPES.md` shows the pattern.
+- The one exception is a record one person adds for another, such as a loan
+  an administrator records for a member. Declare `create: on_behalf:<role>`
+  and `recorded_by` on the table, take the grant from
+  `s.own.CreateOnBehalf`, and follow "Records added for someone else" in
+  `docs/RECIPES.md`. Never give an address from a form to `Unrestricted`'s
+  `CreateFor`.
+- A list that everyone reads and administrators keep, such as categories,
+  is declared `read: public` and `change: role:admin`; follow "A list that
+  everyone reads and administrators keep".
 - Every handler that reaches a declared table has a row in
   `design-docs/access-matrix.md` and a request in `matrixActions`, added in
   the same change; `TestAccessMatrix` fails when either has no partner.
@@ -176,6 +190,11 @@ address, and never for the organisation's network or a card, which name nobody.
 - Read across everyone's records only through a package-level
   `ownership.Unrestricted`, with a reason the author has agreed. Run
   `make generate`, which lists the reason in `design-docs/records.md`.
+- Only the access matrix may exercise the ownership checks in the mutation
+  run. Begin any other test that checks the `ownership` package's answers,
+  such as a store test that expects a refusal, with
+  `testkit.SkipInMutationRun(t)`; see "Tests outside the access matrix" in
+  `docs/RECIPES.md`.
 - All data lives in SQLite through `internal/store`. Every query passes its
   values as parameters (`?`). Never build SQL by joining strings.
 - A schema change is a new file, `internal/store/migrations/0002_<what>.sql`.

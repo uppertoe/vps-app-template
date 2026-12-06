@@ -1156,6 +1156,491 @@ confirmed.
 Run `make generate`, which adds the requests and comments to
 `design-docs/records.md`.
 
+## A list that everyone reads and administrators keep
+
+Some tables are a list the rest of the app refers to, such as the categories
+of equipment or the rooms a booking can name. Everyone who opens the app
+reads the whole list, and only administrators add to it or change it:
+
+```yaml
+records:
+  - table: categories
+    label: Categories
+    read: public
+    change: role:admin
+    reason: Everyone sees the categories, and only administrators add or rename them
+```
+
+The table has no owner column, because a category belongs to nobody.
+
+`internal/store/migrations/0007_categories.sql`:
+
+```sql
+CREATE TABLE categories (
+    id   INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE CHECK (length(name) BETWEEN 1 AND 80)
+);
+```
+
+`internal/store/categories.go`. Adding a category takes the grant from
+`Create`, which only an administrator receives. The list takes a scope, as
+every list does. A small helper that only reads the table, such as one that
+gives a category's name for a page about something else, needs no scope:
+every record in the table is open to everyone who may open the page, so
+kitlint leaves a statement that only reads it alone. A statement that adds,
+changes or deletes a category still takes its grant:
+
+```go
+package store
+
+import (
+	"context"
+	"strings"
+
+	"github.com/uppertoe/vps-app-kit/ownership"
+)
+
+// Category is one entry in the list of categories.
+type Category struct {
+	ID   int64
+	Name string
+}
+
+// AddCategory adds a category. The grant from ownership's Create shows
+// that the person is an administrator.
+func (s *Store) AddCategory(ctx context.Context, g ownership.Grant, name string) (int64, error) {
+	if _, err := g.Owner("categories"); err != nil {
+		return 0, err
+	}
+	res, err := s.db.ExecContext(ctx, `INSERT INTO categories(name) VALUES (?)`, strings.TrimSpace(name))
+	if err != nil {
+		return 0, err
+	}
+	return res.LastInsertId()
+}
+
+// Categories lists the categories in the scope, by name.
+func (s *Store) Categories(ctx context.Context, scope ownership.Scope) ([]Category, error) {
+	cond, args, err := scope.Where("categories")
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT id, name FROM categories WHERE `+cond+` ORDER BY name LIMIT 500`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Category
+	for rows.Next() {
+		var c Category
+		if err := rows.Scan(&c.ID, &c.Name); err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+// CategoryName gives the name of one category, for a page that shows it
+// beside something else.
+func (s *Store) CategoryName(ctx context.Context, id int64) (string, error) {
+	var name string
+	err := s.db.QueryRowContext(ctx, `SELECT name FROM categories WHERE id = ?`, id).Scan(&name)
+	return name, err
+}
+```
+
+The list is for everyone who signs in, and adding to it is under `/admin/`:
+
+```go
+rt.HandleFunc("GET /categories", access.Role("user"), s.categories)
+rt.HandleFunc("POST /admin/categories", access.Role(AdminRole), s.addCategory)
+```
+
+```go
+package web
+
+import "net/http"
+
+func (s *Server) categories(w http.ResponseWriter, r *http.Request) {
+	scope, err := s.own.Visible(r.Context(), "categories")
+	if err != nil {
+		s.refuse(w, r, err)
+		return
+	}
+	list, err := s.store.Categories(r.Context(), scope)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.render(w, r, http.StatusOK, "categories.html", "Categories", list)
+}
+
+func (s *Server) addCategory(w http.ResponseWriter, r *http.Request) {
+	grant, err := s.own.Create(r.Context(), "categories")
+	if err != nil {
+		s.refuse(w, r, err)
+		return
+	}
+	if _, err := s.store.AddCategory(r.Context(), grant, r.FormValue("name")); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	http.Redirect(w, r, "/categories", http.StatusSeeOther)
+}
+```
+
+The form is shown only to administrators:
+
+```html
+{{/* internal/web/templates/categories.html */}}
+{{define "content"}}
+<h1>Categories</h1>
+<ul class="notes">
+  {{range .Data}}<li><div><p class="note-body">{{.Name}}</p></div></li>{{end}}
+</ul>
+{{if .Identity.HasRole .Site.AdminRole}}
+<form class="panel" method="post" action="/admin/categories">
+  <label class="panel-title" for="category-name">New category</label>
+  <input id="category-name" name="name" maxlength="80" required>
+  <div class="actions"><button type="submit" class="button button--primary">Add the category</button></div>
+</form>
+{{end}}
+{{end}}
+```
+
+Everyone who signs in may see the categories, and only the administrator
+may add one:
+
+```markdown
+| See the categories `category.list` | yes | yes | yes | no | no | no |
+| Add a category `category.add` | no | no | yes | no | no | no |
+```
+
+The seed adds a category through the app's own store, with
+`owner.Context`. testkit gives the seeding person every role that the
+table's rules name, here the Administrator role, so the seed passes the
+same check as the page and needs no administrator of its own:
+
+```go
+package web
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+
+	"github.com/uppertoe/vps-app-kit/testkit"
+
+	"github.com/uppertoe/vps-app-template/internal/store"
+)
+
+func init() {
+	matrixActions["category.list"] = testkit.List("categories", func() *http.Request {
+		return httptest.NewRequest(http.MethodGet, "/categories", nil)
+	})
+	matrixActions["category.add"] = testkit.Create("categories", func(marker string) *http.Request {
+		r := httptest.NewRequest(http.MethodPost, "/admin/categories", strings.NewReader(url.Values{"name": {"Category " + marker}}.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		return r
+	})
+	matrixSeeds["categories"] = func(t *testing.T, st *store.Store, owner testkit.Identity, marker string) string {
+		ctx := owner.Context(context.Background())
+		g, err := st.Records().Create(ctx, "categories")
+		if err != nil {
+			t.Fatal(err)
+		}
+		id, err := st.AddCategory(ctx, g, "Category "+marker)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fmt.Sprint(id)
+	}
+}
+```
+
+## Records added for someone else
+
+Some records are added by one person and belong to another, such as a loan
+that an administrator records for the member who borrows the item. The
+member must see the loan when they sign in, so the loan belongs to the
+member's address, which the administrator types into the form. This is the
+one place an owner may come from a form, so the table says so:
+`create: on_behalf:admin` lets every administrator add a loan for any person
+they name, and `recorded_by` names the column that keeps who added it:
+
+```yaml
+records:
+  - table: loans
+    label: Loans
+    owner: borrower_email
+    read: managed:admin
+    change: role:admin
+    create: on_behalf:admin
+    recorded_by: lent_by
+```
+
+Never use `Unrestricted`'s `CreateFor` with an address from a form instead.
+It lets anyone who can send the form add records in other people's names,
+records nobody as having done it, and kitlint warns about it.
+
+`internal/store/migrations/0008_loans.sql`:
+
+```sql
+CREATE TABLE loans (
+    id             INTEGER PRIMARY KEY,
+    borrower_email TEXT NOT NULL, -- from the grant's Owner, the person named
+    lent_by        TEXT NOT NULL, -- from the grant's RecordedBy, never from a form
+    item           TEXT NOT NULL CHECK (length(item) BETWEEN 1 AND 120),
+    lent_at        TEXT NOT NULL
+);
+CREATE INDEX loans_borrower ON loans(borrower_email);
+```
+
+`internal/store/loans.go`. The store takes both addresses from the grant:
+
+```go
+package store
+
+import (
+	"context"
+	"strings"
+
+	"github.com/uppertoe/vps-app-kit/ownership"
+)
+
+// Loan is one item lent to one member.
+type Loan struct {
+	ID       int64
+	Item     string
+	Borrower string
+	LentBy   string
+}
+
+// Lend records a loan to the person the grant names, by the person the
+// grant says added it.
+func (s *Store) Lend(ctx context.Context, g ownership.Grant, item string) (int64, error) {
+	borrower, err := g.Owner("loans")
+	if err != nil {
+		return 0, err
+	}
+	lentBy, err := g.RecordedBy("loans")
+	if err != nil {
+		return 0, err
+	}
+	res, err := s.db.ExecContext(ctx, `INSERT INTO loans(borrower_email, lent_by, item, lent_at) VALUES (?, ?, ?, ?)`,
+		borrower, lentBy, strings.TrimSpace(item), now())
+	if err != nil {
+		return 0, err
+	}
+	return res.LastInsertId()
+}
+
+// Loans lists the loans in the scope, newest first. A member's scope holds
+// their own loans, and an administrator's every loan.
+func (s *Store) Loans(ctx context.Context, scope ownership.Scope) ([]Loan, error) {
+	cond, args, err := scope.Where("loans")
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT id, item, borrower_email, lent_by FROM loans WHERE `+cond+` ORDER BY id DESC LIMIT 200`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Loan
+	for rows.Next() {
+		var l Loan
+		if err := rows.Scan(&l.ID, &l.Item, &l.Borrower, &l.LentBy); err != nil {
+			return nil, err
+		}
+		out = append(out, l)
+	}
+	return out, rows.Err()
+}
+```
+
+```go
+rt.HandleFunc("GET /loans", access.Role("user"), s.loans)
+rt.HandleFunc("POST /admin/loans", access.Role(AdminRole), s.lend)
+```
+
+The handler takes the grant from `CreateOnBehalf`, with the address from
+the form. Everyone without the role is refused before the address is read.
+An administrator who types something other than a bare address, such as a
+name, receives `ownership.ErrNotAnAddress`, and the page says what to type:
+
+```go
+package web
+
+import (
+	"errors"
+	"net/http"
+
+	"github.com/uppertoe/vps-app-kit/ownership"
+)
+
+func (s *Server) loans(w http.ResponseWriter, r *http.Request) {
+	scope, err := s.own.Visible(r.Context(), "loans")
+	if err != nil {
+		s.refuse(w, r, err)
+		return
+	}
+	list, err := s.store.Loans(r.Context(), scope)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.render(w, r, http.StatusOK, "loans.html", "Loans", list)
+}
+
+func (s *Server) lend(w http.ResponseWriter, r *http.Request) {
+	grant, err := s.own.CreateOnBehalf(r.Context(), "loans", r.FormValue("borrower_email"))
+	if errors.Is(err, ownership.ErrNotAnAddress) {
+		v := deniedView{
+			Heading: "The loan has not been recorded",
+			Body:    "Enter the borrower's email address on its own, such as name@example.org.",
+		}
+		s.render(w, r, http.StatusUnprocessableEntity, "error.html", v.Heading, v)
+		return
+	}
+	if err != nil {
+		s.refuse(w, r, err)
+		return
+	}
+	if _, err := s.store.Lend(r.Context(), grant, r.FormValue("item")); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	http.Redirect(w, r, "/loans", http.StatusSeeOther)
+}
+```
+
+```html
+{{/* internal/web/templates/loans.html */}}
+{{define "content"}}
+<h1>Loans</h1>
+<ol class="notes">
+  {{range .Data}}<li><div><p class="note-body">{{.Item}}</p><p class="hint">Lent to {{.Borrower}} by {{.LentBy}}</p></div></li>{{end}}
+</ol>
+{{if .Identity.HasRole .Site.AdminRole}}
+<form class="panel" method="post" action="/admin/loans">
+  <label for="loan-borrower">The borrower's email address</label>
+  <input id="loan-borrower" name="borrower_email" type="email" required>
+  <label for="loan-item">The item</label>
+  <input id="loan-item" name="item" maxlength="120" required>
+  <div class="actions"><button type="submit" class="button button--primary">Record the loan</button></div>
+</form>
+{{end}}
+{{end}}
+```
+
+A member sees their own loans, and only the administrator records one:
+
+```markdown
+| See the loans `loan.list` | own | own | yes | no | no | no |
+| Record a loan for a member `loan.create` | no | no | yes | no | no | no |
+```
+
+The row that records a loan is a `testkit.CreateOnBehalf` action, whose
+request names the address it is given. testkit has each reader name someone
+else, and checks that the loan belongs to the person named and that
+`lent_by` holds the reader's address, even when the form also carries a
+`lent_by` field naming someone else. It then names something that is not a
+plain address, and checks that the app refuses it and saves nothing:
+
+```go
+package web
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+
+	"github.com/uppertoe/vps-app-kit/testkit"
+
+	"github.com/uppertoe/vps-app-template/internal/store"
+)
+
+func init() {
+	matrixActions["loan.list"] = testkit.List("loans", func() *http.Request {
+		return httptest.NewRequest(http.MethodGet, "/loans", nil)
+	})
+	matrixActions["loan.create"] = testkit.CreateOnBehalf("loans", func(address, marker string) *http.Request {
+		v := url.Values{"borrower_email": {address}, "item": {"Loan " + marker}}
+		r := httptest.NewRequest(http.MethodPost, "/admin/loans", strings.NewReader(v.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		return r
+	})
+	// A loan owned by owner. testkit gives the seeding person the
+	// Administrator role that adding a loan needs, so Create records the
+	// loan as theirs.
+	matrixSeeds["loans"] = func(t *testing.T, st *store.Store, owner testkit.Identity, marker string) string {
+		ctx := owner.Context(context.Background())
+		g, err := st.Records().Create(ctx, "loans")
+		if err != nil {
+			t.Fatal(err)
+		}
+		id, err := st.Lend(ctx, g, "Loan "+marker)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fmt.Sprint(id)
+	}
+}
+```
+
+Run `make generate`, which adds the loans to `design-docs/records.md` and
+says there who may add them and which column records who did.
+
+## Tests outside the access matrix
+
+The access matrix tests who may reach each record through the app's pages.
+A test of the app's own may also check the `ownership` package's answer
+directly, such as a store test that a member cannot record a loan. The
+mutation run (`kitmutate`, which `make ci` runs) switches each ownership
+check off in turn and requires the access matrix to fail. A test of the
+app's own fails there as well, and the run then reports MISSED, because a
+failure outside the matrix proves nothing about it. Only the matrix may
+exercise the ownership checks in that run, so begin each such test with
+`testkit.SkipInMutationRun(t)`:
+
+```go
+package store
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"github.com/uppertoe/vps-app-kit/gateway"
+	"github.com/uppertoe/vps-app-kit/ownership"
+	"github.com/uppertoe/vps-app-kit/testkit"
+)
+
+// A member cannot record a loan for anyone. The mutation run switches this
+// check off, so the test runs only outside it.
+func TestMemberCannotLend(t *testing.T) {
+	testkit.SkipInMutationRun(t)
+	member := gateway.WithIdentity(context.Background(), gateway.Identity{Email: "member@example.org", Roles: []string{"user"}})
+	if _, err := open(t).Records().CreateOnBehalf(member, "loans", "someone@example.org"); !errors.Is(err, ownership.ErrNotFound) {
+		t.Errorf("a member recording a loan: %v, want ErrNotFound", err)
+	}
+}
+```
+
+A file whose tests all check ownership may instead begin with the build
+constraint `//go:build !ownership_mutate`. A test that does not touch
+ownership, such as a search or a date calculation, needs neither.
+
 ## Calling an outside service
 
 Declare the service in `app.yaml`, with what it is for and what it receives:

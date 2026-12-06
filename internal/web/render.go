@@ -130,7 +130,7 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 func (s *Server) notFound(w http.ResponseWriter, r *http.Request) {
 	v := deniedView{
 		Heading: "This page could not be found",
-		Body:    "If you followed a link, the record it pointed to may have been removed. You can return to the home page and continue from there.",
+		Body:    "If you followed a link, the record it pointed to may have been removed. You can return to the home page.",
 	}
 	s.render(w, r, http.StatusNotFound, "error.html", v.Heading, v)
 }

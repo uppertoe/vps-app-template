@@ -1,0 +1,34 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
+  "minimumReleaseAge": "3 days",
+  "postUpdateOptions": ["gomodTidy"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The brand pack release that brand/brand.yaml names. After the update, run make pack and make generate on the branch and commit brand/; the tests fail until then.",
+      "managerFilePatterns": ["/^brand/brand\\.yaml$/"],
+      "matchStrings": ["\\n  module: (?<depName>\\S+)\\n  version: (?<currentValue>v\\S+)\\n"],
+      "datasourceTemplate": "go"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Kit patch releases merge on their own once CI passes.",
+      "matchPackageNames": ["github.com/uppertoe/vps-app-kit"],
+      "matchUpdateTypes": ["patch"],
+      "automerge": true
+    },
+    {
+      "description": "Kit minor and major releases, and the reusable workflow, are merged by a person.",
+      "matchPackageNames": ["github.com/uppertoe/vps-app-kit", "uppertoe/vps-app-kit"],
+      "matchUpdateTypes": ["minor", "major", "digest"],
+      "automerge": false
+    },
+    {
+      "description": "deploy/ is copied to the server repo, which pins the app's image there. A pin here would change nothing that runs, and each merge would build a new image for Renovate to propose again.",
+      "matchFileNames": ["deploy/**"],
+      "enabled": false
+    }
+  ]
+}

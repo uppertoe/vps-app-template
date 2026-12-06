@@ -1,0 +1,10 @@
+{{define "content"}}
+<div class="page-head page-head--error">
+  <div>
+    <h1>{{.Data.Heading}}</h1>
+    <p class="lede">{{.Data.Body}}</p>
+    <p class="actions"><a class="button button--primary" href="/">Return to the home page{{template "icon-arrow"}}</a></p>
+  </div>
+  {{template "shapes" "shapes--large shapes--tumbled"}}
+</div>
+{{end}}

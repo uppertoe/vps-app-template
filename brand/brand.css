@@ -1,0 +1,103 @@
+/* Generated from brand.yaml by make generate. Change brand.yaml, not this
+   file: CI fails when the two disagree.
+
+   Palette: #2a9d8f #e9c46a #f4a261 #e76f51 #264653. Lead colour: 1.
+   Changes made to keep text readable:
+   - Colour 1 (#2a9d8f), the main colour, is darkened to #238376 in light mode so that text on it reaches 4.5:1.
+   - Colour 4 (#e76f51), accent 2, is darkened to #b4563f in light mode so that text on it reaches 4.5:1.
+   - Colour 5 (#264653), accent 3, is lightened to #566e79 in dark mode so that it stands out from the page.
+*/
+
+@font-face {
+  font-family: "Unbounded";
+  src: url("/brand/fonts/unbounded.woff2?v=__ASSET_V__") format("woff2");
+  font-weight: 200 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("/brand/fonts/atkinson-hyperlegible-next.woff2?v=__ASSET_V__") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+  --brand-font-body: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --brand-font-heading: "Unbounded", "Atkinson Hyperlegible Next", system-ui, sans-serif;
+  --brand-ground: #ffffff;
+  --brand-surface: #ffffff;
+  --brand-ink: #264653;
+  --brand-muted: #566f79;
+  --brand-rule: #d4dadd;
+  --brand-shadow: #264653;
+  --brand-primary: #238376;
+  --brand-on-primary: #ffffff;
+  --brand-primary-tint: #e5f3f2;
+  --brand-highlight: #e9c46a;
+  --brand-on-highlight: #264653;
+  --brand-highlight-tint: #fcf8ed;
+  --brand-accent-1: #f4a261;
+  --brand-on-accent-1: #264653;
+  --brand-accent-1-tint: #fef4ec;
+  --brand-accent-2: #b4563f;
+  --brand-on-accent-2: #ffffff;
+  --brand-accent-2-tint: #fceeea;
+  --brand-accent-3: #264653;
+  --brand-on-accent-3: #ffffff;
+  --brand-accent-3-tint: #e5e9ea;
+  --brand-success: #1e7d4f;
+  --brand-success-ink: #14532d;
+  --brand-success-tint: #e3f4ea;
+  --brand-warning: #b7791f;
+  --brand-warning-ink: #4a2f00;
+  --brand-warning-tint: #fff3d1;
+  --brand-danger: #b42318;
+  --brand-on-danger: #ffffff;
+  --brand-danger-ink: #7f1d1d;
+  --brand-danger-tint: #fde4e4;
+  --brand-band: #238376;
+  --brand-on-band: #ffffff;
+  --brand-motif: none;
+  --brand-line: #238376;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --brand-ground: #0f1c21;
+    --brand-surface: #202c31;
+    --brand-ink: #eef7f6;
+    --brand-muted: #a8b2b3;
+    --brand-rule: #475356;
+    --brand-shadow: #e9c46a;
+    --brand-primary: #2a9d8f;
+    --brand-on-primary: #0f1c21;
+    --brand-primary-tint: #153839;
+    --brand-highlight: #e9c46a;
+    --brand-on-highlight: #0f1c21;
+    --brand-highlight-tint: #3f4131;
+    --brand-accent-1: #f4a261;
+    --brand-on-accent-1: #0f1c21;
+    --brand-accent-1-tint: #41392f;
+    --brand-accent-2: #e76f51;
+    --brand-on-accent-2: #0f1c21;
+    --brand-accent-2-tint: #3f2e2c;
+    --brand-accent-3: #566e79;
+    --brand-on-accent-3: #ffffff;
+    --brand-accent-3-tint: #14252c;
+    --brand-success: #4ade80;
+    --brand-success-ink: #bbf7d0;
+    --brand-success-tint: #12301f;
+    --brand-warning: #fbbf24;
+    --brand-warning-ink: #fde68a;
+    --brand-warning-tint: #3a2a05;
+    --brand-danger: #f97066;
+    --brand-on-danger: #1a0505;
+    --brand-danger-ink: #fecaca;
+    --brand-danger-tint: #3d1414;
+    --brand-band: #2a9d8f;
+    --brand-on-band: #0f1c21;
+    --brand-motif: none;
+    --brand-line: #2a9d8f;
+  }
+}

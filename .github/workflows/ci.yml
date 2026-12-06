@@ -1,0 +1,29 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions: {}
+
+jobs:
+  ci:
+    # The platform's checks, container probe and image publishing. Renovate
+    # proposes updates to this pin; a person merges them.
+    uses: uppertoe/vps-app-kit/.github/workflows/app-ci.yml@bd86fa6bcbb215a470cd818a1a6544b18392f6d3
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    # Push to deploy: with this secret set, each published image asks the
+    # fleet's Renovate runner for a servers pass, and the servers that run the
+    # app pick it up in minutes. Without it, they pick it up at the daily run.
+    secrets:
+      RENOVATE_DISPATCH_TOKEN: ${{ secrets.RENOVATE_DISPATCH_TOKEN }}
+    # A pull request that changes the access rules (app.yaml, the access
+    # matrix, internal/store/, or a Go line naming package ownership or
+    # access) also runs kitmutate, so a matrix too weak to notice a missing
+    # check fails the pull request rather than the next weekly run.
+    with:
+      mutation-on-access-changes: true

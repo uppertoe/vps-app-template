@@ -1,0 +1,76 @@
+.PHONY: run test lint ci perf pack generate check-generated build image image-access vendor-check
+
+KIT := github.com/uppertoe/vps-app-kit
+# The kit's version from go.mod, so the checker matches the library.
+KIT_VERSION := $(shell go list -m -f '{{.Version}}' $(KIT))
+
+# Run locally with the dev stand-in for the gateway: open
+# http://127.0.0.1:$(PORT)/dev/identity to choose who you are.
+PORT ?= 8080
+run:
+	DEV_DB=$${DEV_DB:-./data/dev.db}; mkdir -p ./data; \
+	LISTEN_ADDR=127.0.0.1:$(PORT) PUBLIC_URL=http://127.0.0.1:$(PORT) SQLITE_PATH=$$DEV_DB \
+	SNAPSHOT_PATH=./data/snapshot/dev.db EMAIL_BACKEND=log EMAIL_FROM='Dev <dev@example.org>' \
+	go run -tags dev ./cmd/server
+
+test:
+	go vet ./...
+	go test ./...
+
+# The same checks CI runs, so that a push which passes here passes there:
+# formatting, staticcheck, known vulnerabilities, and the platform's checks
+# on the code and templates. The two tool versions match the kit's CI
+# workflow (app-ci.yml); change them together. Each tool is built with the
+# Go the app is checked with, as CI does, or it misreads the standard library.
+STATICCHECK := honnef.co/go/tools/cmd/staticcheck@v0.8.2
+GOVULNCHECK := golang.org/x/vuln/cmd/govulncheck@v1.9.0
+lint:
+	@test -z "$$(gofmt -l .)" || { gofmt -l .; echo "Run gofmt -w ." >&2; exit 1; }
+	GOTOOLCHAIN=$$(go env GOVERSION) go run $(STATICCHECK) ./...
+	GOTOOLCHAIN=$$(go env GOVERSION) go run $(GOVULNCHECK) ./...
+	GOTOOLCHAIN=$$(go env GOVERSION) go run $(KIT)/cmd/kitlint@$(KIT_VERSION) all .
+
+# Everything CI runs, on this computer: lint, the race tests, the generated
+# files, then gitleaks, the image, the locked-down probe and kitgate when
+# Docker is running, and kitmutate. scripts/ci.sh says what it skipped.
+ci:
+	scripts/ci.sh
+
+# Load-test a local build with k6 and profile it (docs/PERFORMANCE.md).
+# SCENARIO=browse runs one scenario from perf/k6/.
+perf:
+	SCENARIO=$(SCENARIO) scripts/perf.sh
+
+# Copy the brand pack that brand/brand.yaml names into brand/pack/, from the
+# release brand.yaml names, and check it against the brand pack contract.
+# Needs Go and the network; a private pack also needs GOPRIVATE and Git's
+# GitHub sign-in (brand/fetch/main.go). Then run make generate.
+pack:
+	@ref="$$(go run ./brand/fetch ref)" || exit 1; \
+	if [ -z "$$ref" ]; then go run ./brand/fetch copy < /dev/null; exit $$?; fi; \
+	(cd "$${TMPDIR:-/tmp}" && GOFLAGS=-mod=mod go mod download -json "$$ref") | go run ./brand/fetch copy
+
+# Regenerate the files built from the code, the manifest and the palette or
+# pack in brand/brand.yaml. Commit the result; CI fails if these files differ from a
+# fresh generation.
+generate:
+	go run ./brand/gen
+	go run ./cmd/server -caddy > deploy/apps/starterapp/starterapp.caddy
+	go run ./cmd/server -connections > design-docs/connections.md
+	go run ./cmd/server -records > design-docs/records.md
+	go run ./cmd/server -declaration > deploy/declaration.json
+
+check-generated: generate
+	@git diff --exit-code -- deploy design-docs brand/brand.css brand/fonts brand/pack || \
+	  { echo "make generate changed the files above. Check the diff, then commit it." >&2; exit 1; }
+
+build:
+	CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/starterapp ./cmd/server
+
+image:
+	docker build -t starterapp .
+
+# Whether a server can pull the published image without signing in to GHCR.
+# A private image needs the server signed in first (docs/DEPLOYING.md).
+image-access:
+	scripts/image-access.sh

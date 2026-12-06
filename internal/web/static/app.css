@@ -1,0 +1,635 @@
+/* The app's styles. Colours and fonts come from brand/brand.css, which make
+   generate writes from the palette in brand/brand.yaml; change them there.
+   The CSP allows no style attributes and no <style> blocks, so every rule
+   lives in this file. docs/DESIGN.md says which element to use when, and
+   make run shows every one at /elements. */
+
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--brand-ground);
+  color: var(--brand-ink);
+  font: 17px/1.55 var(--brand-font-body);
+  -webkit-font-smoothing: antialiased;
+}
+body.layout { min-height: 100vh; display: flex; flex-direction: column; }
+
+/* Type. Headings use the display face; h1 is the one big statement on a
+   page, and .hl marks one word in it with the highlighter. */
+h1, h2, h3 { font-family: var(--brand-font-heading); line-height: 1.15; margin: 0 0 0.6em; }
+h1 { font-size: clamp(2.4rem, 1.5rem + 4vw, 4.5rem); font-weight: 800; letter-spacing: -0.04em; line-height: 1.02; }
+h2 { font-size: 1.35rem; font-weight: 600; letter-spacing: -0.01em; }
+h3 { font-size: 1.1rem; font-weight: 600; }
+p { margin: 0 0 1em; }
+.hl {
+  display: inline-block;
+  padding: 0.02em 0.22em 0.1em;
+  border-radius: 0.22em;
+  background: var(--brand-highlight);
+  color: var(--brand-on-highlight);
+  transform: rotate(-2deg);
+}
+.lede { font-size: 1.25rem; color: var(--brand-muted); max-width: 38rem; }
+.hint { color: var(--brand-muted); font-size: 0.9rem; margin: 0.4rem 0 0; }
+
+a {
+  color: inherit;
+  text-decoration-color: var(--brand-highlight);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 4px;
+}
+a:hover { text-decoration-thickness: 5px; }
+
+/* One focus ring everywhere: ink inside the highlight, so it shows on any
+   background, whatever the palette. */
+:focus-visible {
+  outline: 3px solid var(--brand-ink);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 7px var(--brand-highlight);
+}
+
+/* Read by screen readers and hidden from view. The element is positioned
+   absolutely, so a container that scrolls, such as .table-wrap, is also
+   positioned, or the element escapes the scrolling and widens the page. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The prototype banner. Always red, whatever the palette. */
+.banner {
+  background: var(--brand-danger);
+  color: var(--brand-on-danger);
+  padding: 0.6rem 1rem;
+  text-align: center;
+  font-weight: 700;
+}
+
+/* Masthead. The strip along the top is the app's lead colour, so each app
+   on a shared palette is recognisable at a glance. */
+.masthead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 1rem clamp(1.25rem, 4vw, 4rem);
+  border-top: 8px solid var(--brand-primary);
+  border-bottom: 2px solid var(--brand-ink);
+  background: var(--brand-surface);
+}
+.masthead-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: inherit;
+  font: 800 1.2rem/1 var(--brand-font-heading);
+  text-decoration: none;
+}
+.menu { display: flex; gap: 2rem; list-style: none; margin: 0; padding: 0; font-weight: 700; }
+.menu a {
+  display: inline-block;
+  padding: 0.25rem 0;
+  text-decoration: none;
+  border-bottom: 5px solid transparent;
+}
+.menu a:hover { border-bottom-color: var(--brand-highlight-tint); }
+.menu a[aria-current="page"] { border-bottom-color: var(--brand-highlight); }
+.menu-button { display: none; }
+.menu-who { font-weight: 400; }
+.menu-who-label { display: block; color: var(--brand-muted); font-size: 0.9rem; }
+.menu-who-name { display: block; overflow-wrap: anywhere; }
+
+/* With an organisation's pack (brand.yaml's pack), the masthead is the
+   pack's header band, as on the organisation's sites: its colour, its one
+   motif towards the right-hand end, and its line beneath. */
+.layout--pack .masthead {
+  isolation: isolate;
+  border-top: 0;
+  border-bottom: 0;
+  background: var(--brand-band);
+  color: var(--brand-on-band);
+}
+.layout--pack .masthead::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--brand-motif);
+  mask-image: linear-gradient(90deg, transparent 35%, #000 100%);
+  pointer-events: none;
+}
+.layout--pack .masthead::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -5px;
+  height: 5px;
+  background: var(--brand-line);
+}
+.layout--pack .menu a { color: var(--brand-on-band); }
+.layout--pack .menu a:hover { border-bottom-color: currentColor; }
+
+.page {
+  width: 100%;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: clamp(1.5rem, 4vw, 3.25rem) clamp(1.25rem, 4vw, 4rem) 3.5rem;
+  flex-grow: 1;
+}
+.page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 2rem;
+  margin-bottom: 2.25rem;
+}
+.page-head > :first-child { min-width: 0; }
+.page-head .lede { margin-bottom: 0; }
+.stack > * + * { margin-top: 2rem; }
+
+/* Panels. A panel is tinted with the main colour and holds the page's main
+   form; a card is a plain box with an ink border. */
+.panel {
+  padding: clamp(1.25rem, 3vw, 1.75rem);
+  border-radius: 24px;
+  background: var(--brand-primary-tint);
+}
+.card {
+  padding: 1.5rem;
+  border: 2px solid var(--brand-ink);
+  border-radius: 20px;
+  background: var(--brand-surface);
+}
+.panel > :last-child, .card > :last-child { margin-bottom: 0; }
+
+/* Fields. */
+.field { margin-bottom: 1.25rem; }
+label, legend { display: block; font-weight: 700; margin-bottom: 0.4rem; padding: 0; }
+.panel-title { font: 600 1.1rem/1.2 var(--brand-font-heading); margin-bottom: 0.75rem; }
+input[type="text"], input[type="email"], input[type="search"], input[type="date"],
+input[type="number"], input[type="tel"], input[type="url"], textarea, select {
+  width: 100%;
+  min-height: 48px;
+  font: inherit;
+  padding: 0.7rem 0.9rem;
+  border: 2px solid var(--brand-ink);
+  border-radius: 14px;
+  background: var(--brand-surface);
+  color: var(--brand-ink);
+}
+textarea { resize: vertical; }
+[aria-invalid="true"] { border-color: var(--brand-danger); background: var(--brand-danger-tint); }
+.field-error, p.error {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  margin: 0.4rem 0 0;
+  color: var(--brand-danger-ink);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+.field-error svg, p.error svg { width: 18px; height: 18px; flex-shrink: 0; margin-top: 0.15rem; }
+fieldset { margin: 0 0 1.25rem; padding: 0; border: 0; min-width: 0; }
+
+/* Choices: a segmented control for one of a few options, a checkbox, and
+   a switch for a setting that takes effect at once. */
+.segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border: 2px solid var(--brand-ink);
+  border-radius: 16px;
+}
+.segmented label {
+  position: relative;
+  margin: 0;
+  padding: 0.55rem 1rem;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.segmented input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.segmented label:has(input:checked) { background: var(--brand-ink); color: var(--brand-ground); }
+.segmented label:has(input:focus-visible) { outline: 3px solid var(--brand-ink); outline-offset: 2px; box-shadow: 0 0 0 7px var(--brand-highlight); }
+.check, .switch {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  margin-bottom: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.check input { width: 22px; height: 22px; margin: 0; accent-color: var(--brand-primary); }
+.switch { position: relative; }
+.switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.switch-track {
+  position: relative;
+  flex-shrink: 0;
+  width: 52px;
+  height: 30px;
+  border: 2px solid var(--brand-ink);
+  border-radius: 999px;
+  background: var(--brand-surface);
+  transition: background 0.15s;
+}
+.switch-track::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--brand-ink);
+  transition: transform 0.15s;
+}
+.switch input:checked + .switch-track { background: var(--brand-primary); }
+.switch input:checked + .switch-track::after { transform: translateX(22px); background: var(--brand-on-primary); }
+.switch input:focus-visible + .switch-track { outline: 3px solid var(--brand-ink); outline-offset: 2px; box-shadow: 0 0 0 7px var(--brand-highlight); }
+
+/* Buttons. Use one primary button per screen: it alone carries the shadow,
+   and it presses into the shadow when clicked. Delete is always red. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 48px;
+  padding: 0.75rem 1.2rem;
+  border: 2px solid var(--brand-ink);
+  border-radius: 16px;
+  background: var(--brand-surface);
+  color: var(--brand-ink);
+  font: 700 1rem/1 var(--brand-font-body);
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.button svg { width: 20px; height: 20px; flex-shrink: 0; }
+.button--primary {
+  background: var(--brand-primary);
+  color: var(--brand-on-primary);
+  box-shadow: 4px 4px 0 var(--brand-shadow);
+}
+.button--primary:hover { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--brand-shadow); }
+.button--primary:active { transform: translate(4px, 4px); box-shadow: 0 0 0 var(--brand-shadow); }
+.button--quiet {
+  border-color: transparent;
+  background: transparent;
+  padding-inline: 0.5rem;
+  text-decoration: underline;
+  text-decoration-color: var(--brand-highlight);
+  text-decoration-thickness: 4px;
+  text-underline-offset: 6px;
+}
+.button--danger { border-color: var(--brand-danger); color: var(--brand-danger-ink); }
+.button--danger-solid { border-color: var(--brand-danger-ink); background: var(--brand-danger); color: var(--brand-on-danger); }
+.actions { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin-top: 1rem; }
+.actions--end { justify-content: flex-end; }
+
+/* Badges for roles and states. State colours are fixed: green, amber and
+   red mean the same in every app. */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.75rem;
+  border: 2px solid var(--brand-ink);
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.badge--strong { background: var(--brand-ink); color: var(--brand-ground); }
+.badge--success, .badge--warning, .badge--danger { border-color: transparent; }
+.badge--success::before, .badge--warning::before, .badge--danger::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: currentColor;
+}
+.badge--success { background: var(--brand-success-tint); color: var(--brand-success-ink); }
+.badge--warning { background: var(--brand-warning-tint); color: var(--brand-warning-ink); }
+.badge--danger { background: var(--brand-danger-tint); color: var(--brand-danger-ink); }
+
+/* The sticker is for genuine news only, such as a count of new items. */
+.sticker {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 8.25rem;
+  height: 8.25rem;
+  margin: 0;
+  border-radius: 999px;
+  background: var(--brand-accent-1);
+  color: var(--brand-on-accent-1);
+  font: 800 0.95rem/1.2 var(--brand-font-heading);
+  text-align: center;
+  transform: rotate(8deg);
+  transition: transform 0.2s ease;
+}
+.sticker:hover { transform: rotate(14deg) scale(1.04); }
+.sticker-number { font-size: 2.5rem; line-height: 1; }
+
+/* Messages after an action. Say what has and has not happened. */
+.message {
+  display: flex;
+  gap: 0.9rem;
+  align-items: flex-start;
+  margin: 0 0 1rem;
+  padding: 1rem 1.15rem;
+  border-radius: 18px;
+  background: var(--brand-primary-tint);
+}
+.message svg { width: 22px; height: 22px; flex-shrink: 0; margin-top: 0.1rem; }
+.message p { margin: 0; }
+.message--success { background: var(--brand-success-tint); color: var(--brand-success-ink); }
+.message--danger { background: var(--brand-danger-tint); color: var(--brand-danger-ink); }
+
+/* Tabs are links between views of one page; the current one carries
+   aria-current="page". */
+.tabs {
+  display: flex;
+  gap: 1.75rem;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  list-style: none;
+  border-bottom: 2px solid var(--brand-ink);
+  font-weight: 700;
+  overflow-x: auto;
+  position: relative;
+}
+.tabs a {
+  display: block;
+  margin-bottom: -2px;
+  padding: 0.5rem 0;
+  color: var(--brand-muted);
+  text-decoration: none;
+  border-bottom: 6px solid transparent;
+  white-space: nowrap;
+}
+.tabs a[aria-current="page"] { color: var(--brand-ink); border-bottom-color: var(--brand-highlight); }
+
+/* Placeholder bars while content loads. */
+.placeholder { display: flex; gap: 1rem; align-items: center; }
+.placeholder > span, .placeholder-lines > span {
+  display: block;
+  border-radius: 999px;
+  background: var(--brand-primary-tint);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+.placeholder > span { width: 48px; height: 48px; border-radius: 14px; flex-shrink: 0; }
+.placeholder-lines { flex-grow: 1; display: flex; flex-direction: column; gap: 0.6rem; }
+.placeholder-lines > span { height: 14px; width: 80%; }
+.placeholder-lines > span + span { width: 45%; }
+@keyframes pulse { 50% { opacity: 0.55; } }
+
+/* The illustration set: shapes cut from the palette, for empty pages,
+   error pages and the home page. Decorative, so always aria-hidden. */
+.shapes {
+  --size: 40px;
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: repeat(2, var(--size));
+  grid-auto-rows: var(--size);
+  gap: calc(var(--size) * 0.15);
+}
+.shapes > span { display: block; }
+.shapes > span:nth-child(1) { border-radius: 999px 999px 15% 15%; background: var(--brand-primary); }
+.shapes > span:nth-child(2) { border-radius: 999px; background: var(--brand-highlight); }
+.shapes > span:nth-child(3) { border-radius: 25%; background: var(--brand-accent-1); }
+.shapes > span:nth-child(4) { border-radius: 15% 15% 999px 999px; background: var(--brand-accent-2); }
+.shapes > span:nth-child(5) { border-radius: 25%; background: var(--brand-accent-3); }
+.shapes > span:nth-child(6) { border-radius: 999px 15% 999px 15%; background: var(--brand-highlight); }
+.shapes--wide { grid-template-columns: repeat(3, var(--size)); }
+.shapes--large { --size: clamp(48px, 7vw, 72px); }
+.shapes--tumbled > span:nth-child(1) { transform: rotate(-24deg) translateY(10%); }
+.shapes--tumbled > span:nth-child(2) { transform: translate(8%, 40%); }
+.shapes--tumbled > span:nth-child(3) { transform: rotate(18deg) translateY(-6%); }
+.shapes--tumbled > span:nth-child(4) { transform: rotate(-80deg) translateX(-10%); }
+
+.empty {
+  display: flex;
+  gap: 1.75rem;
+  align-items: center;
+  padding: 2rem;
+  border: 2px dashed var(--brand-ink);
+  border-radius: 24px;
+}
+.empty-title { font: 600 1.2rem/1.25 var(--brand-font-heading); margin: 0 0 0.35rem; }
+.empty p:last-child { margin-bottom: 0; }
+
+/* Lists of records: numbered, with an accent rule above each. */
+.notes {
+  counter-reset: note;
+  list-style: none;
+  margin: 2.5rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
+  gap: 2rem;
+}
+.notes > li {
+  --accent: var(--brand-accent-2);
+  --on-accent: var(--brand-on-accent-2);
+  --radius: 16px;
+  counter-increment: note;
+  display: flex;
+  gap: 1.25rem;
+  align-items: flex-start;
+  padding-top: 1.25rem;
+  border-top: 4px solid var(--accent);
+}
+.notes > li:nth-child(3n + 2) { --accent: var(--brand-accent-3); --on-accent: var(--brand-on-accent-3); --radius: 999px; }
+.notes > li:nth-child(3n) { --accent: var(--brand-accent-1); --on-accent: var(--brand-on-accent-1); --radius: 999px 999px 10px 10px; }
+.notes > li::before {
+  content: counter(note, decimal-leading-zero);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--on-accent);
+  font: 800 1.2rem/1 var(--brand-font-heading);
+}
+.notes > li > div { min-width: 0; }
+.notes p { margin: 0; overflow-wrap: anywhere; }
+.notes .note-body { font-weight: 500; white-space: pre-wrap; margin-bottom: 0.4rem; }
+
+/* Tables. */
+.table-wrap { overflow-x: auto; position: relative; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; padding: 0.6rem 0.75rem; border-bottom: 2px solid var(--brand-ink); }
+td { padding: 0.75rem; border-bottom: 1px solid var(--brand-rule); }
+th:first-child, td:first-child { padding-left: 0; }
+tbody tr:nth-child(even) { background: var(--brand-primary-tint); }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Dialogs ask before something that cannot be undone. */
+.dialog {
+  width: min(32rem, calc(100vw - 2rem));
+  padding: 1.75rem;
+  border: 2px solid var(--brand-ink);
+  border-radius: 24px;
+  background: var(--brand-surface);
+  color: var(--brand-ink);
+  box-shadow: 8px 8px 0 var(--brand-shadow);
+}
+.dialog::backdrop { background: rgb(0 0 0 / 0.45); }
+.dialog h2 { margin-bottom: 0.5rem; }
+.dialog p { color: var(--brand-muted); }
+
+/* Footer, in the lead colour. */
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+  padding: 1.6rem clamp(1.25rem, 4vw, 4rem);
+  background: var(--brand-primary);
+  color: var(--brand-on-primary);
+  font-size: 0.95rem;
+}
+.footer p { margin: 0; }
+.footer a { text-decoration-color: currentColor; text-decoration-thickness: 1px; }
+.footer a:hover { text-decoration-thickness: 3px; }
+
+/* Phones. */
+@media (max-width: 640px) {
+  body { font-size: 16px; }
+  .menu-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0 0.9rem;
+    border: 2px solid var(--brand-ink);
+    border-radius: 14px;
+    background: var(--brand-surface);
+    color: inherit;
+    font: 700 0.95rem/1 var(--brand-font-body);
+  }
+  .menu-button svg { width: 18px; height: 18px; }
+  .masthead-nav { position: relative; }
+  .menu {
+    display: none;
+    position: absolute;
+    z-index: 10;
+    right: 0;
+    top: calc(100% + 0.75rem);
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 13rem;
+    padding: 1rem 1.25rem;
+    background: var(--brand-surface);
+    border: 2px solid var(--brand-ink);
+    border-radius: 18px;
+    box-shadow: 4px 4px 0 var(--brand-shadow);
+  }
+  .menu.is-open { display: flex; }
+  .layout--pack .menu { color: var(--brand-ink); }
+  .layout--pack .menu a { color: var(--brand-primary); }
+  .layout--pack .menu-button {
+    border-color: var(--brand-on-band);
+    background: transparent;
+    color: var(--brand-on-band);
+  }
+  .page-head { gap: 1rem; }
+  .sticker { width: 4.5rem; height: 4.5rem; font-size: 0.65rem; }
+  .sticker-number { font-size: 1.35rem; }
+  .shapes--large { --size: 40px; }
+  .page-head .shapes { display: none; }
+  .page-head--error { flex-direction: column; }
+  .page-head--error .shapes { display: grid; }
+  .panel .actions .button, .actions--stack .button { width: 100%; justify-content: space-between; }
+  .empty { flex-direction: column; align-items: flex-start; padding: 1.5rem; }
+  .footer { flex-direction: column; align-items: flex-start; }
+}
+
+/* Moving around a page (js/ux.js). Movement is transform and opacity only,
+   between 150 and 200 ms, and none at all under reduced motion below. */
+@view-transition { navigation: auto; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 180ms; }
+.masthead {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+.masthead.is-compact { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+.copy-link {
+  margin-left: 0.4em;
+  padding: 0 0.3em;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--brand-muted);
+  font: inherit;
+  font-size: 0.8em;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+h2:hover > .copy-link, h3:hover > .copy-link, .copy-link:focus-visible { opacity: 1; }
+@media (hover: none) { .copy-link { opacity: 1; } }
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 1.5rem;
+  z-index: 30;
+  padding: 0.6rem 1rem;
+  border-radius: 12px;
+  background: var(--brand-ink);
+  color: var(--brand-surface);
+  font-weight: 700;
+  opacity: 0;
+  transform: translate(-50%, 0.5rem);
+  transition: opacity 180ms ease, transform 180ms ease;
+  pointer-events: none;
+}
+.toast.is-shown { opacity: 1; transform: translate(-50%, 0); }
+.to-top {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 25;
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 2px solid var(--brand-ink);
+  border-radius: 14px;
+  background: var(--brand-surface);
+  color: var(--brand-ink);
+  font: 700 0.95rem/1 var(--brand-font-body);
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(0.5rem);
+  transition: opacity 180ms ease, transform 180ms ease;
+  pointer-events: none;
+}
+.to-top.is-shown { opacity: 1; transform: none; pointer-events: auto; }
+@media print { .to-top, .toast, .copy-link { display: none; } .masthead { position: static; } }
+
+/* People who ask their device for less motion get none. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none !important; }
+  .button--primary:hover { transform: none; }
+  .sticker:hover { transform: rotate(8deg); }
+}

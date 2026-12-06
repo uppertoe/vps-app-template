@@ -1,0 +1,13 @@
+.git
+.github
+data
+bin
+e2e
+testdata
+docs
+design-docs
+template-docs
+deploy
+**/*_test.go
+.env
+*.db

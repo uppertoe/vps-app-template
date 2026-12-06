@@ -1,0 +1,46 @@
+{{define "layout"}}<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{if .Title}}{{.Title}} – {{end}}{{.Site.Title}}</title>
+<meta name="htmx-config" content='{"allowEval":false,"allowScriptTags":false,"selfRequestsOnly":true,"historyCacheSize":0,"includeIndicatorStyles":false,"refreshOnHistoryMiss":true,"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"422","swap":true,"error":true},{"code":"[45]..","swap":false,"error":true}]}'>
+<link rel="icon" href="{{brand "icon-32.png"}}" sizes="32x32">
+<link rel="icon" href="{{brand "icon.svg"}}" type="image/svg+xml">
+<link rel="apple-touch-icon" href="{{brand "icon-180.png"}}">
+{{if .Site.HeadingFont}}<link rel="preload" href="{{brand .Site.HeadingFont}}" as="font" type="font/woff2" crossorigin>{{end}}
+<link rel="preload" href="{{brand "fonts/atkinson-hyperlegible-next.woff2"}}" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{brand "brand.css"}}">
+<link rel="stylesheet" href="{{asset "app.css"}}">
+<script src="{{asset "js/app.js"}}" defer></script>
+<script src="{{asset "js/ux.js"}}" defer></script>
+<script src="{{asset "js/vendor/htmx.min.js"}}" defer></script>
+<script src="{{asset "js/vendor/alpine-csp.min.js"}}" defer></script>
+</head>
+<body class="layout{{if .Site.Pack}} layout--pack{{end}}">
+{{if .Site.HealthUnattested}}
+<div class="banner" role="alert">This is a prototype. It is not yet approved to hold the sensitive information it is built for, so please do not enter any real details.</div>
+{{end}}
+<header class="masthead">
+  <a class="masthead-name" href="/"><img src="{{brand "logo.svg"}}" alt="" width="32" height="32"> {{.Site.Title}}</a>
+  {{if .SignedIn}}
+  <nav class="masthead-nav" aria-label="Main" x-data="menu">
+    <button type="button" class="menu-button" x-on:click="toggle" x-bind:aria-expanded="expanded">{{template "icon-menu"}}Menu</button>
+    <ul class="menu" x-bind:class="menuClass">
+      <li><a href="/notes"{{if eq .Path "/notes"}} aria-current="page"{{end}}>Shared notes</a></li>
+      {{if .Identity.HasRole .Site.AdminRole}}<li><a href="/admin"{{if eq .Path "/admin"}} aria-current="page"{{end}}>Administration</a></li>{{end}}
+      <li class="menu-who"><span class="menu-who-label">You are signed in as:</span> <span class="menu-who-name">{{.Identity.Display}}</span></li>
+      <li><a href="{{.Site.SignOutURL}}">Sign out</a></li>
+    </ul>
+  </nav>
+  {{end}}
+</header>
+<main class="page">
+{{template "content" .}}
+</main>
+<footer class="footer">
+  <p>{{.Site.Organisation}}. For help, you can contact <a href="mailto:{{.Site.ContactEmail}}">{{.Site.ContactEmail}}</a>.</p>
+  <p><a href="/privacy">Privacy</a></p>
+</footer>
+</body>
+</html>{{end}}

@@ -16,6 +16,13 @@ outside service. Take one decision at a time, explain what each choice means
 in the author's terms, wait for the answer, and record it in `app.yaml` and
 `design-docs/_index.md`. Never decide one of them for the author.
 
+The app is written in Go, keeps its data in SQLite and renders its pages as
+HTML on the server, with htmx and Alpine for the parts that change. Never
+replace any part of that stack, and never add a front-end framework, a build
+step or npm. The kit's page "Why this stack"
+(https://github.com/uppertoe/vps-app-kit/blob/main/design-docs/why-this-stack.md)
+explains the choice and says what to do when an app needs something else.
+
 ## Who may reach a page
 
 - Every route is registered in `internal/web/server.go`, in `Routes`, with an

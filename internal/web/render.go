@@ -137,7 +137,7 @@ type deniedView struct {
 // status, Retry-After and no-store. The page must not touch the database.
 func (s *Server) busy(w http.ResponseWriter, r *http.Request, message string) {
 	v := deniedView{
-		Heading: s.site.Title + " could not answer your request",
+		Heading: s.site.Title + " is busy at the moment",
 		Body:    message,
 	}
 	s.render(w, r, http.StatusServiceUnavailable, "error.html", v.Heading, v)

@@ -27,7 +27,7 @@ func TestBusyPageNamesTheAppAndNeedsNoStore(t *testing.T) {
 	if w.Code != http.StatusServiceUnavailable {
 		t.Fatalf("status %d", w.Code)
 	}
-	for _, want := range []string{"Starter app could not answer your request", "Please try again in a few seconds."} {
+	for _, want := range []string{"Starter app is busy at the moment", "Please try again in a few seconds."} {
 		if !strings.Contains(body, want) {
 			t.Errorf("busy page lacks %q", want)
 		}

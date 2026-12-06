@@ -1,4 +1,4 @@
-.PHONY: run test lint pack generate check-generated build image image-access vendor-check
+.PHONY: run test lint ci pack generate check-generated build image image-access vendor-check
 
 KIT := github.com/uppertoe/vps-app-kit
 # The kit's version from go.mod, so the checker matches the library.
@@ -28,7 +28,13 @@ lint:
 	@test -z "$$(gofmt -l .)" || { gofmt -l .; echo "Run gofmt -w ." >&2; exit 1; }
 	GOTOOLCHAIN=$$(go env GOVERSION) go run $(STATICCHECK) ./...
 	GOTOOLCHAIN=$$(go env GOVERSION) go run $(GOVULNCHECK) ./...
-	go run $(KIT)/cmd/kitlint@$(KIT_VERSION) all .
+	GOTOOLCHAIN=$$(go env GOVERSION) go run $(KIT)/cmd/kitlint@$(KIT_VERSION) all .
+
+# Everything CI runs, on this computer: lint, the race tests, the generated
+# files, then gitleaks, the image, the locked-down probe and kitgate when
+# Docker is running, and kitmutate. scripts/ci.sh says what it skipped.
+ci:
+	scripts/ci.sh
 
 # Copy the brand pack that brand/brand.yaml names into brand/pack/, from the
 # release brand.yaml names, and check it against the brand pack contract.
@@ -49,7 +55,8 @@ generate:
 	go run ./cmd/server -records > design-docs/records.md
 
 check-generated: generate
-	git diff --exit-code -- deploy design-docs brand/brand.css brand/fonts brand/pack
+	@git diff --exit-code -- deploy design-docs brand/brand.css brand/fonts brand/pack || \
+	  { echo "make generate changed the files above. Check the diff, then commit it." >&2; exit 1; }
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/starterapp ./cmd/server

@@ -17,9 +17,12 @@ you.
 
 ## Starting an app
 
-You need Git, Go 1.26 or later (Go downloads the exact version the app
-names), `make`, and a GitHub account. Docker is needed only to build the
-image locally, and Python with Playwright only to run the browser check.
+You need Git, Go 1.21 or later, `make`, and a GitHub account. The app's
+`go.mod` names one exact Go release on its `toolchain` line, and Go
+downloads that release the first time it runs; every `make` target and
+every checking tool then uses it, as CI does. Docker is needed only to build
+the image and run `make ci` in full, and Python with Playwright only to run
+the browser check.
 
 1. On GitHub, choose **Use this template**, then **Create a new
    repository**. A private repository suits most apps. Create it in the
@@ -30,8 +33,11 @@ image locally, and Python with Playwright only to run the browser check.
    those updates yourself.
 2. Clone your repository and run `scripts/init.sh` from its root. The script
    asks for the app's name, title, address and data class, and for your name
-   and contact address, renames everything, and runs the tests. Commit and push the result; CI runs on
-   every push.
+   and contact address, renames everything, and runs the tests. Commit and
+   push the result; CI runs on every push. To try the template on your own
+   computer before there is a repository, run `scripts/init.sh --offline`
+   instead: it asks nothing about GitHub, names `example-owner`, and leaves
+   a TODO in `.github/CODEOWNERS` in place of an approver.
 3. Run the app with `make run`, then open
    `http://127.0.0.1:8080/dev/identity` and choose who you are signed in as.
    Enter the roles that person holds in the app, separated by commas, such
@@ -42,8 +48,8 @@ image locally, and Python with Playwright only to run the browser check.
    `docs/RECIPES.md` has worked examples of the usual changes: a new page,
    a database change, an outside service, email, a webhook and a scheduled
    job.
-5. Before each push, run `make test`, `make lint` and `make generate`, and
-   commit what changed.
+5. Before each push, run `make generate` and commit what changed, then run
+   `make ci`, which runs everything CI runs.
 6. When the app is ready to go on the server, follow `docs/DEPLOYING.md`.
 
 ## What you get
@@ -86,12 +92,21 @@ improvements to the template do not reach an existing app.
 |---|---|
 | `make run` | Runs the app locally with the dev sign-in stand-in |
 | `make test` | Vets and tests the code |
-| `make lint` | Runs CI's checks: formatting, staticcheck, govulncheck and the platform's checks |
+| `make lint` | Runs formatting, staticcheck, govulncheck and the platform's checks |
+| `make ci` | Runs everything CI runs: lint, the race tests and `make check-generated`, then gitleaks, the image, the locked-down probe and kitgate when Docker is running, and kitmutate; it lists anything it skipped |
 | `make generate` | Regenerates the stylesheet, the Caddy snippet, the connections page and the records page |
+| `make check-generated` | Fails when `make generate` would change a committed file, as CI does; if it fails, check the diff it prints and commit it |
 | `make pack` | Copies the brand pack that `brand/brand.yaml` names into `brand/pack/`; run `make generate` after it |
 | `make image` | Builds the container image |
 
 ## Deploying
+
+Locally, `make ci` runs kitgate, which signs in through the production proxy
+and the published sign-in gateway as several kinds of person and checks
+every route. It is the nearest thing to a deploy that runs on your computer.
+The server repo's own stack, run locally, serves the public pages, but its
+gateway ships switched off and needs the server's encrypted settings, so
+signed-in pages answer 502 there.
 
 CI publishes the image on every push to `main`. The platform owner puts it
 on the server; `docs/DEPLOYING.md` sets out what you send them and what they

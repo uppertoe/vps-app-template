@@ -56,9 +56,8 @@ Each decision gives a recommended answer, and the checklist advises the
 narrower option when the author is unsure, because a page can be opened to
 more people later but information that has been seen or sent cannot be
 taken back. The checklist states plainly that a page open to the organisation's
-network also opens on visitors' phones on the guest Wi-Fi if the guest
-network reaches the server from the same address as the organisation's own
-computers.
+network also opens on visitors' devices if a guest network reaches the
+server from the same address as the organisation's own computers.
 
 ## Why CI backs the rules
 

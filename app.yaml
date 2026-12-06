@@ -11,9 +11,10 @@ title: Starter app
 subdomain: starter
 port: 8080
 
-# The most sensitive information the app holds: none, personal or health.
-# A health app shows a warning banner on every page until the file named in
-# health_attestation exists; see compliance/README.md.
+# The most sensitive information the app holds: none, personal or health
+# (sensitive information such as health records). A health app shows a
+# warning banner on every page until the file named in health_attestation
+# exists; see compliance/README.md.
 data_class: none
 health_attestation: compliance/health-attestation.md
 

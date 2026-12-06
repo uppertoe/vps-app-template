@@ -10,7 +10,7 @@ weight: 50
 Replace this page with a short account of the app, written for the people
 who decide or question the rules it applies. Say who uses it, what it holds
 and what it does for them. The design docs site publishes everything in this
-folder, so keep secrets, patient information and internal identifiers out.
+folder, so keep secrets, personal information and internal identifiers out.
 
 ## Who does what
 

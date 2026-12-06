@@ -24,7 +24,7 @@ func parsePages(s *Server) (*pages, error) {
 	funcs := template.FuncMap{
 		"asset": s.static.URL,
 		"brand": s.brand.URL,
-		"date":  func(t time.Time) string { return t.In(melbourne).Format("2 January 2006, 3:04 pm") },
+		"date":  func(t time.Time) string { return t.In(time.Local).Format("2 January 2006, 3:04 pm") },
 	}
 	all, err := fs.Glob(embedded, "templates/*.html")
 	if err != nil {
@@ -55,14 +55,6 @@ func parsePages(s *Server) (*pages, error) {
 	p.byName["_partials"] = partialSet
 	return p, nil
 }
-
-var melbourne = func() *time.Location {
-	l, err := time.LoadLocation("Australia/Melbourne")
-	if err != nil {
-		return time.UTC
-	}
-	return l
-}()
 
 // view is what every page receives.
 type view struct {

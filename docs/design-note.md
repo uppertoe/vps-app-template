@@ -11,8 +11,8 @@ gateway, passes the container and image checks, publishes its design docs and
 deploys into a server repo without changes. Safety comes from the structure of
 the code and from CI, not from the author reading guidance.
 
-The template is taken from the fellowship enquiries app, which is the most
-complete of the Go apps, and improves on it where we would now do things
+The template is taken from the most complete of the earlier Go apps, and
+improves on it where we would now do things
 differently. It is for new apps only; moving the existing apps across is a
 separate project.
 
@@ -77,7 +77,7 @@ secrets, changes nothing outside the repository and deletes itself once it
 has run.
 
 `make run` starts the app on 127.0.0.1 with a stand-in for the gateway, as
-the fellows app does with `/dev/identity`. The stand-in is compiled only
+an earlier app did with `/dev/identity`. The stand-in is compiled only
 under a `dev` build tag. The Dockerfile builds without that tag, so the
 stand-in's code is absent from every image, and CI confirms that the built
 image answers 404 on `/dev/*` and contains none of its symbols. Any
@@ -107,13 +107,13 @@ apps already do the same thing by hand.
 
 | Package | Provides | Drawn from |
 |---|---|---|
-| `gateway` | Reads `Remote-Email`, `Remote-User` and `Remote-Roles` into an `Identity` on gated routes only | fellows `identity.go`, every gated app |
+| `gateway` | Reads `Remote-Email`, `Remote-User` and `Remote-Roles` into an `Identity` on gated routes only | every gated app |
 | `router` | Route registration in which every route declares its access level; refuses access by default | new |
-| `secure` | Security headers, CSP with per-response nonce, same-origin check on writes, body limit, `no-store` on signed-in pages | fellows `security.go` |
-| `assets` | `asset()` content-hash URLs and immutable caching | fellows, caffeine, narrator |
-| `sqlitex` | Open with WAL, foreign keys and busy timeout; embedded migrations; `Snapshot` by `VACUUM INTO` on its own connection; integrity check | pstonn `store.go`, the neverdrugs self-heal |
+| `secure` | Security headers, CSP with per-response nonce, same-origin check on writes, body limit, `no-store` on signed-in pages | an earlier app's security middleware |
+| `assets` | `asset()` content-hash URLs and immutable caching | three earlier apps |
+| `sqlitex` | Open with WAL, foreign keys and busy timeout; embedded migrations; `Snapshot` by `VACUUM INTO` on its own connection; integrity check | two earlier apps' stores and a self-healing cache |
 | `serve` | Graceful shutdown, JSON logging to stdout, `-healthcheck` flag, `/healthz` | every Go app |
-| `mail` | One sending interface with SMTP and log back ends | fellows, pstonn |
+| `mail` | One sending interface with SMTP and log back ends | two earlier apps |
 | `egress` | An HTTP client that reaches only the hosts declared in `app.yaml`, with timeouts and redacted logging | new |
 
 The `router` package is where most of the safety lies. Each access level
@@ -175,13 +175,13 @@ question a privacy review always asks.
 | Guests from open registration | In | Admitted only to a role the gateway's admin pages give to guests | 1 |
 | Webhooks from outside services | In | Declared `Webhook`, outside the gateway, with the checks set out below | 1 |
 | Sending email | Out | SES over SMTP on port 587 through `mail`; credentials from `aws-ses-setup.py` | 1 |
-| Outside HTTPS APIs (such as Anthropic or RxNav) | Out | Through `egress` only, hosts listed in `app.yaml`; the design-docs page names what data each one receives | 1 |
+| Outside HTTPS APIs (such as an AI model or a public lookup service) | Out | Through `egress` only, hosts listed in `app.yaml`; the design-docs page names what data each one receives | 1 |
 | Staff alerts | Out | ntfy at its public address, declared like any other host | 1 |
 | Backups | Platform | The app writes an hourly `VACUUM INTO` snapshot to `/data/snapshot/`, and `deploy/…/backup.env.example` points restic at that folder rather than at the live database | 1 |
 | Logs | Platform | JSON to stdout, collected by journald and the log export | 1 |
-| Receiving email | In | SES to S3, polled by the app, as fellows does | Later |
+| Receiving email | In | A mail service delivers to object storage, which the app polls | Later |
 | File storage in S3 | Out | An IAM user scoped to one prefix, made by a setup script | Later |
-| Signing in to a third party on the user's behalf (OAuth) | Out | Tokens sealed at rest, as pstonn's `secretbox` does | Later |
+| Signing in to a third party on the user's behalf (OAuth) | Out | Tokens sealed at rest | Later |
 | Calls between apps on one server | Between | Not supported: each app has its own network by design | Not planned |
 
 A `Webhook` route accepts POST only. The kit caps the body before reading it,
@@ -227,8 +227,8 @@ binary, and CI fails if a migration already on `main` has been changed. Times
 are stored as RFC 3339 UTC strings.
 
 `app.yaml` records the data class as `none`, `personal` or `health`. A
-`personal` app must have a privacy page and retention periods in code, as
-fellows has. A `health` app is subject to the compliance tripwire: AU hosting, TOTP
+`personal` app must have a privacy page and retention periods in code. A `health` app is subject to the compliance
+tripwire: hosting in the jurisdiction the server's compliance pack requires, TOTP
 and encryption at rest. Prototypes must remain buildable, so the tripwire
 warns rather than refuses. CI annotates every run of a `health` app until a
 file in the repo records that those steps are in place on the target server,
@@ -236,12 +236,13 @@ and the app shows the same warning in its startup log. The server repo's CI
 gives the same warning when it includes such an app. `app.yaml` and the
 attestation file are listed in CODEOWNERS, and the attestation names the
 server and the date. Until the attestation exists, every page of the app
-carries a banner stating that the prototype is not for real patient data.
+carries a banner stating that the prototype must not hold real sensitive
+information.
 
 Snapshots in `/data/snapshot/` are written at mode 600. A snapshot keeps
 deleted rows until the next one is taken, and the backups keep them for the
 backup retention period, so a `personal` or `health` app's privacy page
-states that period, as the fellows privacy page does.
+states that period.
 
 ## Testing the template
 
@@ -336,7 +337,7 @@ four that changed the design on the same day.
 | The Caddy snippet | Generated from the route list, with a drift check like the one for `.generated/` |
 | Renovate on the kit and the workflow | Automerge off for the reusable workflow and for minor and major kit releases; patch releases merge on their own |
 | Inline styles | No `'unsafe-inline'` in `style-src`; templates set positions and colours through classes or CSS custom properties set from `app.js` |
-| A banner on `health` prototypes | Shown on every page until the attestation exists, stating that the prototype is not for real patient data; it blocks nothing |
+| A banner on `health` prototypes | Shown on every page until the attestation exists, stating that the prototype must not hold real sensitive information; it blocks nothing |
 
 ## Not in the first version
 

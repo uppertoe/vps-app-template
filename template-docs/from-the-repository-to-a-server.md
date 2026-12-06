@@ -57,9 +57,9 @@ and a minor or major release, or a change to the CI workflow, waits for the
 maker to merge it. Files copied from the template when the app was created,
 such as `AGENTS.md`, the docs and the starter code, are never updated.
 
-## A health app
+## An app with sensitive information
 
-An app whose manifest says it holds health information may be deployed and
-shown as a prototype. Before real patient information goes in, the server
+An app whose manifest says `data_class: health` may be deployed and shown as
+a prototype. Before real sensitive information goes in, the server
 must meet the platform's tripwire, and the app's compliance record must say
 so, as [the manifest](the-manifest.md) describes.

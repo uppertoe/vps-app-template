@@ -51,16 +51,17 @@ do, and the app's tests check every row.
 ## Data class
 
 The class must be honest. An app that holds names or email addresses,
-including staff's, is personal. An app that holds anything about a patient
-is health, and free text about a patient counts even without a name if it
-could identify them. A personal or health app must describe what it holds,
+including its own users', is personal. An app that holds sensitive
+information about a person, such as health records, is health, and free
+text about a person counts even without a name if it could identify them. A personal or health app must describe what it holds,
 who sees it, where it is kept and for how long, both on its `/privacy` page
 and in its design docs, and `make lint` fails until it does.
 
 A health app shows a banner on every page stating that it is a prototype and
-is not for real patient data, and CI gives the same warning, until the
+must not hold real sensitive information, and CI gives the same warning,
+until the
 maker records in `compliance/health-attestation.md` that the server meets
-the platform's tripwire: hosting in Australia, a second factor for
+the platform's tripwire: hosting in the jurisdiction the server's compliance pack requires, a second factor for
 administrators and encryption at rest. Nothing is blocked, so a prototype can
 be built and shown. The record is reviewed by the repository's owner; its
 existence is not, by itself, evidence of compliance.
@@ -72,7 +73,7 @@ which connects only to the hosts in the manifest, over HTTPS, and never to
 an address inside the server. Each entry says what the service is for and
 what information it receives, and the generated connections page publishes
 that list in the app's design docs. A service such as an AI model may keep
-what it receives, possibly outside Australia, which is why the entry must
+what it receives, possibly in another country, which is why the entry must
 name the information.
 
 ## Who approves a change

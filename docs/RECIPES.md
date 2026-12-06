@@ -86,18 +86,18 @@ rt.HandleFunc("POST /selection/{id}", access.Role("coordinator"), s.setSelection
 ## A change to the database
 
 Add a new numbered file; never edit one that has been merged.
-`internal/store/migrations/0002_shifts.sql`:
+`internal/store/migrations/0002_bookings.sql`:
 
 ```sql
-CREATE TABLE shifts (
+CREATE TABLE bookings (
     id         INTEGER PRIMARY KEY,
     starts_on  TEXT NOT NULL, -- YYYY-MM-DD
-    staff_name TEXT NOT NULL
+    room_name  TEXT NOT NULL
 );
-CREATE INDEX shifts_starts_on ON shifts(starts_on);
+CREATE INDEX bookings_starts_on ON bookings(starts_on);
 ```
 
-Then a file for the concern, `internal/store/shifts.go`. Every value is a
+Then a file for the concern, `internal/store/bookings.go`. Every value is a
 parameter:
 
 ```go
@@ -105,28 +105,28 @@ package store
 
 import "context"
 
-// Shift is one rostered shift.
-type Shift struct {
-	ID        int64
-	StartsOn  string
-	StaffName string
+// Booking is one room booking.
+type Booking struct {
+	ID       int64
+	StartsOn string
+	RoomName string
 }
 
-// ShiftsFrom lists the shifts on or after a date, earliest first.
-func (s *Store) ShiftsFrom(ctx context.Context, day string) ([]Shift, error) {
+// BookingsFrom lists the bookings on or after a date, earliest first.
+func (s *Store) BookingsFrom(ctx context.Context, day string) ([]Booking, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, starts_on, staff_name FROM shifts WHERE starts_on >= ? ORDER BY starts_on`, day)
+		`SELECT id, starts_on, room_name FROM bookings WHERE starts_on >= ? ORDER BY starts_on`, day)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []Shift
+	var out []Booking
 	for rows.Next() {
-		var sh Shift
-		if err := rows.Scan(&sh.ID, &sh.StartsOn, &sh.StaffName); err != nil {
+		var b Booking
+		if err := rows.Scan(&b.ID, &b.StartsOn, &b.RoomName); err != nil {
 			return nil, err
 		}
-		out = append(out, sh)
+		out = append(out, b)
 	}
 	return out, rows.Err()
 }
@@ -409,8 +409,8 @@ Declare the service in `app.yaml`, with what it is for and what it receives:
 ```yaml
 outbound:
   - host: api.example.org
-    purpose: Looks up drug interactions for a medication list
-    data: The medication names, without any patient details
+    purpose: Looks up the opening hours of each library branch
+    data: The branch names, without any details of who asked
 ```
 
 Then call it through the server's client, `s.http`, which refuses any host

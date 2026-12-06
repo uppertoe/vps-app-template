@@ -116,13 +116,13 @@ def main():
 
     main_path = os.path.join(app, "cmd", "server", "main.go")
     mn = open(main_path).read()
-    sched = [b for b in go if b.lstrip().startswith("go func()")]
+    sched = [b for b in go if "st.Lease(" in b.split("\n", 1)[0]]
     if sched:
-        anchor = "\tgo snapshotLoop(snapCtx, log, st.Path(), cfg.SnapshotPath)\n"
+        anchor = "\tlc.Started()\n"
         if anchor not in mn:
-            print("FAIL main.go no longer has the snapshot loop the schedule recipe refers to")
+            print("FAIL main.go no longer has the lc.Started() the schedule recipe goes before")
             sys.exit(1)
-        mn = mn.replace(anchor, anchor + sched[0])
+        mn = mn.replace(anchor, sched[0] + anchor)
         open(main_path, "w").write(mn)
 
     env = dict(os.environ, GITHUB_WEBHOOK_SECRET="x" * 40)

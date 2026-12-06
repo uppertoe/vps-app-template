@@ -6,10 +6,13 @@ package store
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"embed"
 	"io/fs"
 	"time"
 
+	"github.com/uppertoe/vps-app-kit/jobs"
+	"github.com/uppertoe/vps-app-kit/lease"
 	"github.com/uppertoe/vps-app-kit/ownership"
 	"github.com/uppertoe/vps-app-kit/sqlitex"
 	"github.com/uppertoe/vps-app-kit/webhook"
@@ -31,7 +34,14 @@ type Store struct {
 // builds the ownership policy from records in app.yaml, which refuses a
 // declared table or column that the database lacks.
 func Open(ctx context.Context, path string) (*Store, error) {
-	db, err := sqlitex.Open(path)
+	return OpenWith(ctx, path, nil)
+}
+
+// OpenWith opens the store as Open does, with the SQLite driver passed
+// through wrap first. The access-matrix test passes testkit's query counter,
+// so that a list which runs a query for each record fails the test.
+func OpenWith(ctx context.Context, path string, wrap func(driver.Driver) driver.Driver) (*Store, error) {
+	db, err := sqlitex.OpenWith(path, wrap)
 	if err != nil {
 		return nil, err
 	}
@@ -69,6 +79,28 @@ func (s *Store) Close() error { return s.db.Close() }
 func (s *Store) Path() string { return s.path }
 
 func now() string { return time.Now().UTC().Format(time.RFC3339Nano) }
+
+// Ready reports whether the database answers and every migration this
+// release embeds has run, for the app's readiness check (/readyz).
+func (s *Store) Ready(ctx context.Context) error {
+	if err := s.db.PingContext(ctx); err != nil {
+		return err
+	}
+	sub, _ := fs.Sub(migrations, "migrations")
+	return sqlitex.Applied(ctx, s.db, sub)
+}
+
+// Jobs returns the job queue kept in the app's database, for work done
+// outside a request (see docs/RECIPES.md).
+func (s *Store) Jobs(ctx context.Context, o jobs.Options) (*jobs.Queue, error) {
+	return jobs.New(ctx, s.db, o)
+}
+
+// Lease returns the named lease kept in the app's database, for work that
+// must run in one container at a time, such as a scheduled job.
+func (s *Store) Lease(ctx context.Context, name string, o lease.Options) (*lease.Lease, error) {
+	return lease.New(ctx, s.db, name, o)
+}
 
 // WebhookReplay keeps webhook delivery IDs in the app's database, so a
 // replayed delivery is refused (see docs/RECIPES.md).

@@ -13,6 +13,7 @@ import (
 	"github.com/uppertoe/vps-app-kit/access"
 	"github.com/uppertoe/vps-app-kit/assets"
 	"github.com/uppertoe/vps-app-kit/gateway"
+	"github.com/uppertoe/vps-app-kit/jobs"
 	"github.com/uppertoe/vps-app-kit/mail"
 	"github.com/uppertoe/vps-app-kit/ownership"
 	"github.com/uppertoe/vps-app-kit/router"
@@ -44,7 +45,10 @@ type Deps struct {
 	// nobody is signed in. It answers ErrMembersNotConfigured until the
 	// platform owner has enabled it for the app (see docs/RECIPES.md).
 	Members *gateway.MembersClient
-	Site    Site
+	// Jobs is the queue for work done outside a request. Register each
+	// kind's handler in New, before the app starts (see docs/RECIPES.md).
+	Jobs *jobs.Queue
+	Site Site
 }
 
 // Server holds what the handlers share.
@@ -122,7 +126,8 @@ func New(d Deps) (*Server, error) {
 // Routes registers every route. Read it as the app's access policy: each
 // line says who may reach a path. Add a route here and run make generate.
 func (s *Server) Routes() *router.Router {
-	rt := router.New(router.Options{PublicOrigin: s.cfg.PublicURL, Deny: s.deny})
+	rt := router.New(router.Options{PublicOrigin: s.cfg.PublicURL, Deny: s.deny,
+		AppName: s.site.Title, Busy: s.busy})
 
 	rt.Handle("GET /static/", access.Public("stylesheets, scripts and fonts"), s.static.Handler())
 	rt.Handle("GET /brand/", access.Public("logo and icons"), s.brand.Handler())

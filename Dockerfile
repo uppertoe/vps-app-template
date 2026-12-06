@@ -7,7 +7,12 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/app ./cmd/server
+# The commit the app sends in X-Release, for the deploy's smoke test. The
+# kit's CI passes it; the build context has no .git to read it from.
+ARG RELEASE_ID=
+RUN CGO_ENABLED=0 go build -trimpath \
+    -ldflags="-s -w -X github.com/uppertoe/vps-app-kit/release.ID=${RELEASE_ID}" \
+    -o /out/app ./cmd/server
 # The data folder, owned by the nonroot uid, so an empty named volume
 # mounted there inherits the ownership.
 RUN mkdir -p /data/snapshot && chown -R 65532:65532 /data && chmod -R 700 /data

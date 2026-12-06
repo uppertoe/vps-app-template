@@ -26,6 +26,8 @@ A page runs the same number of queries however many records it shows.
 
 - Fetch a list with one query, joining what each row needs. A query for each
   row of a list is the most common cause of a slow page.
+  The access-matrix test counts queries, and fails a list that runs more
+  queries when it holds more records.
 - Give every list a limit, and page a long one. The starter's notes page
   shows the latest 50 notes.
 - A query that filters or sorts a table that grows needs an index, added in a
@@ -39,8 +41,12 @@ A page runs the same number of queries however many records it shows.
 ### Work outside the request
 
 - A request does only the work the person is waiting for. Sending an email,
-  calling a slow outside service and rebuilding a summary happen after the
-  response.
+  calling a slow outside service and rebuilding a summary belong on the
+  kit's job queue, enqueued in the same transaction as the write that calls
+  for them (`docs/RECIPES.md`, "Work outside the request").
+- A scheduled job takes a lease, so that only one container runs it while a
+  deploy has two running (`docs/RECIPES.md`, "Something that runs on a
+  schedule").
 - Every goroutine stops when its request or the app stops. Pass it the
   request's context or the app's, and return when that context is done.
 
@@ -64,7 +70,8 @@ A page runs the same number of queries however many records it shows.
 - Let htmx replace the part of the page that changed, rather than reloading
   the whole page.
 - Prefer a button the person presses over polling. A page that does poll
-  states why in a comment, and pauses while the tab is hidden.
+  states why in a `poll:` comment and marks the element with `data-poll`,
+  so that the poll pauses while the tab is hidden (see the kit's README).
 
 ## Measuring
 

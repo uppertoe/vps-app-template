@@ -86,4 +86,15 @@
     e.preventDefault();
     box.focus();
   });
+
+  // A poll (an element with data-poll, see the kit's README) asks nothing
+  // while the tab is hidden, and asks once more when the tab is shown, for
+  // which its hx-trigger names visible-again.
+  document.addEventListener("htmx:beforeRequest", (e) => {
+    if (document.hidden && e.detail.elt.closest("[data-poll]")) e.preventDefault();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden || !window.htmx) return;
+    for (const el of document.querySelectorAll("[data-poll]")) window.htmx.trigger(el, "visible-again");
+  });
 })();

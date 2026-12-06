@@ -20,6 +20,6 @@ permissions: {}
 
 jobs:
   mutation:
-    uses: uppertoe/vps-app-kit/.github/workflows/app-mutation.yml@2a47ec6e0524cd1b1208c53b49266a1d1c8707cf
+    uses: uppertoe/vps-app-kit/.github/workflows/app-mutation.yml@353533529ef3cc9d092add7ecf655af5b538d63d
     permissions:
       contents: read

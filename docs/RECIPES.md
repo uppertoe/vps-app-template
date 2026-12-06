@@ -261,14 +261,15 @@ func (s *Store) AddDraft(ctx context.Context, g ownership.Grant, body string) (i
 	return res.LastInsertId()
 }
 
-// DeleteDraft deletes the draft the grant names.
+// DeleteDraft deletes the draft the grant names. g.Where repeats the
+// check in the statement itself, so a draft that changed hands since the
+// check is left alone, and ownership.Changed answers ErrNotFound.
 func (s *Store) DeleteDraft(ctx context.Context, g ownership.Grant) error {
-	id, err := g.Record("drafts", ownership.Edit)
+	cond, args, err := g.Where("drafts", ownership.Edit)
 	if err != nil {
 		return err
 	}
-	_, err = s.db.ExecContext(ctx, `DELETE FROM drafts WHERE id = ?`, id)
-	return err
+	return ownership.Changed(s.db.ExecContext(ctx, `DELETE FROM drafts WHERE `+cond, args...))
 }
 ```
 
@@ -430,6 +431,435 @@ var everyonesDrafts = ownership.Unrestricted("drafts", "The administration page 
 
 `everyonesDrafts.Scope()` then stands in for the scope from `Visible`. Never
 use it to answer a request for one person's records.
+
+## Records shared one at a time
+
+Some records belong to one person until that person shares them, such as an
+article its author has published. Declare the column that marks a shared
+record as `read_flag`. A record whose column holds 1 may be read by everyone
+who may open the page, and stays its author's to change:
+
+```yaml
+records:
+  - table: articles
+    label: Articles
+    owner: author_email
+    read: private
+    change: private
+    read_flag: published
+    reason: An article its author has published is open to everyone who uses the app
+```
+
+`internal/store/migrations/0004_articles.sql`:
+
+```sql
+CREATE TABLE articles (
+    id           INTEGER PRIMARY KEY,
+    author_email TEXT    NOT NULL,
+    body         TEXT    NOT NULL CHECK (length(body) BETWEEN 1 AND 2000),
+    published    INTEGER NOT NULL DEFAULT 0,
+    created_at   TEXT    NOT NULL
+);
+CREATE INDEX articles_author ON articles(author_email);
+CREATE INDEX articles_published ON articles(published);
+```
+
+`internal/store/articles.go`. `Visible` gives a scope that holds the
+person's own articles and every published one; a change still needs the
+author's grant:
+
+```go
+package store
+
+import (
+	"context"
+	"strings"
+
+	"github.com/uppertoe/vps-app-kit/ownership"
+)
+
+// Article is one article, with whether its author has published it.
+type Article struct {
+	ID        int64
+	Body      string
+	Published bool
+}
+
+// Articles lists the articles in the scope, newest first, in one query.
+func (s *Store) Articles(ctx context.Context, scope ownership.Scope) ([]Article, error) {
+	cond, args, err := scope.Where("articles")
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT id, body, published FROM articles WHERE `+cond+` ORDER BY id DESC LIMIT 50`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Article
+	for rows.Next() {
+		var a Article
+		if err := rows.Scan(&a.ID, &a.Body, &a.Published); err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
+}
+
+// AddArticle saves an unpublished article by the person the grant names.
+func (s *Store) AddArticle(ctx context.Context, g ownership.Grant, body string) (int64, error) {
+	author, err := g.Owner("articles")
+	if err != nil {
+		return 0, err
+	}
+	res, err := s.db.ExecContext(ctx, `INSERT INTO articles(author_email, body, created_at) VALUES (?, ?, ?)`,
+		author, strings.TrimSpace(body), now())
+	if err != nil {
+		return 0, err
+	}
+	return res.LastInsertId()
+}
+
+// PublishArticle publishes the article the grant names.
+func (s *Store) PublishArticle(ctx context.Context, g ownership.Grant) error {
+	cond, args, err := g.Where("articles", ownership.Edit)
+	if err != nil {
+		return err
+	}
+	return ownership.Changed(s.db.ExecContext(ctx, `UPDATE articles SET published = 1 WHERE `+cond, args...))
+}
+```
+
+The routes and handlers:
+
+```go
+rt.HandleFunc("GET /articles", access.Role("user"), s.articles)
+rt.HandleFunc("POST /articles", access.Role("user"), s.addArticle)
+rt.HandleFunc("POST /articles/{id}/publish", access.Role("user"), s.publishArticle)
+```
+
+```go
+package web
+
+import (
+	"net/http"
+
+	"github.com/uppertoe/vps-app-kit/ownership"
+)
+
+func (s *Server) articles(w http.ResponseWriter, r *http.Request) {
+	scope, err := s.own.Visible(r.Context(), "articles")
+	if err != nil {
+		s.refuse(w, r, err)
+		return
+	}
+	list, err := s.store.Articles(r.Context(), scope)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.render(w, r, http.StatusOK, "articles.html", "Articles", list)
+}
+
+func (s *Server) addArticle(w http.ResponseWriter, r *http.Request) {
+	grant, err := s.own.Create(r.Context(), "articles")
+	if err != nil {
+		s.refuse(w, r, err)
+		return
+	}
+	if _, err := s.store.AddArticle(r.Context(), grant, r.FormValue("body")); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	http.Redirect(w, r, "/articles", http.StatusSeeOther)
+}
+
+func (s *Server) publishArticle(w http.ResponseWriter, r *http.Request) {
+	grant, err := s.own.Check(r.Context(), "articles", r.PathValue("id"), ownership.Edit)
+	if err != nil {
+		s.refuse(w, r, err)
+		return
+	}
+	if err := s.store.PublishArticle(r.Context(), grant); err != nil {
+		s.refuse(w, r, err)
+		return
+	}
+	http.Redirect(w, r, "/articles", http.StatusSeeOther)
+}
+```
+
+```html
+{{/* internal/web/templates/articles.html */}}
+{{define "content"}}
+<h1>Articles</h1>
+<form class="panel" method="post" action="/articles">
+  <label class="panel-title" for="article-body">New article</label>
+  <textarea id="article-body" name="body" rows="3" required></textarea>
+  <div class="actions"><button type="submit" class="button button--primary">Save the article</button></div>
+</form>
+<ol class="notes">
+  {{range .Data}}
+  <li><div><p class="note-body">{{.Body}}</p>
+    {{if not .Published}}<form method="post" action="/articles/{{.ID}}/publish"><button type="submit" class="button">Publish the article</button></form>{{end}}</div></li>
+  {{end}}
+</ol>
+{{end}}
+```
+
+In the access matrix, `own or flagged` means the reader sees their own
+articles and everyone's published ones. testkit tries every row on a
+published and an unpublished article, so a flag that wrongly lets someone
+change another person's article fails the test:
+
+```markdown
+| See the articles `article.list` | own or flagged | own or flagged | own or flagged | no | no | no |
+| Save an article `article.add` | yes | yes | yes | no | no | no |
+| Publish an article `article.publish` | own | own | own | no | no | no |
+```
+
+```go
+package web
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+
+	"github.com/uppertoe/vps-app-kit/testkit"
+
+	"github.com/uppertoe/vps-app-template/internal/store"
+)
+
+func init() {
+	matrixActions["article.list"] = testkit.List("articles", func() *http.Request {
+		return httptest.NewRequest(http.MethodGet, "/articles", nil)
+	})
+	matrixActions["article.add"] = testkit.Create("articles", func(marker string) *http.Request {
+		r := httptest.NewRequest(http.MethodPost, "/articles", strings.NewReader(url.Values{"body": {"Article " + marker}}.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		return r
+	})
+	matrixActions["article.publish"] = testkit.OnRecord("articles", func(key string) *http.Request {
+		return httptest.NewRequest(http.MethodPost, "/articles/"+key+"/publish", nil)
+	})
+	matrixSeeds["articles"] = func(t *testing.T, st *store.Store, owner testkit.Identity, marker string) string {
+		ctx := owner.Context(context.Background())
+		g, err := st.Records().Create(ctx, "articles")
+		if err != nil {
+			t.Fatal(err)
+		}
+		id, err := st.AddArticle(ctx, g, "Article "+marker)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fmt.Sprint(id)
+	}
+}
+```
+
+## Submissions from people who are not signed in
+
+A suggestion box takes records from anyone who may open the page, while only
+administrators read them. `create` says who may add a record when that
+differs from `change`. The form's route is public, and the router removes
+the identity from every public request, so a suggestion never records who
+sent it and the table has no owner column:
+
+```yaml
+records:
+  - table: suggestions
+    label: Suggestions
+    read: role:admin
+    change: role:admin
+    create: public
+    reason: Anyone who opens the page may send a suggestion, signed in or not
+```
+
+`internal/store/migrations/0005_suggestions.sql`:
+
+```sql
+CREATE TABLE suggestions (
+    id         INTEGER PRIMARY KEY,
+    body       TEXT NOT NULL CHECK (length(body) BETWEEN 1 AND 2000),
+    created_at TEXT NOT NULL
+);
+```
+
+```go
+package store
+
+import (
+	"context"
+	"strings"
+
+	"github.com/uppertoe/vps-app-kit/ownership"
+)
+
+// Suggestion is one suggestion. Nobody's name or address is kept with it.
+type Suggestion struct {
+	ID   int64
+	Body string
+}
+
+// AddSuggestion saves a suggestion. The grant from ownership's Create
+// shows that the person may add one.
+func (s *Store) AddSuggestion(ctx context.Context, g ownership.Grant, body string) (int64, error) {
+	if _, err := g.Owner("suggestions"); err != nil {
+		return 0, err
+	}
+	res, err := s.db.ExecContext(ctx, `INSERT INTO suggestions(body, created_at) VALUES (?, ?)`,
+		strings.TrimSpace(body), now())
+	if err != nil {
+		return 0, err
+	}
+	return res.LastInsertId()
+}
+
+// Suggestions lists the suggestions in the scope, newest first.
+func (s *Store) Suggestions(ctx context.Context, scope ownership.Scope) ([]Suggestion, error) {
+	cond, args, err := scope.Where("suggestions")
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT id, body FROM suggestions WHERE `+cond+` ORDER BY id DESC LIMIT 50`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Suggestion
+	for rows.Next() {
+		var x Suggestion
+		if err := rows.Scan(&x.ID, &x.Body); err != nil {
+			return nil, err
+		}
+		out = append(out, x)
+	}
+	return out, rows.Err()
+}
+```
+
+The form must admit visitors, so its route is public with its reason. A
+public form also needs a limit on how often it is sent. Everyone on an
+organisation's network shares one address, so set the limit for the whole
+site rather than for one person:
+
+```go
+rt.HandleFunc("POST /suggest", access.Public("anyone may send a suggestion"), s.suggest)
+rt.HandleFunc("GET /admin/suggestions", access.Role(AdminRole), s.suggestions)
+```
+
+```go
+package web
+
+import (
+	"net/http"
+	"time"
+
+	"github.com/uppertoe/vps-app-kit/secure"
+)
+
+// suggestLimit allows 100 suggestions an hour from one address.
+var suggestLimit = secure.NewLimiter(100, time.Hour)
+
+func (s *Server) suggest(w http.ResponseWriter, r *http.Request) {
+	if !suggestLimit.Allow(secure.AddrKey(secure.ClientAddr(r))) {
+		v := deniedView{
+			Heading: "Your suggestion has not been sent",
+			Body:    "Many suggestions have been sent from your network in the last hour. You can try again later.",
+		}
+		s.render(w, r, http.StatusTooManyRequests, "error.html", v.Heading, v)
+		return
+	}
+	grant, err := s.own.Create(r.Context(), "suggestions")
+	if err != nil {
+		s.refuse(w, r, err)
+		return
+	}
+	if _, err := s.store.AddSuggestion(r.Context(), grant, r.FormValue("body")); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	http.Redirect(w, r, "/", http.StatusSeeOther)
+}
+
+func (s *Server) suggestions(w http.ResponseWriter, r *http.Request) {
+	scope, err := s.own.Visible(r.Context(), "suggestions")
+	if err != nil {
+		s.refuse(w, r, err)
+		return
+	}
+	list, err := s.store.Suggestions(r.Context(), scope)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.render(w, r, http.StatusOK, "suggestions.html", "Suggestions", list)
+}
+```
+
+```html
+{{/* internal/web/templates/suggestions.html */}}
+{{define "content"}}
+<h1>Suggestions</h1>
+<ol class="notes">
+  {{range .Data}}<li><div><p class="note-body">{{.Body}}</p></div></li>{{end}}
+</ol>
+{{end}}
+```
+
+Every reader may send a suggestion, and only the administrator may see
+them:
+
+```markdown
+| Send a suggestion `suggestion.add` | yes | yes | yes | yes | yes | yes |
+| See the suggestions `suggestion.list` | no | no | yes | no | no | no |
+```
+
+```go
+package web
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+
+	"github.com/uppertoe/vps-app-kit/testkit"
+
+	"github.com/uppertoe/vps-app-template/internal/store"
+)
+
+func init() {
+	matrixActions["suggestion.add"] = testkit.Create("suggestions", func(marker string) *http.Request {
+		r := httptest.NewRequest(http.MethodPost, "/suggest", strings.NewReader(url.Values{"body": {"Suggestion " + marker}}.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		return r
+	})
+	matrixActions["suggestion.list"] = testkit.List("suggestions", func() *http.Request {
+		return httptest.NewRequest(http.MethodGet, "/admin/suggestions", nil)
+	})
+	matrixSeeds["suggestions"] = func(t *testing.T, st *store.Store, owner testkit.Identity, marker string) string {
+		ctx := owner.Context(context.Background())
+		g, err := st.Records().Create(ctx, "suggestions")
+		if err != nil {
+			t.Fatal(err)
+		}
+		id, err := st.AddSuggestion(ctx, g, "Suggestion "+marker)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fmt.Sprint(id)
+	}
+}
+```
 
 ## Calling an outside service
 
@@ -687,31 +1117,110 @@ func (s *Store) DeleteNotesBefore(ctx context.Context, cutoff time.Time) (int64,
 }
 ```
 
-Then start it from `main` in `cmd/server/main.go`, after the snapshot loop
-starts, with the same context so it stops when the app stops:
+Then start it from `main` in `cmd/server/main.go`, beside the snapshot and
+before `lc.Started()`. During a deploy the old and new containers share the
+database for a few seconds, so the job takes a lease and runs in only one of
+them. The lifecycle starts it once the app is active and stops it when the
+app stops:
 
 ```go
-	go func() {
-		t := time.NewTicker(24 * time.Hour)
-		defer t.Stop()
-		for {
-			select {
-			case <-snapCtx.Done():
-				return
-			case <-t.C:
-				n, err := st.DeleteNotesBefore(snapCtx, time.Now().AddDate(0, -6, 0))
-				if err != nil {
-					log.Error("delete old notes", "err", err)
-					continue
+	cleanup, err := st.Lease(ctx, "delete-old-notes", lease.Options{Log: log})
+	if err != nil {
+		fatal(err)
+	}
+	lc.OnActive("delete-old-notes", func(ctx context.Context) error {
+		return cleanup.Run(ctx, func(ctx context.Context) error {
+			t := time.NewTicker(24 * time.Hour)
+			defer t.Stop()
+			for {
+				select {
+				case <-ctx.Done():
+					return nil
+				case <-t.C:
+					n, err := st.DeleteNotesBefore(ctx, time.Now().AddDate(0, -6, 0))
+					if err != nil {
+						log.Error("delete old notes", "err", err)
+						continue
+					}
+					log.Info("deleted old notes", "count", n)
 				}
-				log.Info("deleted old notes", "count", n)
 			}
-		}
-	}()
+		})
+	})
 ```
 
 Keep scheduled work short and safe to repeat: the app may restart at any
 time, and an interrupted run should do no harm when it runs again.
+
+## Work outside the request
+
+A request does only the work the person is waiting for. Anything slower,
+such as an email or a call to an outside service, goes on the job queue in
+the app's database. Enqueue the job in the same transaction as the write
+that calls for it, so that the job exists exactly when the write does. Keep
+the payload to identifiers, never a person's details.
+
+```go
+package store
+
+import (
+	"context"
+	"strconv"
+
+	"github.com/uppertoe/vps-app-kit/jobs"
+)
+
+// BookRoom saves a booking, from the bookings recipe above, and queues
+// its confirmation email in the same transaction. The key means the
+// booking can never queue a second email.
+func (s *Store) BookRoom(ctx context.Context, q *jobs.Queue, day, room string) (int64, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `INSERT INTO bookings(starts_on, room_name) VALUES (?, ?)`, day, room)
+	if err != nil {
+		return 0, err
+	}
+	id, err := res.LastInsertId()
+	if err != nil {
+		return 0, err
+	}
+	ref := strconv.FormatInt(id, 10)
+	if _, _, err := q.EnqueueTx(ctx, tx, "booking-email", []byte(ref), jobs.Key("booking-email:"+ref)); err != nil {
+		return 0, err
+	}
+	return id, tx.Commit()
+}
+```
+
+Register the handler in `New` in `internal/web/server.go`, with
+`d.Jobs.Handle("booking-email", s.sendBookingEmail)`, and write it beside
+the other handlers:
+
+```go
+package web
+
+import (
+	"context"
+
+	"github.com/uppertoe/vps-app-kit/jobs"
+)
+
+// sendBookingEmail runs on the queue, not in a request. It may run twice
+// after a crash, so it must do no harm when repeated.
+func (s *Server) sendBookingEmail(ctx context.Context, j jobs.Job) error {
+	bookingID := string(j.Payload)
+	s.log.Info("booking email", "booking", bookingID)
+	return nil
+}
+```
+
+One worker runs by default. A handler that returns an error runs again
+after a growing delay, up to five times; the job is then marked failed and
+the log says why. A job interrupted by a deploy goes back to the queue
+without using an attempt.
 
 ## Who is signed in
 

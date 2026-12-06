@@ -132,6 +132,17 @@ type deniedView struct {
 	Body    string
 }
 
+// busy is the router's page for a request it turned away because the app
+// was answering as many requests as it can. The router has already set the
+// status, Retry-After and no-store. The page must not touch the database.
+func (s *Server) busy(w http.ResponseWriter, r *http.Request, message string) {
+	v := deniedView{
+		Heading: s.site.Title + " is busy at the moment",
+		Body:    message,
+	}
+	s.render(w, r, http.StatusServiceUnavailable, "error.html", v.Heading, v)
+}
+
 // deny is the router's refusal page.
 func (s *Server) deny(w http.ResponseWriter, r *http.Request, status int) {
 	v := deniedView{

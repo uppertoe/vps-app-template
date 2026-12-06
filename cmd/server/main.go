@@ -21,6 +21,9 @@ import (
 
 	"github.com/uppertoe/vps-app-kit/egress"
 	"github.com/uppertoe/vps-app-kit/gateway"
+	"github.com/uppertoe/vps-app-kit/jobs"
+	"github.com/uppertoe/vps-app-kit/lease"
+	"github.com/uppertoe/vps-app-kit/lifecycle"
 	"github.com/uppertoe/vps-app-kit/mail"
 	"github.com/uppertoe/vps-app-kit/ownership"
 	"github.com/uppertoe/vps-app-kit/router"
@@ -118,15 +121,37 @@ func main() {
 		log.Warn("this app holds health information and no attestation is recorded; every page shows the prototype banner", "attestation", m.HealthAttestation)
 	}
 	ctx := context.Background()
+	// The app's stages, from starting to stopped (the kit's lifecycle
+	// package). Background work starts only once the app is active, so a
+	// new container that a deploy removes after a failed check never ran a
+	// job.
+	lc := lifecycle.New(lifecycle.Options{Log: log})
 	st, err := store.Open(ctx, cfg.SQLitePath)
 	if err != nil {
 		fatal(err)
 	}
 	defer st.Close()
+	lc.Check("database", st.Ready)
 
-	snapCtx, stopSnapshots := context.WithCancel(ctx)
-	defer stopSnapshots()
-	go snapshotLoop(snapCtx, log, st.Path(), cfg.SnapshotPath)
+	// The hourly snapshot the backup reads. During a deploy two containers
+	// share the database, so the snapshot takes a lease and only one of
+	// them writes it.
+	snapLease, err := st.Lease(ctx, "snapshot", lease.Options{Log: log})
+	if err != nil {
+		fatal(err)
+	}
+	lc.OnActive("snapshot", func(ctx context.Context) error {
+		return snapLease.Run(ctx, func(ctx context.Context) error {
+			snapshotLoop(ctx, log, st.Path(), cfg.SnapshotPath)
+			return nil
+		})
+	})
+
+	// Work done outside a request goes on the job queue (docs/RECIPES.md).
+	queue, err := st.Jobs(ctx, jobs.Options{Log: log})
+	if err != nil {
+		fatal(err)
+	}
 
 	membersClient, err := gateway.NewMembersClient(cfg.MembersURL, cfg.MembersToken)
 	if err != nil {
@@ -136,6 +161,7 @@ func main() {
 		Members: membersClient,
 		Config:  cfg,
 		Store:   st,
+		Jobs:    queue,
 		Log:     log,
 		HTTP:    egress.New(m.Hosts()),
 		Mail:    mailer(cfg, log),
@@ -144,7 +170,16 @@ func main() {
 	if err != nil {
 		fatal(err)
 	}
-	if err := serve.Run(log, cfg.ListenAddr, srv.Handler()); err != nil {
+	lc.OnActive("jobs", queue.Run)
+	lc.Started()
+	if err := serve.RunWith(ctx, serve.Options{
+		Addr:          cfg.ListenAddr,
+		Handler:       lc.Track(srv.Handler()),
+		Log:           log,
+		Ready:         lc.Ready,
+		OnDrain:       lc.Drain,
+		AfterShutdown: lc.Wait,
+	}); err != nil {
 		fatal(err)
 	}
 }

@@ -60,7 +60,10 @@ var matrixSeeds = map[string]func(t *testing.T, st *store.Store, owner testkit.I
 // in, a device on the organisation's network and a break-glass card.
 func TestAccessMatrix(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "t.db")
-	st, err := store.Open(context.Background(), path)
+	// The counter makes the test fail on a list that runs a query for each
+	// record (N+1); see docs/PERFORMANCE.md.
+	queries := new(testkit.Queries)
+	st, err := store.OpenWith(context.Background(), path, queries.Wrap)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,6 +88,7 @@ func TestAccessMatrix(t *testing.T) {
 		Origin:    origin,
 		Manifest:  m,
 		DB:        db,
+		Queries:   queries,
 		AdminRole: AdminRole,
 		Seed: func(t *testing.T, table string, owner testkit.Identity, marker string) string {
 			seed, ok := matrixSeeds[table]

@@ -30,6 +30,8 @@ jobs:
         if: github.event_name == 'schedule'
         run: go get github.com/uppertoe/vps-app-kit@latest && go mod tidy
       - run: testdata/run-unsafe.sh
+      - name: init.sh keeps the links to the template and the kit
+        run: testdata/check-init-links.sh
       # On the weekly run, the recipes' access matrix must also catch a
       # missing check on every declared table (kitmutate).
       - name: Every recipe in docs/RECIPES.md compiles

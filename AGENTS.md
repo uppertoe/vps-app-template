@@ -94,12 +94,29 @@ address, and never for the organisation's network or a card, which name nobody.
 
 ## Data
 
-- Decide who may read each kind of record before writing it. A record that
-  belongs to one person stores its owner, taken from `gateway.From`, and
-  every query that reads, changes or deletes it names the owner in its
-  `WHERE` clause; `docs/RECIPES.md` shows the pattern. A record shared by
-  everyone signed in, like the starter's notes, says so on the page. Test
-  that one person cannot reach another's records.
+- Before adding a table that holds records people add, declare it under
+  `records` in `app.yaml`, and propose its read and change rules to the
+  author in plain words, such as "only the person who wrote a draft can read
+  or delete it". Wait for the answer, then record it. A record shared by
+  everyone signed in, like the starter's notes, is declared `public` with a
+  reason, and the page says so.
+- Every store function that reads or changes a declared table takes an
+  `ownership.Grant` or an `ownership.Scope`. A handler gets one only from
+  `s.own.Check`, `s.own.Create` or `s.own.Visible`, and passes any error to
+  `s.refuse`, which shows the same 404 page whether the record is absent or
+  belongs to someone else. A new record's owner comes from the grant, never
+  from a form. `docs/RECIPES.md` shows the pattern.
+- Every handler that reaches a declared table has a row in
+  `design-docs/access-matrix.md` and a request in `matrixActions`, added in
+  the same change; `TestAccessMatrix` fails when either has no partner.
+  Propose each new row's cells to the author in plain words, and record the
+  answer.
+- Never turn a `no` cell into `yes` or `own`, or an `own` cell into `yes`,
+  to make a test pass. A failing matrix test means the code does something
+  the author has not agreed to: fix the code, or ask the author.
+- Read across everyone's records only through a package-level
+  `ownership.Unrestricted`, with a reason the author has agreed. Run
+  `make generate`, which lists the reason in `design-docs/records.md`.
 - All data lives in SQLite through `internal/store`. Every query passes its
   values as parameters (`?`). Never build SQL by joining strings.
 - A schema change is a new file, `internal/store/migrations/0002_<what>.sql`.
@@ -167,8 +184,8 @@ it or what it holds, update `design-docs/`.
 
 ## Files you must not edit
 
-- `deploy/apps/starterapp/starterapp.caddy` and `design-docs/connections.md`,
-  which are generated.
+- `deploy/apps/starterapp/starterapp.caddy`, `design-docs/connections.md`
+  and `design-docs/records.md`, which are generated.
 - `internal/web/static/js/vendor/`, which is changed only with its
   `VENDOR.json` entry.
 - `Dockerfile`'s build flags: never add `-tags dev`.

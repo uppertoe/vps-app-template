@@ -46,6 +46,7 @@ generate:
 	go run ./brand/gen
 	go run ./cmd/server -caddy > deploy/apps/starterapp/starterapp.caddy
 	go run ./cmd/server -connections > design-docs/connections.md
+	go run ./cmd/server -records > design-docs/records.md
 
 check-generated: generate
 	git diff --exit-code -- deploy design-docs brand/brand.css brand/fonts brand/pack

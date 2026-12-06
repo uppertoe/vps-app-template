@@ -137,29 +137,52 @@ before issuing another query.
 
 ## Records that belong to one person
 
-The starter's notes are shared: everyone who can sign in reads them all.
-Decide for each kind of record who may read it, and when a record belongs
-to one person, store the owner and scope every query to them. The owner is
-always the signed-in identity from the gateway, never a value from a form.
+The starter's notes are shared: everyone who can sign in reads them all, and
+`app.yaml` declares them `public` under `records`. When a record belongs to
+one person, declare its table there as well, with who may read it and who may
+change it, and agree both rules with the author first:
+
+```yaml
+records:
+  - table: drafts
+    label: Drafts
+    owner: owner_email
+    read: private
+    change: private
+```
+
+`private` admits only the person who added the record. `managed:admin` would
+also admit everyone who holds the admin role, and `role:reviewer` every holder
+of the reviewer role, on every record. A break-glass card and a device on the
+organisation's network name nobody, so they never pass `private` or
+`managed`.
 
 `internal/store/migrations/0003_drafts.sql`:
 
 ```sql
 CREATE TABLE drafts (
-    id         INTEGER PRIMARY KEY,
-    owner      TEXT NOT NULL, -- the gateway's Remote-Email, lower-cased
-    body       TEXT NOT NULL,
-    created_at TEXT NOT NULL
+    id          INTEGER PRIMARY KEY,
+    owner_email TEXT NOT NULL, -- from ownership's Create grant, never from a form
+    body        TEXT NOT NULL CHECK (length(body) BETWEEN 1 AND 2000),
+    created_at  TEXT NOT NULL
 );
-CREATE INDEX drafts_owner ON drafts(owner);
+CREATE INDEX drafts_owner ON drafts(owner_email);
 ```
 
-`internal/store/drafts.go`, where every query names the owner:
+`internal/store/drafts.go`. Every function that reads or changes a draft
+takes an `ownership.Scope` or an `ownership.Grant`, which a handler gets only
+by checking, so a handler that forgets to check does not compile:
 
 ```go
 package store
 
-import "context"
+import (
+	"context"
+	"errors"
+	"strings"
+
+	"github.com/uppertoe/vps-app-kit/ownership"
+)
 
 // Draft is one person's draft.
 type Draft struct {
@@ -167,10 +190,17 @@ type Draft struct {
 	Body string
 }
 
-// DraftsOf lists one person's drafts. There is no function that lists
-// everyone's, so a handler cannot show one person another's drafts.
-func (s *Store) DraftsOf(ctx context.Context, owner string) ([]Draft, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, body FROM drafts WHERE owner = ? ORDER BY id DESC`, owner)
+// ErrDraftEmpty is returned for an empty draft.
+var ErrDraftEmpty = errors.New("a draft must not be empty")
+
+// Drafts lists the drafts in the scope, newest first. The scope from
+// ownership's Visible holds only the signed-in person's drafts.
+func (s *Store) Drafts(ctx context.Context, scope ownership.Scope) ([]Draft, error) {
+	cond, args, err := scope.Where("drafts")
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT id, body FROM drafts WHERE `+cond+` ORDER BY id DESC`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -186,19 +216,43 @@ func (s *Store) DraftsOf(ctx context.Context, owner string) ([]Draft, error) {
 	return out, rows.Err()
 }
 
-// DeleteDraft deletes a draft only if it belongs to owner, and reports
-// whether it did.
-func (s *Store) DeleteDraft(ctx context.Context, owner string, id int64) (bool, error) {
-	res, err := s.db.ExecContext(ctx, `DELETE FROM drafts WHERE id = ? AND owner = ?`, id, owner)
+// AddDraft saves a draft owned by the person the grant names.
+func (s *Store) AddDraft(ctx context.Context, g ownership.Grant, body string) (int64, error) {
+	owner, err := g.Owner("drafts")
 	if err != nil {
-		return false, err
+		return 0, err
 	}
-	n, err := res.RowsAffected()
-	return n == 1, err
+	if body = strings.TrimSpace(body); body == "" {
+		return 0, ErrDraftEmpty
+	}
+	res, err := s.db.ExecContext(ctx, `INSERT INTO drafts(owner_email, body, created_at) VALUES (?, ?, ?)`, owner, body, now())
+	if err != nil {
+		return 0, err
+	}
+	return res.LastInsertId()
+}
+
+// DeleteDraft deletes the draft the grant names.
+func (s *Store) DeleteDraft(ctx context.Context, g ownership.Grant) error {
+	id, err := g.Record("drafts", ownership.Edit)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.ExecContext(ctx, `DELETE FROM drafts WHERE id = ?`, id)
+	return err
 }
 ```
 
-The handler takes the owner from the identity:
+The routes, in `Routes`:
+
+```go
+rt.HandleFunc("GET /drafts", access.Role("user"), s.drafts)
+rt.HandleFunc("POST /drafts", access.Role("user"), s.addDraft)
+rt.HandleFunc("POST /drafts/{id}/delete", access.Role("user"), s.deleteDraft)
+```
+
+The handlers ask `s.own` before each call. `s.refuse` answers a draft that
+does not exist and one that belongs to someone else with the same 404 page:
 
 ```go
 package web
@@ -206,24 +260,147 @@ package web
 import (
 	"net/http"
 
-	"github.com/uppertoe/vps-app-kit/gateway"
+	"github.com/uppertoe/vps-app-kit/ownership"
 )
 
 func (s *Server) drafts(w http.ResponseWriter, r *http.Request) {
-	id, _ := gateway.From(r.Context())
-	list, err := s.store.DraftsOf(r.Context(), id.Email)
+	scope, err := s.own.Visible(r.Context(), "drafts")
+	if err != nil {
+		s.refuse(w, r, err)
+		return
+	}
+	list, err := s.store.Drafts(r.Context(), scope)
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
 	s.render(w, r, http.StatusOK, "drafts.html", "Your drafts", list)
 }
+
+func (s *Server) addDraft(w http.ResponseWriter, r *http.Request) {
+	grant, err := s.own.Create(r.Context(), "drafts")
+	if err != nil {
+		s.refuse(w, r, err)
+		return
+	}
+	if _, err := s.store.AddDraft(r.Context(), grant, r.FormValue("body")); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	http.Redirect(w, r, "/drafts", http.StatusSeeOther)
+}
+
+func (s *Server) deleteDraft(w http.ResponseWriter, r *http.Request) {
+	grant, err := s.own.Check(r.Context(), "drafts", r.PathValue("id"), ownership.Edit)
+	if err != nil {
+		s.refuse(w, r, err)
+		return
+	}
+	if err := s.store.DeleteDraft(r.Context(), grant); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	http.Redirect(w, r, "/drafts", http.StatusSeeOther)
+}
 ```
 
-Storing who owns a record stores their email address, so set `data_class`
-to `personal` and fill in the privacy pages. Test that one person cannot
-read, change or delete another's records, by requesting each route as a
-second person with the record's ID.
+`internal/web/templates/drafts.html`:
+
+```html
+{{/* internal/web/templates/drafts.html */}}
+{{define "content"}}
+<h1>Your drafts</h1>
+<form class="panel" method="post" action="/drafts">
+  <label class="panel-title" for="draft-body">New draft</label>
+  <textarea id="draft-body" name="body" rows="3" required></textarea>
+  <div class="actions"><button type="submit" class="button button--primary">Save the draft</button></div>
+</form>
+<ol class="notes">
+  {{range .Data}}
+  <li><div><p class="note-body">{{.Body}}</p>
+    <form method="post" action="/drafts/{{.ID}}/delete"><button type="submit" class="button">Delete the draft</button></form></div></li>
+  {{end}}
+</ol>
+{{end}}
+```
+
+Add a row to `design-docs/access-matrix.md` for each action, in the same
+change, and propose the cells to the author in plain words. "Own" means the
+reader may act on their own draft, and the app answers as though anyone
+else's did not exist:
+
+```markdown
+| See your own drafts `draft.list` | own | own | own | no | no | no |
+| Save a draft `draft.add` | yes | yes | yes | no | no | no |
+| Delete a draft `draft.delete` | own | own | own | no | no | no |
+```
+
+Then register each row's request, and how to add a draft for the tests, in
+`internal/web/drafts_test.go`. `TestAccessMatrix` fails until every row has
+a request and every request has a row. It then tries each action as each of
+the six readers, on their own draft and on someone else's, with a draft that
+does not exist, with form fields that name someone else as the owner, and as
+an htmx request, and searches every answer for a draft its reader may not
+see:
+
+```go
+package web
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+
+	"github.com/uppertoe/vps-app-kit/testkit"
+
+	"github.com/uppertoe/vps-app-template/internal/store"
+)
+
+func init() {
+	matrixActions["draft.list"] = testkit.List("drafts", func() *http.Request {
+		return httptest.NewRequest(http.MethodGet, "/drafts", nil)
+	})
+	matrixActions["draft.add"] = testkit.Create("drafts", func(marker string) *http.Request {
+		r := httptest.NewRequest(http.MethodPost, "/drafts", strings.NewReader(url.Values{"body": {"Draft " + marker}}.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		return r
+	})
+	matrixActions["draft.delete"] = testkit.OnRecord("drafts", func(key string) *http.Request {
+		return httptest.NewRequest(http.MethodPost, "/drafts/"+key+"/delete", nil)
+	})
+	matrixSeeds["drafts"] = func(t *testing.T, st *store.Store, owner testkit.Identity, marker string) string {
+		ctx := owner.Context(context.Background())
+		g, err := st.Records().Create(ctx, "drafts")
+		if err != nil {
+			t.Fatal(err)
+		}
+		id, err := st.AddDraft(ctx, g, "Draft "+marker)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fmt.Sprint(id)
+	}
+}
+```
+
+Run `make generate`, which adds the drafts to `design-docs/records.md`.
+Storing who owns a record stores their email address, so set `data_class` to
+`personal` and fill in the privacy pages.
+
+Work that genuinely reads across everyone's records, such as a count on the
+administration page, declares that once, as a package-level variable whose
+reason the records page publishes:
+
+```go
+var everyonesDrafts = ownership.Unrestricted("drafts", "The administration page counts every draft, without names")
+```
+
+`everyonesDrafts.Scope()` then stands in for the scope from `Visible`. Never
+use it to answer a request for one person's records.
 
 ## Calling an outside service
 

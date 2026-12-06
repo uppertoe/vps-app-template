@@ -125,6 +125,16 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 	http.Error(w, "Something went wrong on our side. Please try again in a moment.", http.StatusInternalServerError)
 }
 
+// notFound answers a page or record that does not exist, or that the person
+// may not reach, with the same 404 page.
+func (s *Server) notFound(w http.ResponseWriter, r *http.Request) {
+	v := deniedView{
+		Heading: "This page could not be found",
+		Body:    "If you followed a link, the record it pointed to may have been removed. You can return to the home page and continue from there.",
+	}
+	s.render(w, r, http.StatusNotFound, "error.html", v.Heading, v)
+}
+
 type deniedView struct {
 	Heading string
 	Body    string

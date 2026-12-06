@@ -2,7 +2,7 @@
 title: Steering the assistant
 summary: How AGENTS.md and the decisions checklist keep an AI assistant inside the platform's rules, and why CI backs every rule.
 weight: 2
-lastmod: 2026-12-05
+lastmod: 2026-12-06
 ---
 
 The template assumes that much of an app's code will be written by an AI
@@ -22,7 +22,7 @@ other assistant to read it first.
 |---|---|
 | Who may reach a page | Every route carries the narrowest access level that works; the person's identity is read only from the gateway, never from a header, cookie or form; who holds a role is decided on the gateway, never stored in the app |
 | The page | No inline scripts, inline styles or unescaped HTML; behaviour lives in named Alpine components; nothing is loaded from another site |
-| Data | Every query passes its values as parameters; a schema change is a new migration; a record that belongs to one person names its owner in every query; the class of information is declared honestly |
+| Data | Every query passes its values as parameters; a schema change is a new migration; each table of people's records is declared under `records`, reached only with an ownership grant or scope, and given rows in the access matrix in the same change, and a `no` cell is never changed to make a test pass; the class of information is declared honestly |
 | Other services | Every outside service, library and email sender is declared in the manifest, and the app calls out only through the client it is given |
 | The server | Settings and one-off commands follow the scaffold's guide to working on a server, and no secret goes in code, the manifest, the docs or a command line |
 

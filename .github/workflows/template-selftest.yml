@@ -30,8 +30,10 @@ jobs:
         if: github.event_name == 'schedule'
         run: go get github.com/uppertoe/vps-app-kit@latest && go mod tidy
       - run: testdata/run-unsafe.sh
+      # On the weekly run, the recipes' access matrix must also catch a
+      # missing check on every declared table (kitmutate).
       - name: Every recipe in docs/RECIPES.md compiles
-        run: python3 testdata/check-recipes.py
+        run: python3 testdata/check-recipes.py ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--mutate' || '' }}
       - name: The server bundle loads without settings and allows a slow start
         run: testdata/check-deploy-bundle.sh
 

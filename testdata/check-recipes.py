@@ -1,11 +1,14 @@
 """Prove that every code block in docs/RECIPES.md compiles.
 
 It copies the template to a temporary folder, applies every recipe at once
-(files, routes, the migration, the schedule), stubs any handler a route line
-names but no recipe defines, then vets and tests the result and checks that
-the routes still generate. Run from the repository root:
+(files, routes, the migrations, the schedule, the declared records and their
+access-matrix rows), stubs any handler a route line names but no recipe
+defines, then vets and tests the result and checks that the routes and the
+records page still generate. With --mutate it also runs kitmutate, which
+requires the matrix to catch a missing check on every declared table. Run
+from the repository root:
 
-    python3 testdata/check-recipes.py
+    python3 testdata/check-recipes.py [--mutate]
 """
 
 import os
@@ -44,8 +47,13 @@ def main():
         if b.startswith("package "):
             pkg = b.split()[1]
             n_files += 1
-            write(os.path.join("internal", pkg, f"recipe{n_files}.go"), b)
+            # A block that registers matrix tests is a test file.
+            suffix = "_test.go" if "testkit." in b else ".go"
+            write(os.path.join("internal", pkg, f"recipe{n_files}{suffix}"), b)
         elif b.lstrip().startswith("// ") and "func (s *Store)" in b:
+            write(os.path.join("internal", "store", "notes.go"), "\n" + b, "a")
+        elif b.startswith("var ") and "ownership.Unrestricted(" in b:
+            # notes.go already imports the ownership package.
             write(os.path.join("internal", "store", "notes.go"), "\n" + b, "a")
     n_sql = 1
     for lang, b in blocks:
@@ -53,7 +61,28 @@ def main():
             n_sql += 1
             write(os.path.join("internal", "store", "migrations", f"{n_sql:04d}_recipe.sql"), b)
         if lang == "html":
-            write(os.path.join("internal", "web", "templates", "rota.html"), b)
+            # A template that names its file in a first-line comment is
+            # written there; any other is the rota page.
+            m = re.match(r"\{\{/\* internal/web/templates/([a-z_]+\.html) \*/\}\}", b)
+            write(os.path.join("internal", "web", "templates", m.group(1) if m else "rota.html"), b)
+
+    # A recipe that declares records adds them to app.yaml, and its matrix
+    # rows to design-docs/access-matrix.md, as an author would.
+    for lang, b in blocks:
+        if lang == "yaml" and b.startswith("records:\n"):
+            y_path = os.path.join(app, "app.yaml")
+            y = open(y_path).read()
+            if "\nrecords:\n" not in y:
+                print("FAIL app.yaml no longer has the records list the drafts recipe adds to")
+                sys.exit(1)
+            y = y.replace("\nrecords:\n", "\nrecords:\n" + b[len("records:\n"):], 1)
+            open(y_path, "w").write(y)
+        if lang == "markdown" and b.startswith("| "):
+            m_path = os.path.join(app, "design-docs", "access-matrix.md")
+            lines = open(m_path).read().split("\n")
+            last = max(i for i, l in enumerate(lines) if re.match(r"^\| .*`[a-z0-9._-]+` \|", l))
+            lines[last + 1:last + 1] = b.rstrip("\n").split("\n")
+            open(m_path, "w").write("\n".join(lines))
 
     # A recipe that declares roles adds them to app.yaml, as an author would,
     # so that the routes naming them still generate.
@@ -102,8 +131,21 @@ def main():
     run(["go", "test", "./..."], app, env)
     routes = run(["go", "run", "./cmd/server", "-routes"], app, env)
     run(["go", "run", "./cmd/server", "-caddy"], app, env)
-    shutil.rmtree(work)
+    records = run(["go", "run", "./cmd/server", "-records"], app, env)
+    if "(`drafts`)" not in records or "counts every draft" not in records:
+        print("FAIL the records page does not list the drafts recipe's table and its Unrestricted reason")
+        sys.exit(1)
     print(f"ok: {len(go)} Go blocks from docs/RECIPES.md compile, test and generate; {routes.count(chr(10))} routes")
+    if "--mutate" in sys.argv:
+        # The recipes' access matrix must catch a missing check on every
+        # declared table. The run tests the app once per table, so the
+        # self-test runs it weekly rather than on every push.
+        out = run(["go", "run", "github.com/uppertoe/vps-app-kit/cmd/kitmutate", "-pkg", "./internal/...", "-run", "^TestAccessMatrix$", "."], app, env)
+        print(out, end="")
+        if "caught   drafts" not in out:
+            print("FAIL kitmutate did not report the drafts table as caught")
+            sys.exit(1)
+    shutil.rmtree(work)
 
 
 if __name__ == "__main__":

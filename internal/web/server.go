@@ -14,6 +14,7 @@ import (
 	"github.com/uppertoe/vps-app-kit/assets"
 	"github.com/uppertoe/vps-app-kit/gateway"
 	"github.com/uppertoe/vps-app-kit/mail"
+	"github.com/uppertoe/vps-app-kit/ownership"
 	"github.com/uppertoe/vps-app-kit/router"
 
 	"github.com/uppertoe/vps-app-template/brand"
@@ -48,8 +49,11 @@ type Deps struct {
 
 // Server holds what the handlers share.
 type Server struct {
-	cfg     config.Config
-	store   *store.Store
+	cfg   config.Config
+	store *store.Store
+	// own checks which records a person may reach within a page, under
+	// records in app.yaml (see docs/RECIPES.md).
+	own     *ownership.Policy
 	log     *slog.Logger
 	http    *http.Client
 	mail    mail.Sender
@@ -105,6 +109,9 @@ func New(d Deps) (*Server, error) {
 	}
 	s := &Server{cfg: d.Config, store: d.Store, log: d.Log, http: d.HTTP, mail: d.Mail, members: d.Members,
 		static: static, brand: brandSet, site: d.Site}
+	if d.Store != nil {
+		s.own = d.Store.Records()
+	}
 	s.pages, err = parsePages(s)
 	if err != nil {
 		return nil, err

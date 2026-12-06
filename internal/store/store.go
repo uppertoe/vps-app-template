@@ -78,6 +78,13 @@ func (s *Store) Close() error { return s.db.Close() }
 // Path is the live database's path, for the snapshot.
 func (s *Store) Path() string { return s.path }
 
+// Sentence is an error whose text is a complete sentence for the person,
+// shown exactly as written, full stop included, such as the empty-draft
+// error in docs/RECIPES.md.
+type Sentence string
+
+func (s Sentence) Error() string { return string(s) }
+
 func now() string { return time.Now().UTC().Format(time.RFC3339Nano) }
 
 // Ready reports whether the database answers and every migration this

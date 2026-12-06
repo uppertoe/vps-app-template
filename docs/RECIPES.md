@@ -207,7 +207,6 @@ package store
 
 import (
 	"context"
-	"errors"
 	"strings"
 
 	"github.com/uppertoe/vps-app-kit/ownership"
@@ -220,7 +219,7 @@ type Draft struct {
 }
 
 // ErrDraftEmpty is returned for an empty draft.
-var ErrDraftEmpty = errors.New("a draft must not be empty")
+var ErrDraftEmpty error = Sentence("The draft is empty. Write something before saving it.")
 
 // Drafts lists the drafts in the scope, newest first. The scope from
 // ownership's Visible holds only the signed-in person's drafts.
@@ -918,7 +917,6 @@ package store
 
 import (
 	"context"
-	"errors"
 	"strings"
 
 	"github.com/uppertoe/vps-app-kit/ownership"
@@ -938,7 +936,7 @@ type Comment struct {
 }
 
 // ErrCommentEmpty is returned for an empty comment.
-var ErrCommentEmpty = errors.New("a comment must not be empty")
+var ErrCommentEmpty error = Sentence("The comment is empty. Write something before adding it.")
 
 // AddRequest saves a request owned by the person the grant names.
 func (s *Store) AddRequest(ctx context.Context, g ownership.Grant, title string) (int64, error) {

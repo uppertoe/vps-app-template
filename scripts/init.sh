@@ -23,7 +23,9 @@
 #   git clone --depth 1 https://github.com/uppertoe/vps-app-template.git myapp
 #   cd myapp && scripts/init.sh --offline
 #
-# The script then removes the remote, which points at the template.
+# The template's history is not the app's, so in a copy whose remote is the
+# template the script replaces the Git history with a new, empty repository.
+# A copy made with "Use this template" keeps its history.
 #
 # For a trial on this computer, before there is a GitHub repository, add
 # --offline. The script then asks nothing about GitHub and never calls it:
@@ -63,12 +65,26 @@ done
 # Defaults from the git remote, when there is one. A copy cloned from the
 # template itself, rather than made with "Use this template", still points
 # at the template: that remote names nothing about this app, and the script
-# removes it once the copy is set up, so that nothing is pushed back there.
+# replaces the copy's history once the copy is set up, which also removes the
+# remote, so that nothing is pushed back there.
 remote="$(git remote get-url origin 2>/dev/null || true)"
 template_remote=0
 if [[ "$remote" =~ github\.com[:/][^/]+/vps-app-template(\.git)?/?$ ]]; then
   template_remote=1
   remote=""
+fi
+# The clone's history is replaced at the end, so the script refuses, before
+# changing anything, when that history holds work that exists nowhere else:
+# a linked worktree, another branch, a stash, or a commit on neither the
+# remote nor a tag.
+if [[ $template_remote -eq 1 ]]; then
+  if [[ ! -d .git ]] \
+    || [[ "$(git for-each-ref --format=x refs/heads | wc -l | tr -d ' ')" -gt 1 ]] \
+    || git rev-parse -q --verify refs/stash >/dev/null \
+    || [[ -n "$(git rev-list HEAD --not --remotes --tags 2>/dev/null)" ]]; then
+    echo "init.sh: this copy's remote is the template, and init.sh would replace its Git history, but the history holds work that is not on the template (a linked worktree, another branch, a stash or a local commit). Nothing has been changed. Take a fresh clone of the template and run init.sh there." >&2
+    exit 1
+  fi
 fi
 if [[ "$remote" =~ github\.com[:/]([^/]+)/([^/.]+)(\.git)?$ ]]; then
   owner="${owner:-${BASH_REMATCH[1]}}"
@@ -208,8 +224,12 @@ go test ./...
 
 rm -- "$0"
 if [[ $template_remote -eq 1 ]]; then
-  git remote remove origin
-  echo "Removed the remote, which pointed at the template. Add your own repository with: git remote add origin <its address>"
+  # The history came from the template, and a shallow clone's history cannot
+  # be pushed to a new repository at all, so the app starts a history of its own.
+  rm -rf .git
+  git init -q -b main
+  echo "Replaced the Git history, which was the template's, with a new, empty repository."
+  echo "Once you have committed the result, add your own repository with: git remote add origin <its address>"
 fi
 echo
 echo "The app is set up. Commit the result, then read AGENTS.md before adding features."

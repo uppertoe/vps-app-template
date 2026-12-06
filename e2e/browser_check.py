@@ -3,8 +3,10 @@
 Unit tests cannot show that htmx and Alpine work under the app's Content
 Security Policy; a browser can. This script signs in through the dev
 stand-in, opens each page at desktop and phone width, and fails on any CSP
-violation, console error or failed request. It then adds a note through the
-htmx form and checks the Alpine counter.
+violation, console error or failed request. While the starter's notes are
+still in the app, it then adds a note through the htmx form and checks the
+Alpine counter; once the notes have been removed, it skips those steps.
+Add each new page to PAGES.
 
     make run            # in one terminal
     python3 e2e/browser_check.py http://localhost:8080
@@ -14,6 +16,8 @@ Needs: pip install playwright && playwright install chromium
 
 import sys
 
+from playwright.sync_api import Error as PlaywrightError
+from playwright.sync_api import TimeoutError as PlaywrightTimeout
 from playwright.sync_api import sync_playwright
 
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8080").rstrip("/")
@@ -38,12 +42,25 @@ def sign_in(page, identity):
     page.click("form button")
 
 
+def has_notes(browser):
+    """Whether the starter's notes page is still in the app."""
+    ctx = browser.new_context()
+    page = ctx.new_page()
+    sign_in(page, "staff@example.org|user")
+    page.wait_for_load_state("networkidle")
+    resp = page.goto(BASE + "/notes")
+    ctx.close()
+    return resp is not None and resp.status != 404
+
+
 def main():
     problems = []
     with sync_playwright() as p:
         browser = p.chromium.launch()
+        notes = has_notes(browser)
+        pages = PAGES if notes else [pg for pg in PAGES if pg[0] != "/notes"]
         for width in WIDTHS:
-            for path, identity in PAGES:
+            for path, identity in pages:
                 ctx = browser.new_context(viewport={"width": width, "height": 900})
                 page = ctx.new_page()
                 if identity:
@@ -69,57 +86,75 @@ def main():
                 problems += [f"{path} at {width}px: {s}" for s in seen]
                 ctx.close()
 
-        # The htmx form and the Alpine counter, at phone width.
-        ctx = browser.new_context(viewport={"width": 390, "height": 900})
-        page = ctx.new_page()
-        errors = []
-        page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
-        sign_in(page, "staff@example.org|user")
-        page.wait_for_load_state("networkidle")
-        page.goto(BASE + "/notes")
-        page.fill("#note-body", "Hello")
-        counter = page.inner_text(".hint")
-        if counter != "1995 characters left":
-            problems.append(f"Alpine counter reads {counter!r}")
-        page.click("form button[type=submit]")
-        page.wait_for_selector("#note-list li:has-text('Hello')")
-        # The form clears on htmx's after-request event, which follows the
-        # swap; wait for it, or the next fill races the clearing.
-        try:
-            page.wait_for_function("document.querySelector('#note-body').value === ''", timeout=5000)
-        except Exception:
-            problems.append("the form was not cleared after saving")
-        if page.url != BASE + "/notes":
-            problems.append(f"htmx did not handle the form; the page moved to {page.url}")
-        # A refused note keeps its text and shows why. Spaces pass the
-        # browser's required check, and the server refuses them.
-        before = len(errors)
-        page.fill("#note-body", "   ")
-        page.click("form button[type=submit]")
-        page.wait_for_selector("#note-list .error")
-        # The refusal is a 422 by design; the browser and htmx both log it.
-        # Any other console error during this step still fails the check.
-        errors[before:] = [e for e in errors[before:] if "422" not in e]
-        if page.input_value("#note-body") != "   ":
-            problems.append("a refused note cleared the text box")
-        if "between 1 and 2,000 characters" not in page.inner_text("#note-list .error"):
-            problems.append("a refused note did not say why")
-        # An emoji counts as one character, as the server counts it.
-        page.fill("#note-body", "\U0001F600")
-        if page.inner_text(".hint") != "1999 characters left":
-            problems.append(f"an emoji counted as {page.inner_text('.hint')!r}")
-        page.click(".menu-button")
-        if not page.is_visible(".menu a[href='/notes']"):
-            problems.append("the phone menu does not open")
-        problems += [f"/notes form: console error: {e}" for e in errors]
+        if notes:
+            problems += check_notes_form(browser)
         browser.close()
 
     for line in problems:
         print("FAIL", line)
     if problems:
         sys.exit(1)
-    print(f"ok: {len(PAGES) * len(WIDTHS)} page views, the htmx form, a refused note, the counter and the menu")
+    extra = ", the htmx form, a refused note, the counter and the menu" if notes else "; the starter's notes are gone, so the form steps were skipped"
+    print(f"ok: {len(pages) * len(WIDTHS)} page views{extra}")
+
+
+def check_notes_form(browser):
+    """The starter's htmx form and Alpine counter, at phone width."""
+    problems = []
+    ctx = browser.new_context(viewport={"width": 390, "height": 900})
+    page = ctx.new_page()
+    errors = []
+    page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    sign_in(page, "staff@example.org|user")
+    page.wait_for_load_state("networkidle")
+    page.goto(BASE + "/notes")
+    page.fill("#note-body", "Hello")
+    counter = page.inner_text(".hint")
+    if counter != "1995 characters left":
+        problems.append(f"Alpine counter reads {counter!r}")
+    page.click("form button[type=submit]")
+    page.wait_for_selector("#note-list li:has-text('Hello')")
+    # The form clears on htmx's after-request event, which follows the
+    # swap; wait for it, or the next fill races the clearing.
+    try:
+        page.wait_for_function("document.querySelector('#note-body').value === ''", timeout=5000)
+    except Exception:
+        problems.append("the form was not cleared after saving")
+    if page.url != BASE + "/notes":
+        problems.append(f"htmx did not handle the form; the page moved to {page.url}")
+    # A refused note keeps its text and shows why. Spaces pass the
+    # browser's required check, and the server refuses them.
+    before = len(errors)
+    page.fill("#note-body", "   ")
+    page.click("form button[type=submit]")
+    page.wait_for_selector("#note-list .error")
+    # The refusal is a 422 by design; the browser and htmx both log it.
+    # Any other console error during this step still fails the check.
+    errors[before:] = [e for e in errors[before:] if "422" not in e]
+    if page.input_value("#note-body") != "   ":
+        problems.append("a refused note cleared the text box")
+    if "between 1 and 2,000 characters" not in page.inner_text("#note-list .error"):
+        problems.append("a refused note did not say why")
+    # An emoji counts as one character, as the server counts it.
+    page.fill("#note-body", "\U0001F600")
+    if page.inner_text(".hint") != "1999 characters left":
+        problems.append(f"an emoji counted as {page.inner_text('.hint')!r}")
+    page.click(".menu-button")
+    if not page.is_visible(".menu a"):
+        problems.append("the phone menu does not open")
+    problems += [f"/notes form: console error: {e}" for e in errors]
+    ctx.close()
+    return problems
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except PlaywrightTimeout as e:
+        first = str(e).splitlines()[0]
+        sys.exit(f"FAIL the browser waited too long: {first}\n"
+                 f"Check that the app is running at {BASE} (make run), and that every page in PAGES "
+                 "and every element the checks wait for still exists.")
+    except PlaywrightError as e:
+        first = str(e).splitlines()[0]
+        sys.exit(f"FAIL the browser could not finish: {first}\nCheck that the app is running at {BASE} (make run).")

@@ -16,6 +16,17 @@ outside service. Take one decision at a time, explain what each choice means
 in the author's terms, wait for the answer, and record it in `app.yaml` and
 `design-docs/_index.md`. Never decide one of them for the author.
 
+If you are working unattended and the author cannot be asked, do not stop
+and do not decide silently. Choose the narrower option that
+`docs/DECISIONS.md` recommends, build on it, and record the guess where the
+decision lives, on a line that starts `provisional:` followed by the guess
+and why, such as
+`provisional: only the person who wrote a suggestion may read it` as a
+comment in `app.yaml`. kitlint warns on every such line that remains, so CI
+reminds the author until they confirm or change the decision and remove the
+marker. A decision that `docs/DECISIONS.md` marks as hard to undo is never
+settled provisionally. For those, stop and ask.
+
 The app is written in Go, keeps its data in SQLite and renders its pages as
 HTML on the server, with htmx and Alpine for the parts that change. Never
 replace any part of that stack, and never add a front-end framework, a build
@@ -32,6 +43,12 @@ explains the choice and says what to do when an app needs something else.
   `Role("user")` for the app's ordinary users, `Public("reason")` only for
   pages anyone in the world may read. A new role is declared under `roles` in
   `app.yaml`, with a label, and named in lower case, such as `coordinator`.
+- Keep at least one route registered with `access.Role("user")`. The sign-in
+  gateway gives every app the user role, and `make generate` stops with an
+  error when the app has role routes but none needs the user role. In the
+  starter, the notes pages are that route. When you remove them, give the
+  app's main page for signed-in people `Role("user")`, rather than adding a
+  page only for this purpose.
 - Who holds each role is decided on the sign-in service's admin pages: for
   example, the user role for everyone at one organisation's domain, and the
   admin role for named people. Never store a list of a role's holders in the
@@ -118,6 +135,10 @@ address, and never for the organisation's network or a card, which name nobody.
   the same change; `TestAccessMatrix` fails when either has no partner.
   Propose each new row's cells to the author in plain words, and record the
   answer.
+- The kit's README sets out exactly how each cell passes, under "How a cell
+  passes" (https://github.com/uppertoe/vps-app-kit#how-a-cell-passes): how
+  testkit seeds records, how it searches every answer for records the reader
+  may not see, and which status codes count as a refusal.
 - Never turn a `no` cell into `yes` or `own`, or an `own` cell into `yes`,
   to make a test pass. A failing matrix test means the code does something
   the author has not agreed to: fix the code, or ask the author.
@@ -128,7 +149,8 @@ address, and never for the organisation's network or a card, which name nobody.
   values as parameters (`?`). Never build SQL by joining strings.
 - A schema change is a new file, `internal/store/migrations/0002_<what>.sql`.
   Never edit a migration that has been merged; the app refuses to start if
-  one has changed.
+  one has changed. To remove the starter's notes, follow "Removing the
+  starter's notes" in `docs/RECIPES.md`.
 - If the app will hold information about identifiable people, including the
   names or email addresses of staff, set `data_class` in `app.yaml` to
   `personal`, or to `health` for health information, and tell the owner.
@@ -185,8 +207,12 @@ arguments.
 
 ## Before you finish
 
-Run `make test`, `make lint` and `make generate`, and commit what
-`make generate` changed. If the change affects what the app does, who uses
+Run `make generate` and commit what it changed, then run `make ci`, which
+runs everything CI runs that can run on this computer and lists anything it
+skipped. Locally, kitgate (part of `make ci` when Docker is running) is the
+stand-in for a deploy: it signs in through the real proxy and gateway. The
+server repo's stack run locally keeps its gateway switched off, so its
+signed-in pages answer 502 there. If the change affects what the app does, who uses
 it or what it holds, update `design-docs/`.
 
 ## Files you must not edit

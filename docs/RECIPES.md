@@ -135,6 +135,33 @@ func (s *Store) ShiftsFrom(ctx context.Context, day string) ([]Shift, error) {
 The store holds one connection, so read every row into a slice, as above,
 before issuing another query.
 
+## Removing the starter's notes
+
+The shared notes show the patterns and pass every check, so keep them until
+the app has its own first page. Then remove them in one change:
+
+1. In `internal/web/server.go`, delete the two `/notes` routes, and make sure
+   another route still uses `access.Role("user")`, as `AGENTS.md` requires.
+   Delete the notes handlers from `internal/web/handlers.go`, and the
+   templates `notes.html` and `_note_list.html`. Keep `renderPartial` in
+   `render.go` for the app's own htmx responses.
+2. Delete `internal/store/notes.go` and the notes tests in
+   `internal/store/store_test.go` and `internal/web/web_test.go`.
+3. Remove the `notes` entry under `records` in `app.yaml`, the `note.*` rows
+   in `design-docs/access-matrix.md`, and their requests in `matrixActions`
+   in `internal/web/access_matrix_test.go`.
+4. Remove the links to `/notes` from `layout.html` and `home.html`, and the
+   note count from `admin.html` and from the `admin` handler.
+5. Add a migration, such as `internal/store/migrations/0002_drop_notes.sql`,
+   whose one statement is `DROP TABLE notes;`. Never edit or delete
+   `0001_init.sql`: once it has run anywhere, the app refuses to start on a
+   changed migration, and CI fails on one.
+6. Run `make generate`, commit what it changed, and run `make ci`.
+
+`e2e/browser_check.py` skips its notes steps once `/notes` answers 404. Add
+the app's own pages to its `PAGES` list. The made-up notes in
+`elements.html` only illustrate the design elements, and may stay.
+
 ## Records that belong to one person
 
 The starter's notes are shared: everyone who can sign in reads them all, and

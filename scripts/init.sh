@@ -10,10 +10,18 @@
 # template, regenerates the Caddy snippet, connections and records pages, and runs the
 # tests. It writes no secrets and changes nothing outside this folder.
 #
-# For CI and scripted use, every answer can be given as a flag:
+# For CI and scripted use, every answer can be given as a flag. Put real
+# names in place of the examples, which the script refuses:
 #   scripts/init.sh --name rota --title "Rota" --subdomain rota \
-#     --module github.com/acme/rota --owner acme --repo rota --codeowner jsmith \
-#     --data-class none --yes
+#     --module github.com/example-owner/rota --owner example-owner --repo rota \
+#     --codeowner example-approver --data-class none --yes
+#
+# For a trial on this computer, before there is a GitHub repository, add
+# --offline. The script then asks nothing about GitHub and never calls it:
+# the owner is example-owner unless the git remote names one, and CODEOWNERS
+# carries a TODO in place of an approver. Without --offline, the script still
+# never looks up a name it has guessed: it checks only the approver's
+# username that you typed, and refuses placeholder names.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -23,7 +31,7 @@ if [[ ! -f app.yaml ]] || ! grep -q '^name: starterapp$' app.yaml; then
   exit 1
 fi
 
-name="" title="" subdomain="" module="" owner="" repo="" codeowner="" data_class="" contact="" contact_email="" organisation="" yes=0
+name="" title="" subdomain="" module="" owner="" repo="" codeowner="" data_class="" contact="" contact_email="" organisation="" yes=0 offline=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --name) name="$2"; shift 2 ;;
@@ -38,6 +46,7 @@ while [[ $# -gt 0 ]]; do
     --contact-email) contact_email="$2"; shift 2 ;;
     --organisation) organisation="$2"; shift 2 ;;
     --yes) yes=1; shift ;;
+    --offline) offline=1; shift ;;
     *) echo "init.sh: unknown option $1" >&2; exit 2 ;;
   esac
 done
@@ -60,22 +69,24 @@ ask() { # ask VAR "question" "default"
   printf -v "$var" '%s' "${ans:-$def}"
 }
 
-ask repo "GitHub repository name" ""
-ask owner "GitHub owner (user or organisation)" ""
-ask name "App name, used for the folder and service in the server repo (lower case, digits, hyphens)" "$(lc "$repo")"
+if [[ $offline -eq 1 ]]; then
+  ask name "App name, used for the folder and service in the server repo (lower case, digits, hyphens)" ""
+  owner="${owner:-example-owner}"
+  repo="${repo:-$name}"
+  codeowner="${codeowner:-TODO}"
+else
+  ask repo "GitHub repository name" ""
+  ask owner "GitHub owner (user or organisation)" ""
+  ask name "App name, used for the folder and service in the server repo (lower case, digits, hyphens)" "$(lc "$repo")"
+fi
 ask title "The app's name as people see it" ""
 ask subdomain "Subdomain the app is served at" "$name"
 ask module "Go module path" "github.com/$owner/$repo"
-# CODEOWNERS accepts a person or a team, never an organisation, so a
+# CODEOWNERS accepts a person or a team, never an organisation, so even a
 # repository under an organisation names the person who approves changes to
-# the app's data class, connections and compliance record.
-owner_type=""
-if command -v gh >/dev/null 2>&1; then
-  owner_type="$(gh api "users/$owner" --jq .type 2>/dev/null || true)"
-fi
-codeowner_default=""
-[[ "$owner_type" == "User" ]] && codeowner_default="$owner"
-ask codeowner "GitHub username of the person who approves changes to app.yaml and compliance/" "$codeowner_default"
+# the app's data class, connections and compliance record. The script never
+# guesses that person from the owner's name.
+ask codeowner "GitHub username of the person who approves changes to app.yaml and compliance/" ""
 ask data_class "Most sensitive information the app will hold: none, personal or health" "none"
 ask contact "Your name, as the app's contact in its design docs" ""
 ask contact_email "The address people should write to about the app" ""
@@ -87,10 +98,20 @@ fail() { echo "init.sh: $*" >&2; exit 1; }
 [[ -n "$title" && "$title" != *$'\n'* && "$title" != *'"'* ]] || fail "the title is required and must be one line without quotes"
 [[ "$module" =~ ^[a-z0-9.-]+(/[A-Za-z0-9._-]+)+$ ]] || fail "the module path must look like github.com/owner/repo"
 [[ "$owner" =~ ^[A-Za-z0-9-]+$ && "$repo" =~ ^[A-Za-z0-9._-]+$ ]] || fail "the GitHub owner and repository are required"
-[[ "$codeowner" =~ ^[A-Za-z0-9-]+$ ]] || fail "the GitHub username of the person who approves changes is required (--codeowner)"
-if command -v gh >/dev/null 2>&1; then
-  codeowner_type="$(gh api "users/$codeowner" --jq .type 2>/dev/null || true)"
-  [[ -z "$codeowner_type" || "$codeowner_type" == "User" ]] || fail "$codeowner is an organisation; CODEOWNERS needs a person's GitHub username"
+if [[ $offline -eq 1 ]]; then
+  [[ "$codeowner" == TODO || "$codeowner" =~ ^[A-Za-z0-9-]+$ ]] || fail "the approver's GitHub username must be letters, digits and hyphens"
+else
+  [[ "$codeowner" =~ ^[A-Za-z0-9-]+$ ]] || fail "the GitHub username of the person who approves changes is required (--codeowner)"
+  # A placeholder such as jsmith may be a stranger's real account, and
+  # CODEOWNERS would then ask that stranger to approve the app's changes.
+  case "$(lc "$codeowner")" in
+    todo|example*|your-*|yourname|username|user|owner|jsmith|johndoe|janedoe|octocat|acme*)
+      fail "$codeowner looks like a placeholder, which may be a stranger's GitHub account; give the real approver, or use --offline for a trial on this computer" ;;
+  esac
+  if command -v gh >/dev/null 2>&1; then
+    codeowner_type="$(gh api "users/$codeowner" --jq .type 2>/dev/null || true)"
+    [[ -z "$codeowner_type" || "$codeowner_type" == "User" ]] || fail "$codeowner is an organisation; CODEOWNERS needs a person's GitHub username"
+  fi
 fi
 case "$data_class" in none|personal|health) ;; *) fail "the data class must be none, personal or health" ;; esac
 oneline() { [[ -n "$1" && "$1" != *'"'* && "$1" != *:* && "$1" != *$'\n'* ]]; }
@@ -109,7 +130,11 @@ if [[ $yes -ne 1 ]]; then
   echo "  Address:     $subdomain.<the server's domain>"
   echo "  Module:      $module"
   echo "  Image:       ghcr.io/$(lc "$owner")/$(lc "$repo")"
-  echo "  Approver:    @$codeowner (CODEOWNERS)"
+  if [[ "$codeowner" == TODO ]]; then
+    echo "  Approver:    none yet; CODEOWNERS carries a TODO to fill in before the first push"
+  else
+    echo "  Approver:    @$codeowner (CODEOWNERS)"
+  fi
   echo "  Data class:  $data_class"
   echo "  Contact:     $contact <$contact_email>, $organisation"
   read -r -p "Continue? [y/N] " ok
@@ -144,7 +169,11 @@ perl -pi -e 's{^organisation: .*$}{organisation: $ENV{ORGANISATION}}; s{^contact
 # The app's README replaces the template's, which describes starting an app.
 mv docs/README.app.md README.md
 # The template's approver is replaced by yours, in CODEOWNERS only.
-CODEOWNER="$codeowner" perl -pi -e 's{\@uppertoe\b}{\@$ENV{CODEOWNER}}g' .github/CODEOWNERS
+if [[ "$codeowner" == TODO ]]; then
+  perl -0pi -e 's{\A}{# TODO: replace TODO--approver below with the GitHub username of the person\n# who approves these changes, before the first push. The double hyphen makes\n# it a name no GitHub account can have.\n}; s{\@uppertoe\b}{\@TODO--approver}g' .github/CODEOWNERS
+else
+  CODEOWNER="$codeowner" perl -pi -e 's{\@uppertoe\b}{\@$ENV{CODEOWNER}}g' .github/CODEOWNERS
+fi
 
 mv deploy/apps/starterapp "deploy/apps/$name"
 mv "deploy/apps/$name/starterapp.caddy" "deploy/apps/$name/$name.caddy"
@@ -163,6 +192,10 @@ rm -- "$0"
 echo
 echo "The app is set up. Commit the result, then read AGENTS.md before adding features."
 echo "Run it locally with: make run"
+if [[ $offline -eq 1 ]]; then
+  echo "This copy was set up offline, for a trial. It names example-owner and has no approver."
+  echo "For the real app, start again from a fresh copy and run scripts/init.sh without --offline."
+fi
 echo "When the app goes on a server, the platform owner turns on push to deploy with:"
 echo "  gh secret set RENOVATE_DISPATCH_TOKEN -R $owner/$repo"
 echo "Once CI on main has published the image, check whether the server can pull it"

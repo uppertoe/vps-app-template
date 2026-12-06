@@ -3,8 +3,9 @@
 # each run must fail design-docs/access-matrix.md. A run that passes means the
 # matrix would not notice if the app forgot its checks on that table.
 #
-# It runs the tests once per table, so it runs weekly and on each release
-# rather than on every push. The starter's only table is public, which has
+# It runs the tests once per table, and with ops once more for each
+# operation on each table, so it runs weekly and on each release rather than
+# on every push. The starter's only table is public, which has
 # no check to switch off, so the run has nothing to do until the app declares
 # a private, managed or role table. Renovate proposes updates to the pin; a
 # person merges them.
@@ -23,3 +24,8 @@ jobs:
     uses: uppertoe/vps-app-kit/.github/workflows/app-mutation.yml@353533529ef3cc9d092add7ecf655af5b538d63d
     permissions:
       contents: read
+    # Also switch off each operation on each table in turn (read, list,
+    # edit, create and role), so that a matrix which misses one page's check
+    # is caught too.
+    with:
+      ops: true

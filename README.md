@@ -62,6 +62,7 @@ the browser check.
 | `internal/store/` | SQLite access and numbered migrations |
 | `brand/` | Logo, icons, the palette or an organisation's pack, and fonts; a default brand fills every slot (see docs/DESIGN.md) |
 | `deploy/apps/<name>/` | The folder to copy into the server repo; the `.caddy` file is generated |
+| `deploy/declaration.json` | What the app holds, whom it sends information to and which pages it opens, generated for the image's label, which the server's policy check reads |
 | `design-docs/` | Pages for the design docs site; `connections.md` and `records.md` are generated, and `access-matrix.md` says what each kind of reader may do with the app's records |
 | `template-docs/` | Pages that explain the template itself on the docs sites; a new app may delete this folder |
 | `compliance/` | Where a `health` app records that its safeguards are in place |

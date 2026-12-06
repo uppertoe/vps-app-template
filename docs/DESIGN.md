@@ -35,8 +35,17 @@ is the plain pack, with system headings.
 ## The palette
 
 The palette lives in `brand/brand.yaml`. Paste a link from
-[Coolors](https://coolors.co), or list five hex values, then run
-`make generate`. The generator writes `brand/brand.css` and prints any colour
+[Coolors](https://coolors.co), or give five hex values in quotes, on one line
+or as a list, then run `make generate`:
+
+```yaml
+palette: https://coolors.co/2a9d8f-e9c46a-f4a261-e76f51-264653
+palette: "#2a9d8f #e9c46a #f4a261 #e76f51 #264653"
+palette: ["#2a9d8f", "#e9c46a", "#f4a261", "#e76f51", "#264653"]
+```
+
+The quotes matter, because YAML reads an unquoted `#` as the start of a
+comment. The generator writes `brand/brand.css` and prints any colour
 it changed. A colour that carries text is darkened in light mode (and
 lightened in dark mode) until its text reaches 4.5:1, and the stylesheet's
 opening comment lists the same changes. CI fails if `brand.css` does not

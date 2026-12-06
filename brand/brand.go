@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io/fs"
 	"regexp"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 )
@@ -42,8 +43,9 @@ type PackRef struct {
 type Info struct {
 	Organisation string `yaml:"organisation"`
 	ContactEmail string `yaml:"contact_email"`
-	// Palette is five colours: a Coolors link or a list of hex values.
-	Palette string `yaml:"palette"`
+	// Palette is five colours: a Coolors link, hex values on one line, or a
+	// YAML list of hex values.
+	Palette Palette `yaml:"palette"`
 	// Lead (1 to 5) names the palette colour the app leads with.
 	Lead int `yaml:"lead"`
 	// DarkMode follows the reader's device when true or left out.
@@ -53,6 +55,30 @@ type Info struct {
 	// so that the app matches the organisation's sites. An empty name: the
 	// app uses its own palette.
 	Pack PackRef `yaml:"pack"`
+}
+
+// Palette is brand.yaml's palette as written: a Coolors link or hex values
+// on one line, or a YAML list of hex values, which it joins with spaces.
+type Palette string
+
+// UnmarshalYAML accepts the palette as one line or as a list.
+func (p *Palette) UnmarshalYAML(n *yaml.Node) error {
+	switch n.Kind {
+	case yaml.ScalarNode:
+		*p = Palette(n.Value)
+		return nil
+	case yaml.SequenceNode:
+		parts := make([]string, 0, len(n.Content))
+		for _, c := range n.Content {
+			if c.Kind != yaml.ScalarNode {
+				return fmt.Errorf("brand.yaml: line %d: each colour in the palette must be one hex value, such as \"#2a9d8f\"", c.Line)
+			}
+			parts = append(parts, c.Value)
+		}
+		*p = Palette(strings.Join(parts, " "))
+		return nil
+	}
+	return fmt.Errorf("brand.yaml: line %d: the palette must be a Coolors link, hex values on one line, or a list of hex values", n.Line)
 }
 
 var (

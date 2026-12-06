@@ -77,10 +77,13 @@ func contrast(a, b rgb) float64 {
 }
 
 // ParsePalette reads five colours from a Coolors link
-// (https://coolors.co/2a9d8f-e9c46a-…), a list of hex values, or any text
+// (https://coolors.co/2a9d8f-e9c46a-…), hex values on one line, or any text
 // holding six-digit hex groups. Extra colours are ignored.
 func ParsePalette(raw string) ([]string, error) {
 	found := hexGroup.FindAllString(raw, -1)
+	if strings.TrimSpace(raw) == "" {
+		return nil, fmt.Errorf("brand.yaml's palette is empty; YAML reads an unquoted # as the start of a comment, so put the colours in quotes, such as palette: \"#2a9d8f #e9c46a #f4a261 #e76f51 #264653\"")
+	}
 	if len(found) < 5 {
 		return nil, fmt.Errorf("brand.yaml's palette needs five colours, and %d were found in %q", len(found), raw)
 	}

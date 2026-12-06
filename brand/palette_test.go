@@ -4,7 +4,10 @@ import (
 	"bytes"
 	"fmt"
 	"io/fs"
+	"strings"
 	"testing"
+
+	"gopkg.in/yaml.v3"
 )
 
 // brand.css must be what make generate writes from brand.yaml today.
@@ -93,5 +96,33 @@ func TestPaletteNeedsFiveColours(t *testing.T) {
 	}
 	if _, err := Derive(got, 6); err == nil {
 		t.Fatal("lead 6 accepted")
+	}
+}
+
+// brand.yaml's palette may be written as the docs say: a Coolors link, hex
+// values on one line, or a YAML list. Each gives the same five colours.
+func TestPaletteForms(t *testing.T) {
+	want := "#2a9d8f #e9c46a #f4a261 #e76f51 #264653"
+	for name, doc := range map[string]string{
+		"coolors": "palette: https://coolors.co/2a9d8f-e9c46a-f4a261-e76f51-264653\n",
+		"line":    "palette: \"#2a9d8f #e9c46a #f4a261 #e76f51 #264653\"\n",
+		"flow":    "palette: [\"#2a9d8f\", \"#e9c46a\", \"#f4a261\", \"#e76f51\", \"#264653\"]\n",
+		"block":   "palette:\n  - \"#2a9d8f\"\n  - \"#e9c46a\"\n  - \"#f4a261\"\n  - \"#e76f51\"\n  - \"#264653\"\n",
+	} {
+		var i Info
+		if err := yaml.Unmarshal([]byte(doc), &i); err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		got, err := ParsePalette(string(i.Palette))
+		if err != nil || strings.Join(got, " ") != want {
+			t.Errorf("%s: %v %v", name, got, err)
+		}
+	}
+	// Unquoted, the # starts a comment, and the message says so.
+	var i Info
+	_ = yaml.Unmarshal([]byte("palette: #2a9d8f #e9c46a #f4a261 #e76f51 #264653\n"), &i)
+	if _, err := ParsePalette(string(i.Palette)); err == nil || !strings.Contains(err.Error(), "in quotes") {
+		t.Errorf("an unquoted palette: %v", err)
 	}
 }

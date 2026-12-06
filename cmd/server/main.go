@@ -6,6 +6,8 @@
 //	server -caddy        print the Caddy snippet generated from the routes
 //	server -connections  print design-docs/connections.md from app.yaml
 //	server -records      print design-docs/records.md from app.yaml and the code
+//	server -declaration  print deploy/declaration.json, which the image carries
+//	                     as a label for the server's policy check
 //	server -members G    print group G's members as the gateway gives them to
 //	                     this app (run inside the container to check the wiring)
 package main
@@ -19,6 +21,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/uppertoe/vps-app-kit/declaration"
 	"github.com/uppertoe/vps-app-kit/egress"
 	"github.com/uppertoe/vps-app-kit/gateway"
 	"github.com/uppertoe/vps-app-kit/jobs"
@@ -43,6 +46,7 @@ func main() {
 	caddy := flag.Bool("caddy", false, "print the generated Caddy snippet and exit")
 	connections := flag.Bool("connections", false, "print the connections page and exit")
 	records := flag.Bool("records", false, "print the records page and exit")
+	decl := flag.Bool("declaration", false, "print the app's declaration and exit")
 	members := flag.String("members", "", "print a group's members as the gateway gives them to this app, and exit")
 	flag.Parse()
 
@@ -87,7 +91,7 @@ func main() {
 		HealthUnattested: app.HealthUnattested(m), DataClass: string(m.DataClass),
 		Pack: b.Pack.Name, HeadingFont: b.HeadingFont()}
 
-	if *routes || *caddy {
+	if *routes || *caddy || *decl {
 		// The route list needs no database or settings.
 		srv, err := web.New(web.Deps{Config: config.Config{PublicURL: "https://generate.invalid"}, Site: site})
 		if err != nil {
@@ -96,6 +100,18 @@ func main() {
 		rt := srv.Routes()
 		if *routes {
 			fmt.Print(rt.Table())
+			return
+		}
+		if *decl {
+			d, err := declaration.Build(m, rt)
+			if err != nil {
+				fatal(err)
+			}
+			b, err := d.JSON()
+			if err != nil {
+				fatal(err)
+			}
+			os.Stdout.Write(b)
 			return
 		}
 		roles := make([]router.RoleDecl, 0, len(m.Roles))

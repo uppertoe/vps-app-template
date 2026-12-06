@@ -56,7 +56,7 @@ image locally, and Python with Playwright only to run the browser check.
 | `internal/store/` | SQLite access and numbered migrations |
 | `brand/` | Logo, icons, the palette or an organisation's pack, and fonts; a default brand fills every slot (see docs/DESIGN.md) |
 | `deploy/apps/<name>/` | The folder to copy into the server repo; the `.caddy` file is generated |
-| `design-docs/` | Pages for the design docs site; `connections.md` is generated |
+| `design-docs/` | Pages for the design docs site; `connections.md` and `records.md` are generated, and `access-matrix.md` says what each kind of reader may do with the app's records |
 | `template-docs/` | Pages that explain the template itself on the docs sites; a new app may delete this folder |
 | `compliance/` | Where a health app records that its safeguards are in place |
 | `docs/SECURITY.md` | The app's security invariants and the tests that prove each |
@@ -87,7 +87,7 @@ improvements to the template do not reach an existing app.
 | `make run` | Runs the app locally with the dev sign-in stand-in |
 | `make test` | Vets and tests the code |
 | `make lint` | Runs CI's checks: formatting, staticcheck, govulncheck and the platform's checks |
-| `make generate` | Regenerates the stylesheet, the Caddy snippet and the connections page |
+| `make generate` | Regenerates the stylesheet, the Caddy snippet, the connections page and the records page |
 | `make pack` | Copies the brand pack that `brand/brand.yaml` names into `brand/pack/`; run `make generate` after it |
 | `make image` | Builds the container image |
 

@@ -58,7 +58,10 @@ Recommended: give the Administrator role to named people only.
 A record that belongs to one person, such as their own notes, should be
 shown only to that person. A record that everyone with the role shares
 should say so on the page, so that nobody writes in it what they would keep
-private.
+private. Each kind of record is declared under `records` in `app.yaml` with
+the author's answer, and `design-docs/access-matrix.md` sets out, action by
+action, what the owner, another person, an administrator, a visitor, the
+organisation's network and a break-glass card may do.
 
 Recommended: settle this before the first record is saved, because
 changing it later means checking every page that shows records.

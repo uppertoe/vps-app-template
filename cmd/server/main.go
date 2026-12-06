@@ -5,6 +5,7 @@
 //	server -routes       print every route and its access level
 //	server -caddy        print the Caddy snippet generated from the routes
 //	server -connections  print design-docs/connections.md from app.yaml
+//	server -records      print design-docs/records.md from app.yaml and the code
 //	server -members G    print group G's members as the gateway gives them to
 //	                     this app (run inside the container to check the wiring)
 package main
@@ -21,6 +22,7 @@ import (
 	"github.com/uppertoe/vps-app-kit/egress"
 	"github.com/uppertoe/vps-app-kit/gateway"
 	"github.com/uppertoe/vps-app-kit/mail"
+	"github.com/uppertoe/vps-app-kit/ownership"
 	"github.com/uppertoe/vps-app-kit/router"
 	"github.com/uppertoe/vps-app-kit/serve"
 	"github.com/uppertoe/vps-app-kit/sqlitex"
@@ -37,6 +39,7 @@ func main() {
 	routes := flag.Bool("routes", false, "print the routes and exit")
 	caddy := flag.Bool("caddy", false, "print the generated Caddy snippet and exit")
 	connections := flag.Bool("connections", false, "print the connections page and exit")
+	records := flag.Bool("records", false, "print the records page and exit")
 	members := flag.String("members", "", "print a group's members as the gateway gives them to this app, and exit")
 	flag.Parse()
 
@@ -49,6 +52,13 @@ func main() {
 	}
 	if *connections {
 		fmt.Print(m.ConnectionsPage())
+		return
+	}
+	if *records {
+		// Every ownership.Unrestricted reason is registered when the
+		// program starts, from the store's and the handlers' package-level
+		// variables, so the page lists them all without a database.
+		fmt.Print(ownership.Page(m))
 		return
 	}
 	if *members != "" {

@@ -2,7 +2,7 @@
 title: The manifest
 summary: How app.yaml declares the app's roles, the class of information it holds and every outside service it talks to, and who approves a change to it.
 weight: 3
-lastmod: 2026-12-05
+lastmod: 2026-12-06
 ---
 
 Each app has one manifest, `app.yaml`. The app reads it at start-up, and CI
@@ -21,6 +21,7 @@ can be reviewed, who it serves, what it holds and where information goes.
 | Webhooks | Services that send the app signed deliveries | Each needs a route of the webhook kind |
 | Members | Gateway groups whose members the app reads when nobody is signed in, such as for a weekly email | The server gives the app a private network to the gateway only when this list is not empty |
 | Libraries | Every third-party Go library the app uses, with what it is for | `make lint` fails on a library that is not declared, so one that makes its own connections is seen in review |
+| Records | Each table that holds records people add, with who may read and who may change them | The kit's ownership package enforces each rule, the records page is generated from the list, and the access matrix tests it |
 
 The template's `docs/DECISIONS.md` (the decisions checklist) settles most of
 these entries with the author before the first page is written.
@@ -34,6 +35,18 @@ for example, the user role to everyone at one organisation's email domain
 and the admin role to named people. The
 [gateway's pages](../gateway/_index.md) describe how roles are given and
 checked.
+
+## Records
+
+Each table that holds records people add is declared with one rule for
+reading and one for changing. `private` admits only the person who added the
+record. `managed` adds the holders of one role, such as administrators, and
+`role` admits every holder of one role on every record. `public` admits
+everyone who may open the page, and needs a reason, which the records page
+publishes. A break-glass card and a device on the organisation's network
+name nobody, so they never pass `private` or `managed`. The app's access
+matrix, `design-docs/access-matrix.md`, sets out what each kind of reader may
+do, and the app's tests check every row.
 
 ## Data class
 

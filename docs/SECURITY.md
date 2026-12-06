@@ -15,6 +15,7 @@ shares, and in the platform's sign-in gateway and Caddy.
 | Writes come only from the app's own pages | The router refuses a state-changing request whose origin is not `PUBLIC_URL` | The kit's secure tests (sibling subdomain, `Origin: null`, lookalike hosts); `kitgate` cross-site writes |
 | No script runs that the app did not ship | A CSP with a per-response nonce and no `unsafe-eval` or `unsafe-inline`; no inline handlers or styles | `e2e/browser_check.py` fails on any CSP violation; `kitlint` refuses inline handlers, `style=`, `hx-on`, `x-html` and escape-bypassing types |
 | The app talks only to declared services | `s.http` reaches only `app.yaml`'s hosts, over HTTPS, never an internal address; every third-party library is declared in `app.yaml`; the server's firewall limits outbound ports, not hosts | The kit's egress tests; `kitlint` refuses the usual ways of making another client or connection, an undeclared library, and a replaced or outdated kit. It checks ordinary code, and is not a sandbox: code written to evade it can |
+| A person reaches only the records the app declares for them | Each table of people's records is declared under `records` in `app.yaml`; the store's functions for it take an `ownership.Grant` or `ownership.Scope`, which only a check gives, so a handler that forgets the check does not compile; another person's record answers exactly as a missing one does; a break-glass card and the organisation's network never pass `private` or `managed` | `internal/web` `TestAccessMatrix` against `design-docs/access-matrix.md`, with testkit's tampering cases; the kit's `ownership` and `testkit` tests; the weekly mutation run (`.github/workflows/mutation.yml`) requires the matrix to fail when the checks on any declared table are switched off |
 | Group membership stays in the gateway | The app reads it from each request, or from the gateway's members endpoint at the moment of use | `kitgate` reads a declared group through the app and requires an undeclared one to be refused |
 | The dev sign-in stand-in never ships | It is compiled only with the `dev` tag | CI greps the image for it and requires `/dev/identity` to answer 404 |
 | A request cannot exhaust memory | The kit's router caps every request body at 64 KiB (256 KiB for a webhook) before anything parses it; the server's read and header timeouts bound slow clients | The kit's router and webhook tests; `internal/web` `TestOversizedBodyRefused` |
@@ -22,14 +23,17 @@ shares, and in the platform's sign-in gateway and Caddy.
 
 ## What the app must get right itself
 
-The kit cannot know which records belong to whom. The starter's notes are
-deliberately shared with everyone who can sign in, and the page says so. A
-record that belongs to one person must store its owner from the gateway's
-identity and name the owner in every query, as `docs/RECIPES.md` shows, with
-a test that one person cannot reach another's records. Who holds each role
-is decided on the sign-in service's admin pages, so a page for one
-organisation's staff relies on the user role being given to that
-organisation's domain there.
+The kit cannot know which records belong to whom until the app declares
+them. Each table that holds people's records must be declared under
+`records` in `app.yaml`, with rules the author has agreed, and each action
+on it must have a row in `design-docs/access-matrix.md`. kitlint warns about
+a table that looks as though it holds people's records but is not declared,
+and about SQL that reaches a declared table without a grant or scope; the
+warnings never fail CI. The starter's notes are declared `public`, because
+they are deliberately shared with everyone who can sign in, and the page
+says so. Who holds each role is decided on the sign-in service's admin
+pages, so a page for one organisation's staff relies on the user role being
+given to that organisation's domain there.
 
 ## Health information
 

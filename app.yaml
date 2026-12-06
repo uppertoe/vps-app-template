@@ -42,6 +42,27 @@ roles:
   - name: admin
     label: Administrator
 
+# Every table that holds records people add, with who may read and who may
+# change them. The kit's ownership package enforces each rule, and
+# design-docs/records.md is generated from this list (make generate). A rule
+# is one of:
+#
+#   private         only the person who added the record
+#   managed:<role>  that person, and everyone who holds the role
+#   role:<role>     everyone who holds the role, on every record
+#   public          everyone who may open the page, with a reason
+#
+# owner names the column that holds the address of the person who added the
+# record; it may be left out only when neither rule is private or managed.
+# Agree each rule with the author, and keep design-docs/access-matrix.md and
+# its test in step (see docs/RECIPES.md).
+records:
+  - table: notes
+    label: Shared notes
+    read: public
+    change: public
+    reason: The starter's notes are shared with everyone who can sign in, and do not record who wrote them
+
 # Gateway groups whose members the app reads when nobody is signed in, such
 # as for a weekly email to a group (see docs/RECIPES.md). The server gives
 # the app a private network to the gateway only when this list is not empty.

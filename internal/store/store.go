@@ -10,8 +10,11 @@ import (
 	"io/fs"
 	"time"
 
+	"github.com/uppertoe/vps-app-kit/ownership"
 	"github.com/uppertoe/vps-app-kit/sqlitex"
 	"github.com/uppertoe/vps-app-kit/webhook"
+
+	app "github.com/uppertoe/vps-app-template"
 )
 
 //go:embed migrations/*.sql
@@ -21,9 +24,12 @@ var migrations embed.FS
 type Store struct {
 	db   *sql.DB
 	path string
+	own  *ownership.Policy
 }
 
-// Open opens the database at path, checks it and runs the migrations.
+// Open opens the database at path, checks it, runs the migrations and
+// builds the ownership policy from records in app.yaml, which refuses a
+// declared table or column that the database lacks.
 func Open(ctx context.Context, path string) (*Store, error) {
 	db, err := sqlitex.Open(path)
 	if err != nil {
@@ -38,8 +44,23 @@ func Open(ctx context.Context, path string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
-	return &Store{db: db, path: path}, nil
+	m, err := app.Manifest()
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
+	own, err := ownership.New(ctx, db, m)
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
+	return &Store{db: db, path: path, own: own}, nil
 }
+
+// Records is the ownership policy for the tables under records in
+// app.yaml. Handlers check with it before they call a store function that
+// takes an ownership.Grant or ownership.Scope.
+func (s *Store) Records() *ownership.Policy { return s.own }
 
 // Close closes the database.
 func (s *Store) Close() error { return s.db.Close() }

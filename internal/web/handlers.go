@@ -4,6 +4,8 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/uppertoe/vps-app-kit/ownership"
+
 	"github.com/uppertoe/vps-app-template/internal/store"
 )
 
@@ -23,7 +25,12 @@ type notesView struct {
 }
 
 func (s *Server) notes(w http.ResponseWriter, r *http.Request) {
-	notes, err := s.store.Notes(r.Context(), 50)
+	scope, err := s.own.Visible(r.Context(), "notes")
+	if err != nil {
+		s.refuse(w, r, err)
+		return
+	}
+	notes, err := s.store.Notes(r.Context(), scope, 50)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -37,8 +44,18 @@ func (s *Server) notes(w http.ResponseWriter, r *http.Request) {
 // without JavaScript too.
 func (s *Server) addNote(w http.ResponseWriter, r *http.Request) {
 	v := notesView{MaxLength: store.MaxNoteLength}
+	grant, err := s.own.Create(r.Context(), "notes")
+	if err != nil {
+		s.refuse(w, r, err)
+		return
+	}
+	scope, err := s.own.Visible(r.Context(), "notes")
+	if err != nil {
+		s.refuse(w, r, err)
+		return
+	}
 	body := r.FormValue("body")
-	if _, err := s.store.AddNote(r.Context(), body); err != nil {
+	if _, err := s.store.AddNote(r.Context(), grant, body); err != nil {
 		if !errors.Is(err, store.ErrNoteLength) {
 			s.fail(w, r, err)
 			return
@@ -51,7 +68,7 @@ func (s *Server) addNote(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/notes", http.StatusSeeOther)
 		return
 	}
-	notes, err := s.store.Notes(r.Context(), 50)
+	notes, err := s.store.Notes(r.Context(), scope, 50)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -74,10 +91,26 @@ type adminView struct {
 }
 
 func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
-	n, err := s.store.CountNotes(r.Context())
+	scope, err := s.own.Visible(r.Context(), "notes")
+	if err != nil {
+		s.refuse(w, r, err)
+		return
+	}
+	n, err := s.store.CountNotes(r.Context(), scope)
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
 	s.render(w, r, http.StatusOK, "admin.html", "Administration", adminView{NoteCount: n, Role: "Administrator"})
+}
+
+// refuse answers an error from the ownership checks. A record that does not
+// exist and one the person may not reach both answer the same 404 page, so
+// the answer never says which it was.
+func (s *Server) refuse(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, ownership.ErrNotFound) {
+		s.notFound(w, r)
+		return
+	}
+	s.fail(w, r, err)
 }

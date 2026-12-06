@@ -2,7 +2,7 @@
 title: What a new app gets
 summary: The parts the starter already has, the platform's checks it already passes, and what the maker still has to get right.
 weight: 1
-lastmod: 2026-12-05
+lastmod: 2026-12-06
 ---
 
 The maker creates a repository from the template on GitHub and runs one
@@ -22,7 +22,7 @@ The result is a working app that passes CI on its first push.
 | Sign-in | The platform's [gateway](../gateway/_index.md), which tells the app who the person is and which of the app's roles they hold |
 | Look | A brand folder that either names an organisation's shared pack, from the organisation's own repository, or holds the app's own palette, logo and fonts |
 | Local sign-in | A stand-in for the gateway that exists only in the local build, so the maker can try the app as different people |
-| Design docs | A `design-docs/` starter, with a front page, a privacy page and a connections page generated from the manifest |
+| Design docs | A `design-docs/` starter, with a front page, a privacy page, an access matrix, and connections and records pages generated from the manifest |
 | Compliance | A `compliance/` folder where a health app records that the server's safeguards are in place |
 | Server files | A `deploy/` folder that the platform owner copies into the server repo |
 
@@ -53,8 +53,9 @@ most of the checks locally with `make test` and `make lint` before pushing.
 
 The checks catch ordinary code that breaks the platform's rules. They are
 not a sandbox, and code written to evade them can do so. The kit also
-cannot know which records belong to whom. A record that belongs to one
-person must store its owner and name the owner in every query that reads it,
-and the starter's notes are deliberately shared with everyone who signs in,
-which the page says. The template's `docs/SECURITY.md` lists each safeguard
+cannot know which records belong to whom until the app declares them under
+`records` in its manifest. Once a table is declared, the kit enforces its
+rules, and the app's access matrix tests them for six kinds of reader. The
+starter's notes are declared shared with everyone who signs in, which the
+page says. The template's `docs/SECURITY.md` lists each safeguard
 with the test that proves it.

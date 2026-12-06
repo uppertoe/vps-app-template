@@ -152,6 +152,8 @@ the app has its own first page. Then remove them in one change:
    in `internal/web/access_matrix_test.go`.
 4. Remove the links to `/notes` from `layout.html` and `home.html`, and the
    note count from `admin.html` and from the `admin` handler.
+   Point the requests in `perf/k6/browse.js` and `perf/k6/write.js` at the
+   app's own pages, or delete `write.js` until the app has a form to test.
 5. Add a migration, such as `internal/store/migrations/0002_drop_notes.sql`,
    whose one statement is `DROP TABLE notes;`. Never edit or delete
    `0001_init.sql`: once it has run anywhere, the app refuses to start on a

@@ -94,6 +94,7 @@ improvements to the template do not reach an existing app.
 | `make test` | Vets and tests the code |
 | `make lint` | Runs formatting, staticcheck, govulncheck and the platform's checks |
 | `make ci` | Runs everything CI runs: lint, the race tests and `make check-generated`, then gitleaks, the image, the locked-down probe and kitgate when Docker is running, and kitmutate; it lists anything it skipped |
+| `make perf` | Load-tests a local build with k6 and profiles it (`docs/PERFORMANCE.md`) |
 | `make generate` | Regenerates the stylesheet, the Caddy snippet, the connections page and the records page |
 | `make check-generated` | Fails when `make generate` would change a committed file, as CI does; if it fails, check the diff it prints and commit it |
 | `make pack` | Copies the brand pack that `brand/brand.yaml` names into `brand/pack/`; run `make generate` after it |

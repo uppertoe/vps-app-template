@@ -5,7 +5,8 @@ apps, and other people's information, live on the same server, so a few rules
 are not negotiable. CI enforces each of them; this file explains them so that
 you write code that passes the first time.
 
-Read `docs/CONVENTIONS.md` before adding a feature, and `docs/COPY.md` before
+Read `docs/CONVENTIONS.md` before adding a feature, `docs/PERFORMANCE.md`
+before adding a list, a query or background work, and `docs/COPY.md` before
 writing anything a person will read. `docs/RECIPES.md` has worked examples of
 the usual changes; follow the nearest one.
 

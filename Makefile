@@ -1,4 +1,4 @@
-.PHONY: run test lint ci pack generate check-generated build image image-access vendor-check
+.PHONY: run test lint ci perf pack generate check-generated build image image-access vendor-check
 
 KIT := github.com/uppertoe/vps-app-kit
 # The kit's version from go.mod, so the checker matches the library.
@@ -35,6 +35,11 @@ lint:
 # Docker is running, and kitmutate. scripts/ci.sh says what it skipped.
 ci:
 	scripts/ci.sh
+
+# Load-test a local build with k6 and profile it (docs/PERFORMANCE.md).
+# SCENARIO=browse runs one scenario from perf/k6/.
+perf:
+	SCENARIO=$(SCENARIO) scripts/perf.sh
 
 # Copy the brand pack that brand/brand.yaml names into brand/pack/, from the
 # release brand.yaml names, and check it against the brand pack contract.

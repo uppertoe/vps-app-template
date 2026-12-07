@@ -98,6 +98,14 @@ func main() {
 	site := web.Site{Name: m.Name, Title: m.Title, Organisation: b.Organisation, ContactEmail: b.ContactEmail,
 		HealthUnattested: app.HealthUnattested(m), DataClass: string(m.DataClass),
 		Pack: b.Pack.Name, HeadingFont: b.HeadingFont()}
+	if v, ok := b.PackV2(); ok {
+		site.Native, site.BodyFont = true, b.BodyFont()
+		site.Material, site.Navigation, site.Texture, site.States, site.Units = v.Material, v.Navigation, v.Texture, v.States, v.Units
+		site.Masthead = v.Masthead
+		if site.Masthead == "" {
+			site.Masthead = "plain"
+		}
+	}
 
 	if *routes || *caddy || *decl {
 		// The route list needs no database or settings.

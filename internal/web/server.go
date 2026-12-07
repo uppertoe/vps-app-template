@@ -95,6 +95,23 @@ type Site struct {
 	// HeadingFont is the heading font's path under the brand files, for the
 	// layout's preload; empty when the headings use the body font.
 	HeadingFont string
+
+	// Native is true when brand.yaml names a version 2 pack. Only then does
+	// the layout load native.css and native.js and draw the native shell
+	// (the small title, the tab bar and the account sheet). With a version
+	// 1 pack or the app's own palette, every page renders exactly as it did
+	// before version 2 packs existed (testdata/v1/ holds that output).
+	Native bool
+	// BodyFont is the body font's path under the brand files, for the
+	// layout's preload, when a version 2 pack chooses the body face. Empty
+	// keeps the version 1 preload of Atkinson Hyperlegible Next.
+	BodyFont string
+	// The version 2 pack's keyword choices, which native.css reads from
+	// attributes on <body>: material (layers, glass, paper or sheet),
+	// navigation on wide screens (top or sidebar), texture (none or edge),
+	// states (symbols or shapes), units (plain or si) and the masthead
+	// (plain, or band to keep the pack's header band in the bar).
+	Material, Navigation, Texture, States, Units, Masthead string
 }
 
 // New builds the server. Store may be nil when only the route list is

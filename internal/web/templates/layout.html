@@ -9,20 +9,22 @@
 <link rel="icon" href="{{brand "icon.svg"}}" type="image/svg+xml">
 <link rel="apple-touch-icon" href="{{brand "icon-180.png"}}">
 {{if .Site.HeadingFont}}<link rel="preload" href="{{brand .Site.HeadingFont}}" as="font" type="font/woff2" crossorigin>{{end}}
-<link rel="preload" href="{{brand "fonts/atkinson-hyperlegible-next.woff2"}}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{if .Site.BodyFont}}{{brand .Site.BodyFont}}{{else}}{{brand "fonts/atkinson-hyperlegible-next.woff2"}}{{end}}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{brand "brand.css"}}">
-<link rel="stylesheet" href="{{asset "app.css"}}">
+{{if not .Site.Native}}<link rel="stylesheet" href="{{asset "app.css"}}">{{else}}<link rel="stylesheet" href="{{asset "native.min.css"}}">
+<script src="{{asset "js/native.js"}}" defer></script>{{end}}
 <script src="{{asset "js/app.js"}}" defer></script>
 <script src="{{asset "js/ux.js"}}" defer></script>
 <script src="{{asset "js/vendor/htmx.min.js"}}" defer></script>
 <script src="{{asset "js/vendor/alpine-csp.min.js"}}" defer></script>
 </head>
-<body class="layout{{if .Site.Pack}} layout--pack{{end}}">
+<body class="layout{{if .Site.Pack}} layout--pack{{end}}{{if .Site.Native}} native{{end}}"{{if .Site.Native}} data-material="{{.Site.Material}}" data-nav="{{.Site.Navigation}}" data-texture="{{.Site.Texture}}" data-states="{{.Site.States}}" data-masthead="{{.Site.Masthead}}"{{end}}>
 {{if .Site.HealthUnattested}}
 <div class="banner" role="alert">This is a prototype. It is not yet approved to hold the sensitive information it is built for, so please do not enter any real details.</div>
 {{end}}
 <header class="masthead">
-  <a class="masthead-name" href="/"><img src="{{brand "logo.svg"}}" alt="" width="32" height="32"> {{.Site.Title}}</a>
+  <a class="masthead-name" href="/"><img src="{{brand "logo.svg"}}" alt="" width="32" height="32"> {{.Site.Title}}</a>{{if .Site.Native}}{{if .Title}}
+  <p class="bar-title" aria-hidden="true">{{.Title}}</p>{{end}}{{end}}
   {{if .SignedIn}}
   <nav class="masthead-nav" aria-label="Main" x-data="menu">
     <button type="button" class="menu-button" x-on:click="toggle" x-bind:aria-expanded="expanded">{{template "icon-menu"}}Menu</button>
@@ -34,7 +36,23 @@
     </ul>
   </nav>
   {{end}}
-</header>
+</header>{{if and .Site.Native .SignedIn}}
+<nav class="tabbar" aria-label="Sections">
+  <ul>
+    <li><a href="/"{{if eq .Path "/"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="{{asset "icons.svg"}}#i-house"/></svg><span>Home</span></a></li>
+    <li><a href="/notes"{{if eq .Path "/notes"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="{{asset "icons.svg"}}#i-list"/></svg><span>Notes</span></a></li>
+    {{if .Identity.HasRole .Site.AdminRole}}<li><a href="/admin"{{if eq .Path "/admin"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="{{asset "icons.svg"}}#i-settings"/></svg><span>Administration</span></a></li>{{end}}
+    <li><button type="button" popovertarget="account"><svg class="i" aria-hidden="true"><use href="{{asset "icons.svg"}}#i-user"/></svg><span>Account</span></button></li>
+  </ul>
+</nav>
+<div class="sheet" id="account" popover aria-labelledby="account-title">
+  <h2 id="account-title" class="sheet-title">Account</h2>
+  <p class="sheet-who"><span class="menu-who-label">You are signed in as:</span> <span class="menu-who-name">{{.Identity.Display}}</span></p>
+  <div class="actions">
+    <a class="button" href="{{.Site.SignOutURL}}"><svg class="i" aria-hidden="true"><use href="{{asset "icons.svg"}}#i-log-out"/></svg>Sign out</a>
+    <button type="button" class="button button--quiet" popovertarget="account" popovertargetaction="hide">Close</button>
+  </div>
+</div>{{end}}
 <main class="page">
 {{template "content" .}}
 </main>

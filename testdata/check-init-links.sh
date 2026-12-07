@@ -3,7 +3,9 @@
 # app's, but links that name the template or the kit must keep naming them.
 # The app's README says the app came from the template, with a link to it.
 # init.sh also writes the time zone it is given into the server bundle, and
-# refuses a zone the app would refuse, before changing anything.
+# refuses a zone the app would refuse, or a design it does not offer, before
+# changing anything. A new app keeps its own palette unless its author
+# chooses a pack.
 # The check runs init.sh in a copy of this checkout and reads the result.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -24,6 +26,16 @@ fi
 grep -q 'time zone must be named' "$work/bad.log" || { cat "$work/bad.log" >&2; fail "init.sh refused the time zone without saying why"; }
 grep -q '^name: starterapp$' "$bad/app.yaml" || fail "init.sh changed the copy before refusing the time zone"
 
+rm -rf "$bad"; copy "$bad"
+if (cd "$bad" && scripts/init.sh --offline --yes --name rota --title "Rota" \
+  --module github.com/example-owner/rota --time-zone UTC --pack plaid \
+  --contact "Check Person" --contact-email check@example.org \
+  --organisation "Check Hospital" >"$work/bad.log" 2>&1); then
+  fail "init.sh accepted the design plaid"
+fi
+grep -q 'design must be own' "$work/bad.log" || { cat "$work/bad.log" >&2; fail "init.sh refused the design without saying why"; }
+grep -q '^name: starterapp$' "$bad/app.yaml" || fail "init.sh changed the copy before refusing the design"
+
 app="$work/app"
 copy "$app"
 (cd "$app" && TIME_ZONE=Australia/Melbourne scripts/init.sh --offline --yes --name rota --title "Rota" \
@@ -35,6 +47,8 @@ copy "$app"
 cd "$app"
 grep -qx 'TIME_ZONE=Australia/Melbourne' deploy/apps/rota/.env.example \
   || fail "init.sh did not write TIME_ZONE from the environment into deploy/apps/rota/.env.example"
+grep -q '^  name: ""$' brand/brand.yaml || fail "init.sh with --yes named a pack; a new app keeps its own palette unless its author chooses a pack"
+[[ ! -e internal/web/v1_golden_test.go && ! -e brand/v1_golden_test.go ]] || fail "init.sh left the template's version 1 golden tests in the app"
 grep -q '^module github.com/example-owner/rota$' go.mod || fail "go.mod does not name the app's module path"
 grep -q '(https://github.com/uppertoe/vps-app-template)' README.md \
   || fail "the README's link to the template no longer names uppertoe/vps-app-template"

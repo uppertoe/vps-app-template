@@ -1,0 +1,62 @@
+/* Generated from brand.yaml by make generate. Change brand.yaml, not this
+   file: CI fails when the two disagree.
+
+   Palette: #2a9d8f #e9c46a #f4a261 #e76f51 #264653. Lead colour: 1.
+   Changes made to keep text readable:
+   - Colour 1 (#2a9d8f), the main colour, is darkened to #238376 so that text on it reaches 4.5:1.
+   - Colour 4 (#e76f51), accent 2, is darkened to #b4563f so that text on it reaches 4.5:1.
+*/
+
+@font-face {
+  font-family: "Unbounded";
+  src: url("/brand/fonts/unbounded.woff2?v=__ASSET_V__") format("woff2");
+  font-weight: 200 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("/brand/fonts/atkinson-hyperlegible-next.woff2?v=__ASSET_V__") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --brand-font-body: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --brand-font-heading: "Unbounded", "Atkinson Hyperlegible Next", system-ui, sans-serif;
+  --brand-ground: #ffffff;
+  --brand-surface: #ffffff;
+  --brand-ink: #264653;
+  --brand-muted: #566f79;
+  --brand-rule: #d4dadd;
+  --brand-shadow: #264653;
+  --brand-primary: #238376;
+  --brand-on-primary: #ffffff;
+  --brand-primary-tint: #e5f3f2;
+  --brand-highlight: #e9c46a;
+  --brand-on-highlight: #264653;
+  --brand-highlight-tint: #fcf8ed;
+  --brand-accent-1: #f4a261;
+  --brand-on-accent-1: #264653;
+  --brand-accent-1-tint: #fef4ec;
+  --brand-accent-2: #b4563f;
+  --brand-on-accent-2: #ffffff;
+  --brand-accent-2-tint: #fceeea;
+  --brand-accent-3: #264653;
+  --brand-on-accent-3: #ffffff;
+  --brand-accent-3-tint: #e5e9ea;
+  --brand-success: #1e7d4f;
+  --brand-success-ink: #14532d;
+  --brand-success-tint: #e3f4ea;
+  --brand-warning: #b7791f;
+  --brand-warning-ink: #4a2f00;
+  --brand-warning-tint: #fff3d1;
+  --brand-danger: #b42318;
+  --brand-on-danger: #ffffff;
+  --brand-danger-ink: #7f1d1d;
+  --brand-danger-tint: #fde4e4;
+  --brand-band: #238376;
+  --brand-on-band: #ffffff;
+  --brand-motif: none;
+  --brand-line: #238376;
+}

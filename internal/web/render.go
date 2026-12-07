@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"net/http"
 	"path"
+	"strconv"
 	"strings"
 	"time"
 
@@ -25,6 +26,7 @@ func parsePages(s *Server) (*pages, error) {
 		"asset": s.static.URL,
 		"brand": s.brand.URL,
 		"date":  func(t time.Time) string { return t.In(s.zone).Format("2 January 2006, 3:04 pm") },
+		"pct":   func(n float64) string { return percent(n, s.site.Units) },
 	}
 	all, err := fs.Glob(embedded, "templates/*.html")
 	if err != nil {
@@ -156,4 +158,15 @@ func (s *Server) deny(w http.ResponseWriter, r *http.Request, status int) {
 		}
 	}
 	s.render(w, r, status, "error.html", v.Heading, v)
+}
+
+// percent writes a share as the app's pack says: "61%" in member prose,
+// and "61 %" with a narrow no-break space (the SI Brochure's spacing) in an
+// operator pack (units: si).
+func percent(n float64, units string) string {
+	v := strconv.FormatFloat(n, 'f', -1, 64)
+	if units == "si" {
+		return v + "\u202f%"
+	}
+	return v + "%"
 }

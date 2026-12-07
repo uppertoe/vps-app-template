@@ -129,6 +129,29 @@
       </div>
     </dialog>
   </section>
+  {{if .Site.Native}}
+  <section>
+    <h2>With a version 2 pack</h2>
+    <p>These elements are drawn only for an app on a version 2 brand pack.</p>
+    <h3>A row outside normal</h3>
+    <ol class="notes">
+      <li><div><p class="note-body">Projector A is in the store room.</p><p class="hint"><span class="status status--success">Available</span></p></div></li>
+      <li class="outside"><div><p class="note-body">Projector B is out of service.</p><p class="hint"><span class="status status--danger">Out of service until 12 December</span></p></div></li>
+      <li><div><p class="note-body">Projector C is on loan to Room 4.</p><p class="hint"><span class="status status--warning">Due back today</span></p></div></li>
+      <li><div><p class="note-body">The room sensor has not reported.</p><p class="hint"><span class="status">No recent data</span></p></div></li>
+    </ol>
+    <h3>Undo rather than confirm</h3>
+    <div class="message message--success undo" role="status">{{template "icon-check"}}<p><strong>The note has been archived.</strong> It is no longer listed for anyone.</p><form method="post" action="/elements"><button type="submit" class="button button--quiet">Undo</button></form></div>
+    <h3>A format checked when you leave the field</h3>
+    <div class="field">
+      <label for="el-email">Email address</label>
+      <input id="el-email" type="email" data-check aria-describedby="el-email-error" autocomplete="off">
+      <p id="el-email-error" class="field-error" hidden>{{template "icon-alert"}}Enter the email address in the form name@example.org.</p>
+    </div>
+    <h3>A share, written as the pack writes units</h3>
+    <p class="facts-line">Disk used: {{pct 61}}</p>
+  </section>
+  {{end}}
   <section>
     <h2>Illustrations</h2>
     <div class="actions">

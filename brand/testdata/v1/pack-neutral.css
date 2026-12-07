@@ -1,0 +1,58 @@
+/* Generated from brand.yaml by make generate. Change brand.yaml, not this
+   file: CI fails when the two disagree.
+
+   Pack: neutral (),
+   from github.com/uppertoe/vps-site-brands v0.2.0. The pack sets the palette,
+   the heading font and the header band; brand.yaml's palette and lead are
+   not used.
+   Palette: #2f5d8a #e0b341 #2f7d6d #7a4f9a #1f3f5f. Lead colour: 1.
+   No colour needed changing to keep text readable.
+*/
+
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("/brand/fonts/atkinson-hyperlegible-next.woff2?v=__ASSET_V__") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --brand-font-body: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --brand-font-heading: "Atkinson Hyperlegible Next", system-ui, sans-serif;
+  --brand-ground: #ffffff;
+  --brand-surface: #ffffff;
+  --brand-ink: #1f3f5f;
+  --brand-muted: #506982;
+  --brand-rule: #d2d9df;
+  --brand-shadow: #1f3f5f;
+  --brand-primary: #2f5d8a;
+  --brand-on-primary: #ffffff;
+  --brand-primary-tint: #e6ecf1;
+  --brand-highlight: #e0b341;
+  --brand-on-highlight: #1f3f5f;
+  --brand-highlight-tint: #fbf6e8;
+  --brand-accent-1: #2f7d6d;
+  --brand-on-accent-1: #ffffff;
+  --brand-accent-1-tint: #e6efed;
+  --brand-accent-2: #7a4f9a;
+  --brand-on-accent-2: #ffffff;
+  --brand-accent-2-tint: #efeaf3;
+  --brand-accent-3: #1f3f5f;
+  --brand-on-accent-3: #ffffff;
+  --brand-accent-3-tint: #e4e8ec;
+  --brand-success: #1e7d4f;
+  --brand-success-ink: #14532d;
+  --brand-success-tint: #e3f4ea;
+  --brand-warning: #b7791f;
+  --brand-warning-ink: #4a2f00;
+  --brand-warning-tint: #fff3d1;
+  --brand-danger: #b42318;
+  --brand-on-danger: #ffffff;
+  --brand-danger-ink: #7f1d1d;
+  --brand-danger-tint: #fde4e4;
+  --brand-band: #2f5d8a;
+  --brand-on-band: #ffffff;
+  --brand-motif: none;
+  --brand-line: linear-gradient(90deg, #2f5d8a, #2f5d8a);
+}

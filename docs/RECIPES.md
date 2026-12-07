@@ -925,9 +925,13 @@ CREATE INDEX comments_request ON comments(request_id);
 ```
 
 `internal/store/requests.go`. A request is added and read as the drafts
-are. The comments' scope from `Visible` holds only comments whose request the
-person may read, and `CreateUnder` gives a grant whose `Under` checks the
-request again in the statement that adds the comment:
+are. The comments' scope from `VisibleUnder`, given the request's grant from
+`Check`, holds only the comments under that request, and the request's key is
+part of the scope's own condition. `CreateUnder` gives a grant whose `Under`
+checks the request again in the statement that adds the comment. Because the
+key is in the scope, `kitmutate` reports a comments check that only the
+request's check covers as guarded by parent rather than missed; a list built
+from `Visible` with its own `AND request_id = ?` would be missed:
 
 ```go
 package store
@@ -969,7 +973,8 @@ func (s *Store) AddRequest(ctx context.Context, g ownership.Grant, title string)
 }
 
 // Request reads the request the grant names, with the comments in the
-// scope, oldest first.
+// scope, oldest first. The scope comes from VisibleUnder with the same
+// grant, so it holds only this request's comments.
 func (s *Store) Request(ctx context.Context, g ownership.Grant, comments ownership.Scope) (Request, error) {
 	id, err := g.Record("requests", ownership.Read)
 	if err != nil {
@@ -983,7 +988,7 @@ func (s *Store) Request(ctx context.Context, g ownership.Grant, comments ownersh
 	if err != nil {
 		return Request{}, err
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT author_name, body FROM comments WHERE `+cond+` AND request_id = ? ORDER BY id`, append(args, id)...)
+	rows, err := s.db.QueryContext(ctx, `SELECT author_name, body FROM comments WHERE `+cond+` ORDER BY id`, args...)
 	if err != nil {
 		return Request{}, err
 	}
@@ -1045,7 +1050,7 @@ func (s *Server) request(w http.ResponseWriter, r *http.Request) {
 		s.refuse(w, r, err)
 		return
 	}
-	comments, err := s.own.Visible(r.Context(), "comments")
+	comments, err := s.own.VisibleUnder(r.Context(), "comments", grant)
 	if err != nil {
 		s.refuse(w, r, err)
 		return

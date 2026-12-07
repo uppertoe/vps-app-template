@@ -93,6 +93,7 @@ esac
 grep -E 'cmd/kitgate@' "$d/fake/go.log" >"$d/kitgate" || fail "kitgate did not run on a tenanted app"
 grep -q -- '-image app:ci' "$d/kitgate" || fail "kitgate did not run on the image CI built: $(cat "$d/kitgate")"
 grep -q -- '-matrix' "$d/kitgate" && fail "kitgate was given a matrix other than the app's own: $(cat "$d/kitgate")"
+grep -q '^skipped: the standalone profile (app.yaml declares workspaces' "$d/out" || fail "ci.sh did not skip the standalone profile, with its reason, for an app with workspaces"
 [[ "$(grep -c '^build ' "$d/fake/docker.log")" == 1 ]] || fail "ci.sh built more than one image for a tenanted app:
 $(grep '^build ' "$d/fake/docker.log")"
 

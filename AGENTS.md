@@ -227,6 +227,14 @@ address, and never for the organisation's network or a card, which name nobody.
   remove `provisional: HARD: ` yourself. The one exception is the starter's
   notes, which a new app drops before its first deployment as
   "Removing the starter's notes" in `docs/RECIPES.md` says.
+- The server bundle declares `vps-scaffold.deploy.migration: compatible`: the
+  previous release must still work on the data a new migration leaves,
+  because a failed deploy rolls back to it. Make a schema change in two
+  releases: add what the new code needs now, and remove what the old code
+  needs in a later release. kitcompat runs the previous release's tests on
+  the new migrations. If a release cannot keep the promise, set the label to
+  `incompatible` in that release, say so in your report, and set it back in
+  the next.
 - If the app will hold information about identifiable people, including the
   names or email addresses of its own users, set `data_class` in `app.yaml`
   to `personal`, or to `health` for sensitive information such as health

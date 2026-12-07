@@ -29,6 +29,13 @@ step "Tests with the race detector"
 go vet ./...
 go test -race -count=1 ./...
 
+step "The previous release on this release's migrations (kitcompat)"
+if git rev-parse --verify --quiet "origin/main^{commit}" >/dev/null; then
+  go run "$KIT/cmd/kitcompat@$KIT_VERSION" -base origin/main .
+else
+  skip "kitcompat (there is no origin/main to compare with)"
+fi
+
 step "Generated files match a fresh generation"
 if ! make check-generated; then
   echo "The generated files above differ. Run make generate, check the diff and commit it." >&2

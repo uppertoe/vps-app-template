@@ -72,6 +72,8 @@ step or npm. The kit's page "Why this stack"
 (https://github.com/uppertoe/vps-app-kit/blob/main/design-docs/why-this-stack.md)
 explains the choice and says what to do when an app needs something else.
 
+The [Backbar charter](https://github.com/uppertoe/vps-base-template/blob/main/docs/charter.md) sets out the principles that every change keeps, and says which changes an agent decides alone, which need an independent review and which need the owner's approval.
+
 ## Who may reach a page
 
 - Every route is registered in `internal/web/server.go`, in `Routes`, with an

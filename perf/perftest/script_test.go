@@ -644,3 +644,28 @@ func contains(xs []string, x string) bool {
 	}
 	return false
 }
+
+// A result tool that panics (Go exits 2, the code for skipped) or exits
+// without writing a matching record must give inconclusive, never skipped
+// or pass, and the script must write a record itself.
+func TestBrokenResultToolIsInconclusive(t *testing.T) {
+	t.Parallel()
+	for name, body := range map[string]string{
+		"panics":           `panic("deliberate")`,
+		"exits 0 silently": `os.Exit(0)`,
+		"exits 2 silently": `os.Exit(2)`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newRepo(t)
+			path := filepath.Join(r.dir, "perf/result/main.go")
+			src, err := os.ReadFile(path)
+			must(t, err)
+			broken := strings.Replace(string(src), "func main() {\n", "func main() {\n\t"+body+"\n", 1)
+			if broken == string(src) {
+				t.Fatal("could not find main in perf/result/main.go")
+			}
+			must(t, os.WriteFile(path, []byte(broken), 0o644))
+			r.expect(r.run("SCENARIO=alpha"), "inconclusive")
+		})
+	}
+}

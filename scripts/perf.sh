@@ -42,8 +42,20 @@ finish() {
   rm -rf "$work"
   fact finished_at "$(now)" run
   if [ -x bin/perfresult ]; then
+    rm -f "$RESULT"
     bin/perfresult -facts "$FACTS" -out "$RESULT"
-    exit $?
+    code=$?
+    # The exit code counts only when the record exists and says the same
+    # outcome. A panic also exits 2, which must never read as skipped.
+    want=""
+    case "$code" in 0) want=pass ;; 1) want=fail ;; 2) want=skipped ;; 3) want=inconclusive ;; esac
+    if [ -n "$want" ] && [ -f "$RESULT" ] \
+      && [ "$(sed -n 's/^  "outcome": "\([a-z]*\)",$/\1/p' "$RESULT")" = "$want" ]; then
+      exit "$code"
+    fi
+    printf '{\n  "schema": "backbar.perf/1",\n  "outcome": "inconclusive",\n  "reason": "The result tool stopped with exit code %s without a matching record, so no outcome was decided."\n}\n' "$code" >"$RESULT"
+    echo "make perf: inconclusive. The result tool stopped with exit code $code." >&2
+    exit 3
   fi
   # Without Go there is no result tool, so the script writes the record
   # itself: skipped when Go is missing, inconclusive otherwise.

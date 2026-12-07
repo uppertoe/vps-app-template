@@ -33,6 +33,11 @@ type scenarioFacts struct {
 	// SQLite is how the /debug/sqlite readings arrive: "" for a good pair,
 	// "no-before", "no-after" or "garbage".
 	SQLite string
+	// Process is how the /debug/process readings arrive: "" for a good
+	// pair (1000 then 1600 ms), "no-before", "no-after", "garbage" or
+	// "not-a-number". CPUAfterMS, when set, replaces the after reading.
+	Process    string
+	CPUAfterMS int
 }
 
 type metricSpec struct {

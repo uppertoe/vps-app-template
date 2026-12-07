@@ -45,6 +45,7 @@ func TestPerfOnlyCodeIsTagged(t *testing.T) {
 		}
 	}
 	check("cmd/server", "/debug/sqlite", false)
+	check("cmd/server", "/debug/process", false)
 	if _, err := os.Stat(filepath.Join(repoRoot, "cmd/seed")); err != nil {
 		t.Errorf("cmd/seed does not exist")
 	} else {
@@ -63,7 +64,7 @@ func TestSQLiteFiguresInTheRecord(t *testing.T) {
 	r := newRepo(t)
 	res := r.run()
 	r.expect(res, "pass")
-	want := map[string]float64{"waits": 3, "wait_ms": 10, "busy_retries": 1, "slow_tx": 1, "longest_tx_ms": 7, "wal_growth_bytes": 1000}
+	want := map[string]float64{"waits": 3, "wait_ms": 10, "busy_retries": 1, "slow_tx": 1, "longest_tx_ms": 7, "wal_growth_bytes": 1000, "statements": 1200}
 	for name, s := range recScenarios(t, res.record) {
 		sq, ok := s["sqlite"].(map[string]any)
 		if !ok {
@@ -496,7 +497,7 @@ func TestDebugSQLiteOnlyInThePerfBuild(t *testing.T) {
 	if err := json.NewDecoder(resp.Body).Decode(&m); err != nil || resp.StatusCode != 200 {
 		t.Fatalf("/debug/sqlite: %d %v", resp.StatusCode, err)
 	}
-	want := []string{"waits", "wait_ms", "busy_retries", "slow_tx", "longest_tx_ms", "wal_bytes"}
+	want := []string{"waits", "wait_ms", "busy_retries", "slow_tx", "longest_tx_ms", "wal_bytes", "statements"}
 	if len(m) != len(want) {
 		t.Errorf("/debug/sqlite answers %v, want exactly %v", m, want)
 	}

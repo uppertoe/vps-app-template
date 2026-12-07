@@ -467,8 +467,13 @@ func TestSIGKILLLeavesNoPass(t *testing.T) {
 	must(t, cmd.Process.Signal(syscall.SIGKILL))
 	r.wait(cmd, 10*time.Second, out)
 	if pid := r.serverPid(); alive(pid) {
-		syscall.Kill(pid, syscall.SIGKILL) // the app cannot be cleaned up after SIGKILL; not a fault
+		// The app cannot be cleaned up after SIGKILL; that is not a fault.
+		syscall.Kill(pid, syscall.SIGKILL)
+		for i := 0; i < 50 && alive(pid); i++ {
+			time.Sleep(100 * time.Millisecond)
+		}
 	}
+	syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) // and any fake k6 still asleep
 	if rec, _ := r.readRecord(); rec != nil && str(rec, "outcome") == "pass" {
 		t.Errorf("an earlier run's pass survived a run killed part-way: %v", rec)
 	}

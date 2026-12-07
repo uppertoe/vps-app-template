@@ -5,7 +5,6 @@ package doctortest
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -520,9 +519,11 @@ func TestPinsAndWiring(t *testing.T) {
 	if !regexp.MustCompile(`(?m)^\s*min_version\s*=\s*"\d{4}\.\d+\.\d+"`).Match(b) {
 		t.Errorf("mise.toml sets no min_version")
 	}
-	cmd := exec.Command("git", "-C", repoRoot, "check-ignore", "-q", "doctor.json")
-	if cmd.Run() != nil {
-		t.Errorf("doctor.json is not ignored by Git")
+	// Read .gitignore rather than ask Git, so that the check also works
+	// before an app's first commit.
+	gi, _ := os.ReadFile(filepath.Join(repoRoot, ".gitignore"))
+	if !regexp.MustCompile(`(?m)^/?doctor\.json\s*$`).Match(gi) {
+		t.Errorf(".gitignore does not ignore doctor.json")
 	}
 	mk, err := os.ReadFile(filepath.Join(repoRoot, "Makefile"))
 	must(t, err)

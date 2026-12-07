@@ -82,7 +82,7 @@ the browser check.
 | `deploy/apps/<name>/` | The folder to copy into the server repo; the `.caddy` file is generated |
 | `deploy/declaration.json` | What the app holds, whom it sends information to and which pages it opens, generated for the image's label, which the server's policy check reads |
 | `design-docs/` | Pages for the design docs site; `connections.md` and `records.md` are generated, and `access-matrix.md` says what each kind of reader may do with the app's records |
-| `template-docs/` | Pages that explain the template itself on the docs sites; a new app may delete this folder |
+| `template-docs/` | Pages that explain the template itself on the docs sites; `scripts/init.sh` removes them from a new app |
 | `compliance/` | Where a `health` app records that its safeguards are in place |
 | `docs/SECURITY.md` | The app's security invariants and the tests that prove each |
 

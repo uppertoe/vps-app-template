@@ -5,12 +5,14 @@ KIT := github.com/uppertoe/vps-app-kit
 KIT_VERSION := $(shell go list -m -f '{{.Version}}' $(KIT))
 
 # Run locally with the dev stand-in for the gateway: open
-# http://127.0.0.1:$(PORT)/dev/identity to choose who you are.
+# http://127.0.0.1:$(PORT)/dev/identity to choose who you are. The time zone
+# is the one in the server bundle's .env.example, unless TIME_ZONE is set.
 PORT ?= 8080
 run:
 	DEV_DB=$${DEV_DB:-./data/dev.db}; mkdir -p ./data; \
 	LISTEN_ADDR=127.0.0.1:$(PORT) PUBLIC_URL=http://127.0.0.1:$(PORT) SQLITE_PATH=$$DEV_DB \
 	SNAPSHOT_PATH=./data/snapshot/dev.db EMAIL_BACKEND=log EMAIL_FROM='Dev <dev@example.org>' \
+	TIME_ZONE=$${TIME_ZONE:-$$(sed -n 's/^TIME_ZONE=//p' deploy/apps/starterapp/.env.example)} \
 	go run -tags dev ./cmd/server
 
 test:

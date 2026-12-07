@@ -5,7 +5,7 @@
 #
 #   scripts/init.sh
 #
-# It asks for the app's name, title, address and data class, renames
+# It asks for the app's name, title, address, data class and time zone, renames
 # everything in one pass, removes the files that belong only to the
 # template, regenerates the Caddy snippet, connections and records pages and
 # the declaration, and runs the
@@ -15,7 +15,13 @@
 # names in place of the examples, which the script refuses:
 #   scripts/init.sh --name rota --title "Rota" --subdomain rota \
 #     --module github.com/example-owner/rota --owner example-owner --repo rota \
-#     --codeowner example-approver --data-class none --yes
+#     --codeowner example-approver --data-class none \
+#     --time-zone Australia/Melbourne --yes
+#
+# The time zone can also come from the environment, which skips its question
+# even without --yes:
+#
+#   TIME_ZONE=Australia/Melbourne scripts/init.sh
 #
 # To start without "Use this template", clone a fresh copy and run the
 # script in it, usually with --offline:
@@ -41,6 +47,9 @@ if [[ ! -f app.yaml ]] || ! grep -q '^name: starterapp$' app.yaml; then
 fi
 
 name="" title="" subdomain="" module="" owner="" repo="" codeowner="" data_class="" contact="" contact_email="" organisation="" yes=0 offline=0
+time_zone="${TIME_ZONE:-}"
+# The tests at the end must not inherit the zone from this shell.
+unset TIME_ZONE
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --name) name="$2"; shift 2 ;;
@@ -54,6 +63,7 @@ while [[ $# -gt 0 ]]; do
     --contact) contact="$2"; shift 2 ;;
     --contact-email) contact_email="$2"; shift 2 ;;
     --organisation) organisation="$2"; shift 2 ;;
+    --time-zone) time_zone="$2"; shift 2 ;;
     --yes) yes=1; shift ;;
     --offline) offline=1; shift ;;
     *) echo "init.sh: unknown option $1" >&2; exit 2 ;;
@@ -108,6 +118,9 @@ ask data_class "Most sensitive information the app will hold: none, personal or 
 ask contact "Your name, as the app's contact in its design docs" ""
 ask contact_email "The address people should write to about the app" ""
 ask organisation "The organisation the app belongs to, for the footer" ""
+# The template has no organisation profile that names a zone, so the
+# default is UTC.
+ask time_zone "The time zone in which the app shows and reads dates and times, such as Australia/Melbourne" "UTC"
 
 fail() { echo "init.sh: $*" >&2; exit 1; }
 [[ "$name" =~ ^[a-z][a-z0-9-]*$ ]] || fail "the app name must be lower-case letters, digits and hyphens, starting with a letter"
@@ -135,6 +148,11 @@ oneline() { [[ -n "$1" && "$1" != *'"'* && "$1" != *:* && "$1" != *$'\n'* ]]; }
 oneline "$contact" || fail "your name is required, on one line without quotes or colons"
 [[ "$contact_email" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] || fail "the contact address must be an email address"
 oneline "$organisation" || fail "the organisation is required, on one line without quotes or colons"
+# The app reads the zone with the kit's embedded zone database, so the
+# script checks it the same way.
+time_zone="$(printf '%s' "$time_zone" | tr -d '[:space:]')"
+[[ "$time_zone" =~ ^[A-Za-z0-9/_+-]+$ ]] && go run ./cmd/server -check-zone "$time_zone" 2>/dev/null \
+  || fail "the time zone must be named as in the time-zone database, such as Australia/Melbourne or UTC"
 # Names that take the app's name with underscores, such as the data volume
 # and the member groups in the recipes, are renamed.
 prefix="${name//-/_}"
@@ -153,13 +171,14 @@ if [[ $yes -ne 1 ]]; then
     echo "  Approver:    @$codeowner (CODEOWNERS)"
   fi
   echo "  Data class:  $data_class"
+  echo "  Time zone:   $time_zone"
   echo "  Contact:     $contact <$contact_email>, $organisation"
   read -r -p "Continue? [y/N] " ok
   [[ "$ok" =~ ^[Yy] ]] || fail "nothing has been changed"
 fi
 
 # Files that belong to the template, not to an app.
-rm -rf docs/design-note.md testdata .github/workflows/template-selftest.yml
+rm -rf docs/design-note.md testdata template-docs .github/workflows/template-selftest.yml
 
 # Every text file, excluding vendored code and images.
 files=()
@@ -170,7 +189,7 @@ while IFS= read -r -d '' f; do files+=("$f"); done < <(
 
 export NAME="$name" TITLE="$title" SUBDOMAIN="$subdomain" MODULE="$module" \
   OWNER="$owner" IMAGE="ghcr.io/$(lc "$owner")/$(lc "$repo")" PREFIX="$prefix" DATA_CLASS="$data_class" \
-  CONTACT="$contact" CONTACT_EMAIL="$contact_email" ORGANISATION="$organisation"
+  CONTACT="$contact" CONTACT_EMAIL="$contact_email" ORGANISATION="$organisation" ZONE="$time_zone"
 # The script renames the module path wherever code names it, but a web
 # address such as https://github.com/uppertoe/vps-app-template links to the
 # template itself, which the app's README names as its origin, so the script
@@ -200,6 +219,9 @@ mv deploy/apps/starterapp "deploy/apps/$name"
 mv "deploy/apps/$name/starterapp.caddy" "deploy/apps/$name/$name.caddy"
 # The example sender names the app, not the template.
 perl -pi -e 's{^#EMAIL_FROM=.* <starter\@example\.org>$}{#EMAIL_FROM=$ENV{TITLE} <$ENV{SUBDOMAIN}\@example.org>}' "deploy/apps/$name/.env.example"
+# The app's time zone, which the platform owner copies into the server's
+# settings with the rest, and which make run uses.
+perl -pi -e 's{^#?TIME_ZONE=.*$}{TIME_ZONE=$ENV{ZONE}}' "deploy/apps/$name/.env.example"
 
 echo "Regenerating the Caddy snippet, the connections page, the records page and the declaration."
 go run ./cmd/server -caddy > "deploy/apps/$name/$name.caddy"

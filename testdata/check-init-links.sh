@@ -2,6 +2,8 @@
 # check-init-links.sh: init.sh renames the template's module path to the
 # app's, but links that name the template or the kit must keep naming them.
 # The app's README says the app came from the template, with a link to it.
+# init.sh also writes the time zone it is given into the server bundle, and
+# refuses a zone the app would refuse, before changing anything.
 # The check runs init.sh in a copy of this checkout and reads the result.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -9,16 +11,30 @@ work="$(mktemp -d)"
 trap 'chmod -R u+w "$work" 2>/dev/null; rm -rf "$work"' EXIT
 fail() { echo "check-init-links: $*" >&2; exit 1; }
 
+copy() { mkdir "$1"; (cd "$root" && git ls-files -z | xargs -0 tar -cf -) | tar -xf - -C "$1"; }
+
+bad="$work/bad"
+copy "$bad"
+if (cd "$bad" && scripts/init.sh --offline --yes --name rota --title "Rota" \
+  --module github.com/example-owner/rota --time-zone Australia/Nowhere \
+  --contact "Check Person" --contact-email check@example.org \
+  --organisation "Check Hospital" >"$work/bad.log" 2>&1); then
+  fail "init.sh accepted the time zone Australia/Nowhere"
+fi
+grep -q 'time zone must be named' "$work/bad.log" || { cat "$work/bad.log" >&2; fail "init.sh refused the time zone without saying why"; }
+grep -q '^name: starterapp$' "$bad/app.yaml" || fail "init.sh changed the copy before refusing the time zone"
+
 app="$work/app"
-mkdir "$app"
-(cd "$root" && git ls-files -z | xargs -0 tar -cf -) | tar -xf - -C "$app"
-(cd "$app" && scripts/init.sh --offline --yes --name rota --title "Rota" \
+copy "$app"
+(cd "$app" && TIME_ZONE=Australia/Melbourne scripts/init.sh --offline --yes --name rota --title "Rota" \
   --module github.com/example-owner/rota \
   --contact "Check Person" --contact-email check@example.org \
   --organisation "Check Hospital" >"$work/init.log" 2>&1) \
   || { tail -40 "$work/init.log" >&2; fail "init.sh failed"; }
 
 cd "$app"
+grep -qx 'TIME_ZONE=Australia/Melbourne' deploy/apps/rota/.env.example \
+  || fail "init.sh did not write TIME_ZONE from the environment into deploy/apps/rota/.env.example"
 grep -q '^module github.com/example-owner/rota$' go.mod || fail "go.mod does not name the app's module path"
 grep -q '(https://github.com/uppertoe/vps-app-template)' README.md \
   || fail "the README's link to the template no longer names uppertoe/vps-app-template"

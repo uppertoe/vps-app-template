@@ -48,7 +48,15 @@ func main() {
 	records := flag.Bool("records", false, "print the records page and exit")
 	decl := flag.Bool("declaration", false, "print the app's declaration and exit")
 	members := flag.String("members", "", "print a group's members as the gateway gives them to this app, and exit")
+	checkZone := flag.String("check-zone", "", "check that a time zone's name is known, such as Australia/Melbourne, and exit")
 	flag.Parse()
+
+	if *checkZone != "" {
+		if _, err := config.Zone(*checkZone); err != nil {
+			fatal(err)
+		}
+		return
+	}
 
 	if *healthcheck {
 		serve.Healthcheck(envOr("LISTEN_ADDR", ":8080"))
@@ -133,6 +141,9 @@ func main() {
 		fatal(err)
 	}
 	site.AuthURL = cfg.AuthURL
+	for _, w := range cfg.Warnings() {
+		log.Warn(w)
+	}
 	if site.HealthUnattested {
 		log.Warn("this app holds health information and no attestation is recorded; every page shows the prototype banner", "attestation", m.HealthAttestation)
 	}

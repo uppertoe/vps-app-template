@@ -53,8 +53,9 @@ def main():
         if b.startswith("package "):
             pkg = b.split()[1]
             n_files += 1
-            # A block that registers matrix tests is a test file.
-            suffix = "_test.go" if "testkit." in b else ".go"
+            # A block that registers matrix tests, or holds a test, is a
+            # test file.
+            suffix = "_test.go" if "testkit." in b or "\nfunc Test" in b else ".go"
             write(os.path.join("internal", pkg, f"recipe{n_files}{suffix}"), b)
         elif b.lstrip().startswith("// ") and "func (s *Store)" in b:
             write(os.path.join("internal", "store", "notes.go"), "\n" + b, "a")
@@ -142,6 +143,7 @@ def main():
         print("FAIL the records page does not list the drafts recipe's table and its Unrestricted reason")
         sys.exit(1)
     print(f"ok: {len(go)} Go blocks from docs/RECIPES.md compile, test and generate; {routes.count(chr(10))} routes")
+    mutate_reservations(app, env)
     if "--mutate" in sys.argv:
         # The recipes' access matrix must catch a missing check on every
         # declared table. The run tests the app once per table, so the
@@ -152,6 +154,48 @@ def main():
             print("FAIL kitmutate did not report the drafts table as caught")
             sys.exit(1)
     shutil.rmtree(work)
+
+
+def mutate_reservations(app, env):
+    """The bookings recipe's tests must catch each safeguard's removal.
+
+    Removing the trigger must fail the test that writes past the store, and
+    removing the check in Reserve as well must let two overlapping bookings
+    through, which the concurrency test must catch.
+    """
+    mig = [f for f in os.listdir(os.path.join(app, "internal", "store", "migrations"))
+           if "reservations_no_overlap" in open(os.path.join(app, "internal", "store", "migrations", f)).read()]
+    store = [f for f in os.listdir(os.path.join(app, "internal", "store"))
+             if f.endswith(".go") and "func (s *Store) Reserve(" in open(os.path.join(app, "internal", "store", f)).read()]
+    if len(mig) != 1 or len(store) != 1:
+        print("FAIL the bookings recipe's migration or its Reserve function was not found")
+        sys.exit(1)
+    mig_path = os.path.join(app, "internal", "store", "migrations", mig[0])
+    store_path = os.path.join(app, "internal", "store", store[0])
+    sql, go = open(mig_path).read(), open(store_path).read()
+
+    def must_fail(what, pkg, test):
+        r = subprocess.run(["go", "test", "-count=1", "-run", f"^{test}$", pkg], cwd=app, env=env, capture_output=True, text=True)
+        if r.returncode == 0:
+            print(f"FAIL with {what}, {test} still passed")
+            sys.exit(1)
+        if f"--- FAIL: {test}" not in r.stdout:
+            print(f"FAIL with {what}, {test} did not run to a failure:\n{r.stdout}\n{r.stderr}")
+            sys.exit(1)
+
+    no_trigger = re.sub(r"CREATE TRIGGER reservations_no_overlap.*?END;", "", sql, flags=re.S)
+    no_check = re.sub(r"if clash \{\s*return ErrOverlap\s*\}", "_ = clash", go)
+    if no_trigger == sql or no_check == go:
+        print("FAIL the bookings recipe's trigger or its check in Reserve could not be removed")
+        sys.exit(1)
+    # A fresh database for each run, since the migration's text changes.
+    open(mig_path, "w").write(no_trigger)
+    must_fail("the trigger removed", "./internal/store/", "TestDatabaseRefusesAnOverlap")
+    open(store_path, "w").write(no_check)
+    must_fail("the trigger and the check removed", "./internal/web/", "TestSimultaneousOverlappingReservations")
+    open(mig_path, "w").write(sql)
+    open(store_path, "w").write(go)
+    print("ok: removing the trigger, then the check, fails the bookings recipe's tests")
 
 
 if __name__ == "__main__":

@@ -28,5 +28,3 @@ palette: https://coolors.co/2a9d8f-e9c46a-f4a261-e76f51-264653
 # order: the next is the highlight and the rest are accents. Apps that share
 # a palette can each lead with a different colour.
 lead: 1
-# Follow the reader's device into dark mode. Set to false to stay light.
-dark_mode: true

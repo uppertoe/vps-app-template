@@ -20,7 +20,13 @@
     </div>
   </section>
   <section>
-    <h2>Badges</h2>
+    <h2>Status and badges</h2>
+    <p class="actions">
+      <span class="status status--success">Approved</span>
+      <span class="status status--warning">Waiting</span>
+      <span class="status status--danger">Declined</span>
+      <span class="status">Never</span>
+    </p>
     <p class="actions">
       <span class="badge badge--strong">Admin</span>
       <span class="badge">Member</span>
@@ -28,6 +34,15 @@
       <span class="badge badge--warning">Waiting</span>
       <span class="badge badge--danger">Declined</span>
     </p>
+  </section>
+  <section>
+    <h2>Facts</h2>
+    <dl class="facts">
+      <div><dt>Room</dt><dd>Room 4</dd></div>
+      <div><dt>Site</dt><dd>Main office</dd></div>
+      <div><dt>Role</dt><dd>Team leader</dd></div>
+      <div><dt>Last signed in</dt><dd class="facts-missing">Never</dd></div>
+    </dl>
   </section>
   <section class="card">
     <h2>Fields</h2>
@@ -95,9 +110,9 @@
       <table>
         <thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col" class="num">Last signed in</th></tr></thead>
         <tbody>
-          <tr><td>Ana Ruiz</td><td>Admin</td><td class="num">3 Dec 2026</td></tr>
-          <tr><td>Sam Okafor</td><td>Member</td><td class="num">28 Nov 2026</td></tr>
-          <tr><td>Lee Chen</td><td>Team leader</td><td class="num">Never</td></tr>
+          <tr><th scope="row">Ana Ruiz</th><td>Admin</td><td class="num">3 Dec 2026</td></tr>
+          <tr><th scope="row">Sam Okafor</th><td>Member</td><td class="num">28 Nov 2026</td></tr>
+          <tr><th scope="row">Lee Chen</th><td>Team leader</td><td class="num">Never</td></tr>
         </tbody>
       </table>
     </div>

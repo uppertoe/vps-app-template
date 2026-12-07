@@ -4,7 +4,13 @@ The app's look is bold type, a highlighter and shapes cut from a five-colour
 palette. The stylesheet (`internal/web/static/app.css`) provides every
 element below, so a new page is built from these classes rather than new
 styles. Run `make run` and open `/elements` to see each one in the current
-palette, in light and dark.
+palette.
+
+Apps are light only for now. The earlier dark mode was hard to read and
+looked muddy, so the generator writes no dark colours, sets
+`color-scheme: light`, and ignores the dark block of an organisation's pack.
+A reworked dark mode will come from the design-systems work, and will be
+switched on only once it is approved.
 
 ## An organisation's pack
 
@@ -46,9 +52,8 @@ palette: ["#2a9d8f", "#e9c46a", "#f4a261", "#e76f51", "#264653"]
 
 The quotes matter, because YAML reads an unquoted `#` as the start of a
 comment. The generator writes `brand/brand.css` and prints any colour
-it changed. A colour that carries text is darkened in light mode (and
-lightened in dark mode) until its text reaches 4.5:1, and the stylesheet's
-opening comment lists the same changes. CI fails if `brand.css` does not
+it changed. A colour that carries text is darkened until its text reaches
+4.5:1, and the stylesheet's opening comment lists the same changes. CI fails if `brand.css` does not
 match `brand.yaml`.
 
 Each colour has a role. The lead colour (set by `lead`, 1 by default) is the
@@ -62,7 +67,7 @@ apart at a glance.
 Text is the palette's darkest colour when that is dark enough for body text,
 and a near-black otherwise. Green, amber and red are fixed for states
 (approved, waiting, declined, errors), so a red palette never reads as an
-error. Set `dark_mode: false` to keep the app light on every device.
+error.
 
 The logo and icons in `brand/` are separate files with fixed colours.
 Replace them with the organisation's own, or redraw the default mark in the
@@ -73,7 +78,69 @@ new palette.
 Headings use Unbounded (or the pack's heading font), and body text uses Atkinson Hyperlegible Next, which
 was designed for readers with low vision. Both are self-hosted in
 `brand/fonts/` under the SIL Open Font License. Each page has one `h1`; wrap
-one word of it in `<span class="hl">` to give it the highlighter.
+one word of it in `<span class="hl">` to give it the highlighter. The home
+page and the error page set the `h1` at display size with
+`page-head--display`; every other page keeps the working size, so that a
+list or a table starts near the top of the screen.
+
+## The scale
+
+`app.css` opens with the scale, as custom properties. Every margin, padding
+and gap is a spacing step, every font size a type step, and every corner one
+of three radii. A new rule takes its values from the scale and never a
+number of its own, apart from border widths. The organisation's static
+sites use the same names and steps.
+
+| Steps | Values | Used for |
+|---|---|---|
+| `--space-1` to `--space-8` | 4, 8, 12, 16, 24, 32, 48 and 64 px | Every margin, padding and gap. `--gutter` is the page's side margin. |
+| `--text-xs`, `--text-sm` | 13 and 15 px | Hints, dates and table notes. Small text is never a whole sentence of instruction. |
+| `--text-body` | 17 px (16 px on a phone) | Body text. |
+| `--text-lg`, `--text-xl` | 20 and 24 px | The lede and `h3`; `h2`. |
+| `--text-2xl`, `--text-display` | 30 to 40 px; 40 to 72 px | The `h1` on most pages; the `h1` on the home and error pages. |
+| `--radius-s`, `--radius-m`, `--radius-l` | 6, 12 and 18 px | Badges; buttons and fields; panels, cards, messages and dialogs. |
+| `--measure` | 68 characters | The longest line of a paragraph. Paragraphs, list items and definitions inside the page keep to it. |
+
+Sections in a `stack` are 48 px apart. A heading sits closer to what
+follows it than to what precedes it, so that each heading belongs visibly
+to its own section.
+
+## Hierarchy by page type
+
+| Page | What leads | Density |
+|---|---|---|
+| Home or landing | The display `h1`, one lede and the one primary button, with the shapes beside them | Open: one idea to a screen |
+| List | The working `h1`, then the search or tabs, then the rows | Rows divided by rules; no box around each row |
+| Table | The working `h1` and a one-line lede, then the table | Tight: 12 px cell padding, figures right-aligned with `num` |
+| Record | The record's name as the `h1`, its state as one badge, then its `facts` | The facts grid first, then the history |
+| Form | The `h1`, then one `panel` holding the form | One primary button, at the end of the form |
+
+## Keeping clear of the generated look
+
+Pages put together quickly tend to share a few habits that make them look
+machine-made. The elements below are built to avoid them, and these rules
+keep a new page clear of them too.
+
+- Not every group of items is a card. A list of records is rows divided by
+  rules. Use a card only for a summary that stands apart from the page, and
+  never put a card inside a card.
+- Status is text first. In a table or a list, a column of states uses
+  `status`, which is the word with a small dot. A badge is for a role, or
+  for the one state at the head of a record. A page with a badge on every
+  row needs `status` instead.
+- Use one accent at a time. The highlighter marks one word of the `h1`, the
+  lead colour marks the one primary button, and colour otherwise means a
+  state. Do not give each item in a list its own colour or a coloured rule
+  along its top.
+- Number items only when they are a sequence, such as steps to follow in
+  order. `notes--numbered` is for that case alone.
+- Show facts in the `facts` grid, with the same cells in the same order on
+  every record and a missing fact shown in its cell as missing. Do not
+  restate the facts in a sentence beside the grid.
+- Give each control one shape. A badge is square-cornered, so that it is
+  never mistaken for a button.
+- Keep line lengths within the measure. Text in a wide grid or table cell
+  wraps at the measure rather than running the width of the screen.
 
 ## Elements
 
@@ -83,16 +150,18 @@ one word of it in `<span class="hl">` to give it the highlighter.
 | Button | `button` | Other actions, such as Clear or Back. |
 | Quiet button | `button button--quiet` | Cancel, and actions that leave the page as it was. |
 | Delete button | `button button--danger`; `button--danger-solid` inside a dialog | Anything that removes data. Always red. |
-| Badge | `badge`, `badge--strong`, `badge--success`, `--warning`, `--danger` | Roles, and the state of a record. |
+| Status | `status`, `status--success`, `--warning`, `--danger` | A state in a column or a list: the word with a small dot. |
+| Badge | `badge`, `badge--strong`, `badge--success`, `--warning`, `--danger` | A role, or the one state at the head of a record. |
 | Sticker | `<p class="sticker"><span class="sticker-number">2</span>new</p>` | Genuine news only, such as a count of new items. |
 | Field | `field`, with `label` and an input; `aria-invalid="true"` and `field-error` for an error | Every form input. An error says what is wrong and what to do. |
 | Segmented choice | `segmented` around labelled radio buttons | One of two to four options. |
 | Checkbox and switch | `check`; `switch` with `<span class="switch-track">` | A yes or no in a form; a setting that takes effect at once. |
 | Message | `message`, `message--success`, `message--danger` | The result of an action. Say what has and has not happened. |
 | Tabs | `<ul class="tabs">` of links, the current one with `aria-current="page"` | Views of one list, each at its own address. |
-| Panel and card | `panel` (tinted); `card` (bordered) | A panel holds the page's main form; a card holds a summary. |
-| List | `<ol class="notes">` | Records, numbered and coloured in turn. |
-| Table | `table-wrap` around a `table`; `num` for figures | Records with several facts each, in fixed columns. |
+| Panel and card | `panel` (tinted); `card` (bordered) | A panel holds the page's main form; a card holds a summary that stands apart. Never a card inside a card. |
+| Facts | `<dl class="facts">` of `<div><dt>…</dt><dd>…</dd></div>`; `facts-missing` on a missing value | The facts about one record, in fixed cells. |
+| List | `<ol class="notes">`; `notes--numbered` for a sequence | Records, one to a row, divided by rules. Numbered only when the order matters. |
+| Table | `table-wrap` around a `table`; `num` for figures; `th scope="row"` for each row's name; `table--striped` for long, wide tables | Records with several facts each, in fixed columns. Figures use tabular numerals throughout. |
 | Week grid | `week-wrap` around `week`; `week-day`, `week-time` and `week-item` placed with `at-col-N`, `at-row-N` and `span-N` | A week of bookings or shifts. "A week grid" below shows the markup. |
 | Bar | `bar-track` around `bar bar-N`, N from 0 to 100 in steps of 5, with the figure written beside it | A share, such as how much of a room's week is booked. |
 | Empty state | `empty` with `{{template "shapes" ""}}` | A list with nothing in it yet. |
@@ -161,5 +230,13 @@ all for people who ask their device for reduced motion.
 
 Every control is at least 44 pixels high. The menu folds into a Menu
 button, the main form's buttons run the full width, and decorative shapes
-beside a heading are hidden. The browser check (`e2e/browser_check.py`)
-opens every page at 390 pixels wide and fails if any page scrolls sideways.
+beside a heading are hidden. On a wider screen, the menu wraps onto a second
+line before any one link breaks across two. The browser check
+(`e2e/browser_check.py`) opens every page at 390 pixels wide and fails if
+any page scrolls sideways.
+
+The browser check also prints a warning, without failing, when a page shows
+one of the habits above: a menu link broken across two lines, more than
+twelve badges on one page, a paragraph wider than about 85 characters, a
+page without exactly one `h1`, or a table outside a `table-wrap`. A warning
+is advice for the author, who may have a good reason for the page as it is.

@@ -35,12 +35,8 @@ func (s *Store) AddNote(ctx context.Context, g ownership.Grant, body string) (No
 		return Note{}, ErrNoteLength
 	}
 	at := now()
-	res, err := s.db.ExecContext(ctx, `INSERT INTO notes(body, created_at) VALUES (?, ?)`, body, at)
-	if err != nil {
-		return Note{}, err
-	}
-	id, err := res.LastInsertId()
-	if err != nil {
+	var id int64
+	if err := s.db.QueryRowContext(ctx, `INSERT INTO notes(body, created_at) VALUES (?, ?) RETURNING id`, body, at).Scan(&id); err != nil {
 		return Note{}, err
 	}
 	t, _ := time.Parse(time.RFC3339Nano, at)

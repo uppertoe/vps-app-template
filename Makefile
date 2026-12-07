@@ -1,4 +1,4 @@
-.PHONY: run test lint ci perf pack generate check-generated build image image-access vendor-check
+.PHONY: run test lint ci perf pack generate check-generated build image image-access vendor-check standalone
 
 KIT := github.com/uppertoe/vps-app-kit
 # The kit's version from go.mod, so the checker matches the library.
@@ -71,6 +71,13 @@ build:
 
 image:
 	docker build -t starterapp .
+
+# Run the standalone profile (deploy/standalone/, docs/STANDALONE.md) with a
+# fresh image, and check its boundary: who is refused, who gets in, forged
+# identity headers, and that nothing but Caddy reaches the app.
+standalone:
+	docker build -t app:ci .
+	scripts/standalone-check.sh app:ci
 
 # Whether a server can pull the published image without signing in to GHCR.
 # A private image needs the server signed in first (docs/DEPLOYING.md).

@@ -6,3 +6,5 @@
 *.db-shm
 __pycache__/
 /perf/out/
+/deploy/standalone/*.env
+/deploy/standalone/authelia/users.yml

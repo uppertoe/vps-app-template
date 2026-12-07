@@ -262,6 +262,9 @@ never run `docker compose` there, and never put a password or token in a
 command line, because the server's audit log records every command's
 arguments.
 
+These rules are for the platform's servers. An app run without the platform,
+in the standalone profile, follows `docs/STANDALONE.md` instead.
+
 ## Logging
 
 - Log with the `*slog.Logger` the server holds, using named fields. Never log
@@ -313,4 +316,7 @@ it or what it holds, update `design-docs/`.
 - `internal/web/static/js/vendor/`, which is changed only with its
   `VENDOR.json` entry.
 - `Dockerfile`'s build flags: never add `-tags dev`.
+- The guards in `deploy/standalone/Caddyfile` and the networks in
+  `deploy/standalone/docker-compose.yml`, unless the owner asks:
+  `scripts/standalone-check.sh` proves the boundary they make.
 - `.github/workflows/`, unless the owner asks.

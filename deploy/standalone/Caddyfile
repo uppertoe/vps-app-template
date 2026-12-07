@@ -1,0 +1,84 @@
+# Caddy for the standalone profile. The app's own routes come from
+# apps/starterapp.caddy, which the app generates from its code (make
+# generate) and which is the same file the platform serves. It uses three
+# guards, defined below in terms of Authelia:
+#
+#   strip_public                  inside reverse_proxy, on a public route
+#   role "<app>" "<role>" <host>  a signed-in person who holds the role
+#   role_gate "<app>" "<role>"    the same check, with no proxying after it
+#
+# Authelia's groups become the app's roles: a person in the groups user and
+# admin holds the roles user and admin. Everyone who may use the app must be
+# in the user group.
+{
+	email {$ACME_EMAIL}
+}
+
+# Delete every identity header a client sent. It must run inside a route
+# block, before forward_auth, because Caddy otherwise orders request_header
+# after forward_auth and would delete Authelia's headers instead.
+(strip_client_identity) {
+	request_header -Remote-User
+	request_header -Remote-Email
+	request_header -Remote-Roles
+	request_header -Remote-Groups
+	request_header -Remote-Name
+	request_header -Remote-Tenant
+	request_header -Remote-Assertion
+	request_header -Remote-Reader
+}
+
+# On a public route: no identity, and no Authelia session cookie, reaches
+# the app.
+(strip_public) {
+	header_up -Remote-User
+	header_up -Remote-Email
+	header_up -Remote-Roles
+	header_up -Remote-Groups
+	header_up -Remote-Name
+	header_up -Remote-Tenant
+	header_up -Remote-Assertion
+	header_up -Remote-Reader
+	header_up Cookie "(^|;\s*)authelia_session=[^;]*" ""
+}
+
+# Asks Authelia who is signed in, then refuses anyone who does not hold the
+# role. Authelia redirects a person who has not signed in to its sign-in
+# page, and refuses a person outside the user group. The copied headers are
+# the ones the app reads: Remote-Email is the address, Remote-User the name
+# to show, and Remote-Roles the roles. The app checks the role again itself.
+# Args: role.
+(authelia_role) {
+	forward_auth authelia:9091 {
+		uri /api/authz/forward-auth
+		copy_headers Remote-Name>Remote-User Remote-Email Remote-Groups>Remote-Roles
+	}
+	@lacks_role not header_regexp Remote-Roles "(^|,)\s*{args[0]}\s*(,|$)"
+	respond @lacks_role "You do not hold the role this page needs." 403
+}
+
+# Args: app, role, upstream.
+(role) {
+	route {
+		import strip_client_identity
+		import authelia_role {args[1]}
+		reverse_proxy {args[2]} {
+			header_up Cookie "(^|;\s*)authelia_session=[^;]*" ""
+		}
+	}
+}
+
+# Args: app, role.
+(role_gate) {
+	route {
+		import strip_client_identity
+		import authelia_role {args[1]}
+	}
+}
+
+# Authelia's sign-in pages.
+auth.{$DOMAIN} {
+	reverse_proxy authelia:9091
+}
+
+import /etc/caddy/apps/*.caddy

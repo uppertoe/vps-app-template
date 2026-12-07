@@ -95,9 +95,8 @@ skips="$(grep -A1 -- '--- SKIP' "$work/bare.log" | grep -v -- '--- SKIP' | grep 
 [[ -n "$skips" ]] || fail "no test skipped on an app with no notes record"
 grep -qi 'notes' <<<"$skips" || fail "the skips do not say that the app has no notes record:
 $skips"
-# go test -v prints a test's log before its SKIP line when the test is not
-# parallel, and after it when it is, so look on both sides.
-grep -B1 -A1 -- '--- SKIP: TestQueryPlans' "$work/bare.log" | grep -qi 'notes' \
+# go test -v prints a non-parallel test's log just before its SKIP line.
+grep -B1 -- '--- SKIP: TestQueryPlans' "$work/bare.log" | grep -q 'declares no notes table' \
   || fail "TestQueryPlans did not skip, with its reason, on an app with no notes record"
 
 echo "check-tenanted-perf: ok"

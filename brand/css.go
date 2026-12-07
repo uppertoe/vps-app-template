@@ -59,6 +59,12 @@ func GenerateFrom(brandYAML []byte, packFS fs.FS) (Output, error) {
 		if pack.Name != i.Pack.Name {
 			return Output{}, fmt.Errorf("brand.yaml names the pack %s, but brand/pack/ holds %s. Run make pack", i.Pack.Name, pack.Name)
 		}
+		// A version 2 pack takes its own path; everything below is version 1.
+		if v, ok, err := packV2(packFS); err != nil {
+			return Output{}, err
+		} else if ok {
+			return generateV2(i, packFS, v)
+		}
 		palette, pack, err = packPalette(packFS)
 		if err != nil {
 			return Output{}, err

@@ -1,0 +1,362 @@
+/* The native structure, for an app on a version 2 brand pack. The layout
+   loads this file after app.css only when brand.yaml names a version 2 pack
+   (Site.Native); an app on a version 1 pack or its own palette never loads
+   it and looks exactly as before. It follows docs/DESIGN.md and the Backbar
+   principles: native navigation on phones, plain rows, real corners and no
+   pills, a state as a symbol and a word, texture only on what is outside
+   normal, and motion only in answer to the reader.
+
+   The pack's choices arrive two ways: its tokens in brand/brand.css
+   (--brand-…), and its keyword choices as attributes on <body>
+   (data-material, data-nav, data-texture, data-states). */
+
+/* The scale, from the pack. */
+:root {
+  --text-xs: var(--brand-text-xs);
+  --text-sm: var(--brand-text-sm);
+  --text-body: var(--brand-text-body);
+  --text-lg: var(--brand-text-lg);
+  --text-xl: var(--brand-text-xl);
+  --text-2xl: clamp(1.75rem, 1.4rem + 1.4vw, 2.375rem);
+  --text-display: clamp(2.25rem, 1.5rem + 3vw, 3.5rem);
+  --radius-s: var(--brand-radius-s);
+  --radius-m: var(--brand-radius-m);
+  --radius-l: var(--brand-radius-l);
+  --border: var(--brand-border);
+  --control-h: var(--brand-control-h);
+  --row-pad: var(--brand-row-pad);
+  --bar-h: 56px;
+  --tabbar-h: 64px;
+  --hairline: var(--brand-rule);
+  --layer-bg: var(--brand-surface);
+  --layer-edge: 0 0 0 1px var(--hairline);
+  --layer-shadow: var(--layer-edge);
+  --chrome-bg: var(--brand-surface);
+  --nav-ind: var(--brand-primary);
+  /* The edge strip (texture.md): the region outside normal is the ink at
+     4 per cent over the surface, and its 5 px strip the ink at 48. */
+  --t-faint: color-mix(in oklab, var(--brand-ink) 4%, var(--brand-surface));
+  --t-strong: color-mix(in oklab, var(--brand-ink) 48%, var(--brand-surface));
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --t-faint: color-mix(in oklab, var(--brand-ink) 5%, var(--brand-surface));
+    --t-strong: color-mix(in oklab, var(--brand-ink) 50%, var(--brand-surface));
+  }
+}
+
+/* Materials. Layers: white layers with a soft shadow on a tinted ground.
+   Glass: the same layers, with translucent chrome over them. Paper and
+   sheet: hairlines only, no shadow. Dark mode shows elevation by
+   lightness, never by shadow. */
+[data-material="layers"], [data-material="glass"] {
+  --layer-shadow: var(--layer-edge), 0 1px 2px color-mix(in oklab, var(--brand-shadow) 6%, transparent), 0 8px 20px -10px color-mix(in oklab, var(--brand-shadow) 14%, transparent);
+}
+[data-material="layers"] { --nav-ind: var(--brand-highlight); }
+[data-material="paper"], [data-material="sheet"] { --chrome-bg: var(--brand-ground); }
+[data-material="glass"] { --chrome-bg: color-mix(in oklab, var(--brand-surface) 76%, transparent); }
+@media (prefers-color-scheme: dark) {
+  .native { --layer-shadow: var(--layer-edge); }
+  [data-material="glass"] { --chrome-bg: color-mix(in oklab, var(--brand-surface-2) 74%, transparent); }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  [data-material="glass"] { --chrome-bg: var(--brand-surface); }
+}
+
+/* Type. Headings take the pack's face, weight and tracking; text stays
+   at least 400. */
+.native h1, .native h2, .native h3 { font-weight: var(--brand-heading-weight); letter-spacing: var(--brand-heading-tracking); }
+.native h1 { line-height: 1.12; }
+.native .page-head--display h1, .native .page-head--error h1 { letter-spacing: var(--brand-heading-tracking); line-height: 1.05; }
+.native .lede { color: var(--brand-muted); }
+.native .hl { transform: none; padding: 0 0.12em; border-radius: var(--radius-s); }
+.native code, .native .figures { font-family: var(--brand-font-figures, ui-monospace, monospace); }
+/* Links in text take the pack's link colour and a plain underline. A link
+   with a class (a button, a tab) keeps its own colour. */
+.native .page a:where(:not([class])) { color: var(--brand-link); text-decoration-color: currentColor; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.native .page a:where(:not([class])):hover { text-decoration-thickness: 2px; }
+.native .page .tabs a { color: var(--brand-muted); text-decoration: none; border-bottom-width: 3px; }
+.native .page .tabs a[aria-current="page"] { color: var(--brand-ink); border-bottom-color: var(--nav-ind); }
+.native .tabs { border-bottom: 1px solid var(--hairline); }
+.native :focus-visible { outline: 3px solid var(--brand-focus); outline-offset: 2px; box-shadow: 0 0 0 6px var(--brand-focus-halo); }
+
+/* Symbols: Lucide, drawn in the text's colour at a 2 px line (1.75 px in
+   a compact pack). */
+.native .i { width: 20px; height: 20px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+:is([data-material="paper"], [data-material="sheet"]) .i { stroke-width: 1.75; }
+
+/* The bar: the app's name, the page's small title once its large title has
+   scrolled away, and the menu on wide screens. */
+.native .masthead {
+  min-height: var(--bar-h);
+  padding-block: var(--space-2);
+  border: 0;
+  background: var(--chrome-bg);
+  color: var(--brand-ink);
+  box-shadow: 0 1px 0 var(--hairline);
+}
+.native .masthead::before, .native .masthead::after { display: none; }
+.native .masthead.is-compact { padding-block: var(--space-2); }
+.native .masthead-name { font: var(--brand-heading-weight) var(--text-body)/1.2 var(--brand-font-heading); }
+.native .masthead-name img { width: 28px; height: auto; }
+.native .menu { font-weight: 600; }
+.native .menu a { color: var(--brand-ink); border-bottom-width: 3px; }
+.native .menu a:hover { border-bottom-color: var(--hairline); }
+.native .menu a[aria-current="page"] { border-bottom-color: var(--nav-ind); }
+.native .menu-who-label { color: var(--brand-muted); }
+[data-material="glass"] .masthead { -webkit-backdrop-filter: blur(16px) saturate(170%); backdrop-filter: blur(16px) saturate(170%); }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  [data-material="glass"] .masthead, [data-material="glass"] .tabbar { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+.bar-title { display: none; margin: 0; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The tab bar and the account sheet appear on phones only. */
+.tabbar { display: none; }
+.sheet { display: none; }
+
+/* Buttons: real corners from the pack, no offset shadow, and room for a
+   label that wraps. */
+.native .button {
+  min-height: var(--control-h);
+  padding: 0.6em 1.1em;
+  border-width: var(--border);
+  border-color: var(--brand-edge);
+  border-radius: var(--radius-m);
+  font: 600 var(--text-body)/1.25 var(--brand-font-body);
+  text-align: center;
+  transition: background-color var(--brand-dur-fast) var(--brand-ease-std), transform var(--brand-dur-fast) var(--brand-ease-std);
+}
+.native .button--primary { border-color: var(--brand-primary); box-shadow: none; }
+.native .button--primary:hover { transform: none; box-shadow: none; background: var(--brand-primary-deep); border-color: var(--brand-primary-deep); }
+.native .button--primary:active { transform: translateY(1px); box-shadow: none; }
+.native .button--quiet { border-color: transparent; color: var(--brand-link); text-decoration-color: currentColor; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.native .button--danger { border-color: var(--brand-danger); }
+.native .button .i, .native .button svg { width: 18px; height: 18px; }
+
+/* Fields: an edge at 3:1, the pack's corners, and the control height. */
+.native :is(input[type="text"], input[type="email"], input[type="search"], input[type="date"], input[type="number"], input[type="tel"], input[type="url"], input[type="time"], textarea, select) {
+  min-height: var(--control-h);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border) solid var(--brand-edge);
+  border-radius: var(--radius-m);
+}
+.native [aria-invalid="true"] { border-color: var(--brand-danger); border-width: 2px; }
+.native label, .native legend { font-weight: 600; }
+.native .field-error[hidden] { display: none; }
+
+/* Choices. The segmented control becomes underlined tabs, whose label can
+   wrap; glass keeps a squared track. The switch keeps real corners. */
+.native .segmented { gap: var(--space-4); padding: 0; border: 0; border-bottom: 1px solid var(--hairline); border-radius: 0; }
+.native .segmented label { padding: var(--space-2) 0; border-radius: 0; color: var(--brand-muted); font-weight: 600; box-shadow: inset 0 -2px 0 transparent; transition: box-shadow var(--brand-dur-fast) var(--brand-ease-std); }
+.native .segmented label:has(input:checked) { background: none; color: var(--brand-ink); box-shadow: inset 0 -2px 0 var(--brand-primary); }
+[data-material="glass"] .segmented { gap: 2px; padding: 3px; border: 0; border-radius: 10px; background: var(--brand-surface-2); }
+[data-material="glass"] .segmented label { padding: var(--space-2) var(--space-3); border-radius: 7px; box-shadow: none; }
+[data-material="glass"] .segmented label:has(input:checked) { background: var(--brand-surface); box-shadow: var(--layer-edge); }
+.native .switch-track { border-width: var(--border); border-color: var(--brand-edge); border-radius: 7px; }
+.native .switch-track::after { border-radius: 4px; }
+.native .check input { accent-color: var(--brand-primary); }
+
+/* States: a symbol and a word. Operator packs (data-states="shapes") use a
+   filled circle for normal, a triangle for a warning, a square for a
+   failure and a hollow circle for no recent data. */
+.native .status { align-items: center; }
+[data-states="shapes"] .status::before { width: 0.6em; height: 0.6em; }
+[data-states="shapes"] .status--warning::before { border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); width: 0.72em; }
+[data-states="shapes"] .status--danger::before { border-radius: 0; }
+[data-states="shapes"] .status:not(.status--success, .status--warning, .status--danger)::before { background: none; box-shadow: inset 0 0 0 2px var(--brand-muted); }
+.native .badge { border-radius: var(--radius-s); border-color: var(--brand-edge); font-weight: 600; white-space: normal; }
+.native .badge--strong { border-color: var(--brand-ink); }
+.native .badge--success::before, .native .badge--warning::before, .native .badge--danger::before { flex-shrink: 0; }
+
+/* Things that were round. Nothing is rounded beyond a quarter of its
+   height, and nothing that wraps is rounded much at all. */
+.native .sticker { width: auto; height: auto; padding: var(--space-3) var(--space-4); border-radius: var(--radius-m); transform: none; }
+.native .sticker:hover { transform: none; }
+.native .sticker-number { font-size: var(--text-2xl); }
+.native .bar-track, .native .bar { border-radius: 2px; }
+.native .placeholder > span, .native .placeholder-lines > span { border-radius: var(--radius-s); }
+.native .notes--numbered > li { --shape: var(--radius-s); }
+.native .notes--numbered > li:nth-child(n) { --shape: var(--radius-s); }
+.native .shapes { display: none; }
+.native .toast, .native .to-top { border-radius: min(var(--radius-m), 10px); }
+.native .week-item { border-radius: var(--radius-s); }
+
+/* Layers: cards, the main list and dialogs. A panel is a tinted region on
+   the page; facts and the page head sit on the page itself. */
+.native .card { border: 0; border-radius: var(--radius-l); background: var(--layer-bg); box-shadow: var(--layer-shadow); }
+.native .panel { border-radius: var(--radius-l); }
+.native .message { border-radius: var(--radius-m); }
+.native .empty { border: 0; border-radius: var(--radius-l); background: var(--brand-surface-2); }
+.native .dialog { border: 0; border-radius: var(--radius-l); box-shadow: var(--layer-edge), 0 16px 40px -12px color-mix(in oklab, var(--brand-shadow) 30%, transparent); }
+.native .facts > div { border-top-color: var(--hairline); }
+.native thead th { border-bottom: 1px solid var(--brand-ink); }
+
+/* Lists: plain rows on a layer (layers, glass), or ruled rows on the page
+   (paper, sheet). */
+.native .notes { max-width: 44rem; border-top: 0; }
+.native .notes > li { min-height: 52px; max-width: none; padding: var(--row-pad) 0; border-bottom: 1px solid var(--hairline); }
+.native * + h3 { margin-top: var(--space-5); }
+.native .notes > li:last-child { border-bottom: 0; }
+:is([data-material="layers"], [data-material="glass"]) .notes { border-radius: var(--radius-l); background: var(--layer-bg); box-shadow: var(--layer-shadow); }
+:is([data-material="layers"], [data-material="glass"]) .notes > li { padding-inline: var(--space-4); }
+:is([data-material="paper"], [data-material="sheet"]) .notes { border-top: 1px solid var(--brand-ink); }
+:is([data-material="paper"], [data-material="sheet"]) .notes > li:last-child { border-bottom: 1px solid var(--hairline); }
+.native .notes .row-end { margin-left: auto; flex-shrink: 0; align-self: center; }
+
+/* Outside normal: a row, cell or band that is out of service, past its
+   limit or without recent data. With texture: edge, the edge strip: a
+   faint tint and a 5 px striped strip on the left edge only, never under
+   a word. With texture: none, a solid strip in the edge colour. The words
+   always say what is wrong. */
+.native .outside, .native .notes > li.outside { position: relative; padding-left: calc(5px + var(--space-3)); background: linear-gradient(var(--brand-edge), var(--brand-edge)) left / 5px 100% no-repeat; }
+:is([data-material="layers"], [data-material="glass"]) .notes > li.outside { padding-left: calc(5px + var(--space-4)); }
+[data-texture="edge"] .outside, [data-texture="edge"] .notes > li.outside {
+  background-color: var(--t-faint);
+  background-image: repeating-linear-gradient(45deg, var(--t-strong) 0 2px, transparent 2px 5px);
+  background-size: 5px 100%;
+  background-repeat: no-repeat;
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), print {
+  [data-texture="edge"] .outside, [data-texture="edge"] .notes > li.outside { background-image: linear-gradient(var(--t-strong), var(--t-strong)); }
+}
+@media (forced-colors: active) {
+  .native .outside, .native .notes > li.outside { background: none; border-left: 5px solid CanvasText; }
+}
+
+/* Undo rather than confirm: after a reversible action, a message says what
+   has happened and offers Undo beside it. */
+.undo { display: grid; grid-template-columns: auto 1fr auto; gap: var(--space-3); align-items: center; }
+.undo form { margin: 0; }
+
+/* The footer, in the pack's footer colour. */
+.native .footer { background: var(--brand-footer); color: var(--brand-on-footer); }
+.native .footer a { color: inherit; }
+
+/* Wide screens with a sidebar: the menu stands down the left. */
+@media (min-width: 1024px) {
+  [data-nav="sidebar"] .masthead { position: sticky; }
+  [data-nav="sidebar"] .masthead-nav { position: fixed; top: var(--bar-h); left: 0; bottom: 0; width: 15rem; padding: var(--space-4) var(--space-3); border-right: 1px solid var(--hairline); background: var(--brand-ground); overflow-y: auto; }
+  [data-nav="sidebar"] .menu { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: var(--space-1); }
+  [data-nav="sidebar"] .menu a { display: block; padding: var(--space-2) var(--space-3); border-bottom: 0; border-radius: min(var(--radius-m), 10px); }
+  [data-nav="sidebar"] .menu a[aria-current="page"] { background: var(--brand-primary-tint); box-shadow: inset 3px 0 0 var(--brand-primary); }
+  [data-nav="sidebar"] .menu-who { margin-top: var(--space-4); padding: 0 var(--space-3); }
+  [data-nav="sidebar"] .page, [data-nav="sidebar"] .footer { margin-left: 15rem; width: auto; }
+}
+
+/* Phones: a bar with the small title, a large title on the page, and a tab
+   bar of sections at the foot, each with a symbol and a word. */
+@media (max-width: 699px) {
+  /* A compact pack's 40 px controls grow to 44 px on phones. */
+  :root { --control-h: max(var(--brand-control-h), 44px); }
+  .native .masthead { gap: var(--space-3); }
+  .native .masthead-nav { display: none; }
+  .native .bar-title { display: block; flex: 1; text-align: center; opacity: 0; }
+  @supports (animation-timeline: scroll()) {
+    .native .bar-title { animation: bar-title linear both; animation-timeline: scroll(root); animation-range: 40px 96px; }
+  }
+  .native .masthead-name { flex-shrink: 1; min-width: 0; min-height: 44px; }
+  .native .segmented label, .native .check, .native .switch { min-height: 44px; display: flex; align-items: center; }
+  .native .segmented label { display: inline-flex; }
+  .native:has(.tabbar) { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); }
+  .native .page-head h1 { font-size: var(--text-2xl); }
+  .native .page-head--display h1, .native .page-head--error h1 { font-size: var(--text-display); }
+  .native .page .actions .button { flex: 1 1 auto; }
+
+  .tabbar {
+    display: block;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 25;
+    padding-bottom: env(safe-area-inset-bottom);
+    background: var(--chrome-bg);
+    box-shadow: 0 -1px 0 var(--hairline);
+  }
+  [data-material="glass"] .tabbar {
+    left: 10px;
+    right: 10px;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    padding: 6px;
+    border-radius: 16px;
+    -webkit-backdrop-filter: blur(16px) saturate(170%);
+    backdrop-filter: blur(16px) saturate(170%);
+    box-shadow: var(--layer-shadow);
+  }
+  .tabbar ul { display: flex; margin: 0; padding: 0; list-style: none; }
+  .tabbar li { flex: 1 1 0; min-width: 0; }
+  .tabbar a, .tabbar button {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    width: 100%;
+    min-height: var(--tabbar-h);
+    padding: var(--space-1);
+    border: 0;
+    background: none;
+    color: var(--brand-muted);
+    font: 600 var(--text-xs)/1.2 var(--brand-font-body);
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  [data-material="glass"] .tabbar :is(a, button) { min-height: 52px; border-radius: 10px; }
+  .tabbar span { max-width: 100%; overflow-wrap: anywhere; }
+  .tabbar .i { width: 24px; height: 24px; }
+  .tabbar a[aria-current="page"] { color: var(--brand-ink); }
+  .tabbar a[aria-current="page"]::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 40px;
+    height: 3px;
+    margin-left: -20px;
+    background: var(--nav-ind);
+    view-transition-name: tab-indicator;
+  }
+  [data-material="glass"] .tabbar a[aria-current="page"] { background: color-mix(in oklab, var(--brand-primary) 12%, var(--brand-surface)); }
+  [data-material="glass"] .tabbar a[aria-current="page"]::before { display: none; }
+
+  .sheet[popover] {
+    display: block;
+    position: fixed;
+    inset: auto 0 0 0;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: var(--space-5) var(--gutter) calc(var(--space-5) + env(safe-area-inset-bottom));
+    border: 0;
+    border-radius: var(--radius-l) var(--radius-l) 0 0;
+    background: var(--brand-surface);
+    color: var(--brand-ink);
+    box-shadow: 0 -8px 30px -10px color-mix(in oklab, var(--brand-shadow) 30%, transparent);
+    transform: translateY(0);
+    transition: transform var(--brand-dur-med) var(--brand-ease-enter), display var(--brand-dur-med) allow-discrete, overlay var(--brand-dur-med) allow-discrete;
+  }
+  .sheet[popover]:not(:popover-open) { display: none; transform: translateY(100%); }
+  @starting-style { .sheet[popover]:popover-open { transform: translateY(100%); } }
+  .sheet::backdrop { background: rgb(0 0 0 / 0.35); }
+  .sheet-title { margin-bottom: var(--space-3); font-size: var(--text-xl); }
+  .sheet-who .menu-who-label, .sheet-who .menu-who-name { display: block; }
+}
+@keyframes bar-title { to { opacity: 1; } }
+
+/* Motion, from the pack: page changes cross-fade, and nothing moves for a
+   reader who asks for less motion (app.css turns everything off). The
+   small title still follows the reader's own scrolling, because it carries
+   the page's name. */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--brand-dur-med); animation-timing-function: var(--brand-ease-std); }
+::view-transition-group(tab-indicator) { animation-duration: var(--brand-dur-med); animation-timing-function: var(--brand-ease-std); }
+.native .is-new { animation: row-in var(--brand-dur-slow) var(--brand-ease-enter), row-tint 1.6s ease-out; }
+@keyframes row-in { from { opacity: 0; transform: translateY(-4px); } }
+@keyframes row-tint { from { background-color: var(--brand-primary-tint); } }
+@media (prefers-reduced-motion: reduce) {
+  @supports (animation-timeline: scroll()) {
+    .native .bar-title { animation: bar-title linear both !important; animation-timeline: scroll(root) !important; animation-range: 40px 96px !important; }
+  }
+}
+@media print { .tabbar, .sheet { display: none !important; } }

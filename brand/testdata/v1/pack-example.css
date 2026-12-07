@@ -1,0 +1,65 @@
+/* Generated from brand.yaml by make generate. Change brand.yaml, not this
+   file: CI fails when the two disagree.
+
+   Pack: example (Example Organisation),
+   from github.com/uppertoe/vps-site-brands v0.2.0. The pack sets the palette,
+   the heading font and the header band; brand.yaml's palette and lead are
+   not used.
+   Palette: #1d6a72 #e8a33d #7b4b94 #c4553a #0f4248. Lead colour: 1.
+   Changes made to keep text readable:
+   - Colour 4 (#c4553a), accent 2, is darkened to #b85037 so that text on it reaches 4.5:1.
+*/
+
+@font-face {
+  font-family: "Figtree";
+  src: url("/brand/fonts/pack/Figtree-Variable.woff2?v=__ASSET_V__") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("/brand/fonts/atkinson-hyperlegible-next.woff2?v=__ASSET_V__") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --brand-font-body: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --brand-font-heading: "Figtree", "Atkinson Hyperlegible Next", system-ui, sans-serif;
+  --brand-ground: #ffffff;
+  --brand-surface: #ffffff;
+  --brand-ink: #0f4248;
+  --brand-muted: #446c70;
+  --brand-rule: #cfd9da;
+  --brand-shadow: #0f4248;
+  --brand-primary: #1d6a72;
+  --brand-on-primary: #ffffff;
+  --brand-primary-tint: #e4edee;
+  --brand-highlight: #e8a33d;
+  --brand-on-highlight: #0f4248;
+  --brand-highlight-tint: #fcf4e8;
+  --brand-accent-1: #7b4b94;
+  --brand-on-accent-1: #ffffff;
+  --brand-accent-1-tint: #efe9f2;
+  --brand-accent-2: #b85037;
+  --brand-on-accent-2: #ffffff;
+  --brand-accent-2-tint: #f8ebe7;
+  --brand-accent-3: #0f4248;
+  --brand-on-accent-3: #ffffff;
+  --brand-accent-3-tint: #e2e8e9;
+  --brand-success: #1e7d4f;
+  --brand-success-ink: #14532d;
+  --brand-success-tint: #e3f4ea;
+  --brand-warning: #b7791f;
+  --brand-warning-ink: #4a2f00;
+  --brand-warning-tint: #fff3d1;
+  --brand-danger: #b42318;
+  --brand-on-danger: #ffffff;
+  --brand-danger-ink: #7f1d1d;
+  --brand-danger-tint: #fde4e4;
+  --brand-band: #1d6a72;
+  --brand-on-band: #ffffff;
+  --brand-motif: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.12) 0 1px, transparent 1px 9px);
+  --brand-line: linear-gradient(90deg, #1d6a72 0 34%, #e8a33d 34% 67%, #7b4b94 67%);
+}

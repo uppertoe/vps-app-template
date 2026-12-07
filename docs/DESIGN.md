@@ -6,11 +6,49 @@ element below, so a new page is built from these classes rather than new
 styles. Run `make run` and open `/elements` to see each one in the current
 palette.
 
-Apps are light only for now. The earlier dark mode was hard to read and
-looked muddy, so the generator writes no dark colours, sets
+An app on its own palette or on a version 1 pack is light only, exactly as
+before: the generator writes no dark colours for it, sets
 `color-scheme: light`, and ignores the dark block of an organisation's pack.
-A reworked dark mode will come from the design-systems work, and will be
-switched on only once it is approved.
+
+## A version 2 pack: dark mode and the native structure
+
+A version 2 pack (`contract: 2` in its `brand.yaml`, such as the kit's
+`sailcloth`, `chartroom`, `datasheet` and `harbour-glass`) is an option an
+app chooses by naming it under `pack:`. It brings three things, and none of
+them reaches an app that does not choose it.
+
+- **Dark mode, done properly.** Every colour in light and in dark is derived
+  from the pack's seeds in OKLCH, so dark surfaces step up in lightness,
+  brand colours become softer tones of the same hue, and muted text reaches
+  6:1. The app follows the device into dark mode unless `brand.yaml` sets
+  `dark_mode: false` or the pack sets `dark: false`. brand.css's opening
+  comment names the lowest pair of each kind.
+- **The pack's type, corners, density and motion**, as `--brand-…` tokens
+  that `native.css` maps onto the scale below.
+- **The native structure** (`internal/web/static/native.css` and
+  `js/native.js`, loaded only when `Site.Native` is true): a bar whose small
+  title appears once the page's large title has scrolled away, a tab bar of
+  sections with a symbol and a word on phones, an account sheet that opens
+  without script (`popover`), plain rows on a layer or ruled rows by the
+  pack's material, real corners and no pills, states marked by shape in an
+  operator pack, the edge strip (`.outside`) for a row that is outside
+  normal, and the pack's durations for view transitions.
+
+Two patterns come with it. **Undo rather than confirm:** after an action
+that can be reversed without harm to anyone else, show a `.message.undo`
+that says what has happened, with an Undo button; keep the confirming
+dialog for what cannot be reversed. **Format checks on leaving a field:**
+mark a field `data-check`, and write its message beside it as
+`<p class="field-error" id="…" hidden>` linked by `aria-describedby`;
+`native.js` shows the message when the browser's own rules (type, pattern,
+min, max) fail as the reader leaves the field. The server still checks
+everything when the form is sent.
+
+Symbols in the native shell are Lucide 0.460.0 (ISC), served as
+`/static/icons.svg` with only the symbols the app uses. Add a symbol there
+before using it, with one meaning for each symbol across all apps. A share
+is written with `{{pct 61}}`, which gives "61%", or "61 %" in a pack with
+`units: si`.
 
 ## An organisation's pack
 

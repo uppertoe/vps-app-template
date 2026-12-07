@@ -1,0 +1,61 @@
+/* Generated from brand.yaml by make generate. Change brand.yaml, not this
+   file: CI fails when the two disagree.
+
+   Palette: #fefae0 #faedcd #d4a373 #ccd5ae #e9edc9. Lead colour: 1.
+   Changes made to keep text readable:
+   - No palette colour is dark enough for body text, so text uses #16161d.
+*/
+
+@font-face {
+  font-family: "Unbounded";
+  src: url("/brand/fonts/unbounded.woff2?v=__ASSET_V__") format("woff2");
+  font-weight: 200 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("/brand/fonts/atkinson-hyperlegible-next.woff2?v=__ASSET_V__") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --brand-font-body: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --brand-font-heading: "Unbounded", "Atkinson Hyperlegible Next", system-ui, sans-serif;
+  --brand-ground: #ffffff;
+  --brand-surface: #ffffff;
+  --brand-ink: #16161d;
+  --brand-muted: #49494f;
+  --brand-rule: #d0d0d2;
+  --brand-shadow: #16161d;
+  --brand-primary: #fefae0;
+  --brand-on-primary: #16161d;
+  --brand-primary-tint: #fffefb;
+  --brand-highlight: #faedcd;
+  --brand-on-highlight: #16161d;
+  --brand-highlight-tint: #fefdf9;
+  --brand-accent-1: #d4a373;
+  --brand-on-accent-1: #16161d;
+  --brand-accent-1-tint: #faf4ee;
+  --brand-accent-2: #ccd5ae;
+  --brand-on-accent-2: #16161d;
+  --brand-accent-2-tint: #f9faf5;
+  --brand-accent-3: #e9edc9;
+  --brand-on-accent-3: #16161d;
+  --brand-accent-3-tint: #fcfdf9;
+  --brand-success: #1e7d4f;
+  --brand-success-ink: #14532d;
+  --brand-success-tint: #e3f4ea;
+  --brand-warning: #b7791f;
+  --brand-warning-ink: #4a2f00;
+  --brand-warning-tint: #fff3d1;
+  --brand-danger: #b42318;
+  --brand-on-danger: #ffffff;
+  --brand-danger-ink: #7f1d1d;
+  --brand-danger-tint: #fde4e4;
+  --brand-band: #fefae0;
+  --brand-on-band: #16161d;
+  --brand-motif: none;
+  --brand-line: #fefae0;
+}

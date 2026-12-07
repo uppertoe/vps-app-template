@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shared notes – Starter app</title>
+<meta name="htmx-config" content='{"allowEval":false,"allowScriptTags":false,"selfRequestsOnly":true,"historyCacheSize":0,"includeIndicatorStyles":false,"refreshOnHistoryMiss":true,"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"422","swap":true,"error":true},{"code":"[45]..","swap":false,"error":true}]}'>
+<link rel="icon" href="/brand/icon-32.png?v=93c8a9c0081e" sizes="32x32">
+<link rel="icon" href="/brand/icon.svg?v=93c8a9c0081e" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/brand/icon-180.png?v=93c8a9c0081e">
+
+<link rel="preload" href="/brand/fonts/atkinson-hyperlegible-next.woff2?v=93c8a9c0081e" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/brand/brand.css?v=93c8a9c0081e">
+<link rel="stylesheet" href="/static/app.css?v=55f5e42e2401">
+<script src="/static/js/app.js?v=55f5e42e2401" defer></script>
+<script src="/static/js/ux.js?v=55f5e42e2401" defer></script>
+<script src="/static/js/vendor/htmx.min.js?v=55f5e42e2401" defer></script>
+<script src="/static/js/vendor/alpine-csp.min.js?v=55f5e42e2401" defer></script>
+</head>
+<body class="layout">
+
+<header class="masthead">
+  <a class="masthead-name" href="/"><img src="/brand/logo.svg?v=93c8a9c0081e" alt="" width="32" height="32"> Starter app</a>
+  
+  <nav class="masthead-nav" aria-label="Main" x-data="menu">
+    <button type="button" class="menu-button" x-on:click="toggle" x-bind:aria-expanded="expanded"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button>
+    <ul class="menu" x-bind:class="menuClass">
+      <li><a href="/notes" aria-current="page">Shared notes</a></li>
+      
+      <li class="menu-who"><span class="menu-who-label">You are signed in as:</span> <span class="menu-who-name">ann@example.org</span></li>
+      <li><a href="https://auth.example.org/logout?rd=https%3A%2F%2Fstarter.example.org%2F">Sign out</a></li>
+    </ul>
+  </nav>
+  
+</header>
+<main class="page">
+
+<div class="page-head">
+  <div>
+    <h1>Shared <span class="hl">notes</span></h1>
+    <p class="lede">Everyone who can sign in can read every note here, and notes do not record who wrote them. The page shows how a shared list works; see docs/RECIPES.md for records that belong to one person.</p>
+  </div>
+</div>
+<form class="panel" method="post" action="/notes" hx-post="/notes" hx-target="#note-list" hx-swap="outerHTML"
+      x-data="counter" data-max="2000" x-on:htmx:after-request="clear">
+  <label class="panel-title" for="note-body">New note</label>
+  <textarea id="note-body" name="body" rows="3" required x-model="text"></textarea>
+  <p class="hint" x-text="remaining"></p>
+  <div class="actions"><button type="submit" class="button button--primary">Save the note<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
+</form>
+
+<section id="note-list" aria-live="polite">
+  
+  
+  <div class="empty">
+    <div class="shapes " aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+    <div>
+      <p class="empty-title">No notes have been saved yet.</p>
+      <p class="hint">The first note you save is listed here for everyone who can sign in.</p>
+    </div>
+  </div>
+  
+</section>
+
+
+</main>
+<footer class="footer">
+  <p>Org. For help, you can contact <a href="mailto:help@example.org">help@example.org</a>.</p>
+  <p><a href="/privacy">Privacy</a></p>
+</footer>
+</body>
+</html>

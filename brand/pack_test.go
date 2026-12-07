@@ -37,6 +37,9 @@ func TestEveryPackGenerates(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
+		if _, ok, _ := packV2(packFS); ok {
+			continue // TestV2PacksGenerate covers version 2 packs
+		}
 		pal, info, err := packPalette(packFS)
 		if err != nil {
 			t.Fatal(err)

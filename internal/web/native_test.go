@@ -1,0 +1,75 @@
+package web
+
+import (
+	"bytes"
+	"compress/gzip"
+	"strings"
+	"testing"
+)
+
+// With a version 2 pack, the layout opts in to the native structure: the
+// stylesheet and script, the pack's choices on <body>, the small title, the
+// tab bar and the account sheet. Signed out, there is no tab bar.
+func TestNativeShell(t *testing.T) {
+	site := v1Sites["pack"]
+	site.Pack, site.Native, site.BodyFont = "sailcloth", true, "fonts/pack/AtkinsonHyperlegibleNext-Variable.woff2"
+	site.Material, site.Navigation, site.Texture, site.States, site.Units = "layers", "top", "none", "symbols", "plain"
+	h := newServer(t, site)
+	body := get(h, "/notes", "ann@example.org", "user").Body.String()
+	for _, want := range []string{
+		`/static/native.min.css?v=`, `/static/js/native.js?v=`,
+		`class="layout layout--pack native" data-material="layers" data-nav="top" data-texture="none" data-states="symbols"`,
+		`<p class="bar-title" aria-hidden="true">Shared notes</p>`,
+		`<nav class="tabbar" aria-label="Sections">`, `href="/notes" aria-current="page"`,
+		`popovertarget="account"`, `<div class="sheet" id="account" popover`,
+		`href="/brand/fonts/pack/AtkinsonHyperlegibleNext-Variable.woff2`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the native shell lacks %q", want)
+		}
+	}
+	if strings.Contains(body, "/static/app.css") {
+		t.Error("the native shell loads app.css as well as the bundle")
+	}
+	if strings.Contains(body, "fonts/atkinson-hyperlegible-next.woff2") {
+		t.Error("the native shell still preloads the version 1 body font")
+	}
+	if strings.Contains(get(h, "/", "", "").Body.String(), `class="tabbar"`) {
+		t.Error("a signed-out page shows the tab bar")
+	}
+}
+
+func TestPercent(t *testing.T) {
+	if got := percent(61, "si"); got != "61 %" {
+		t.Errorf("si: %q", got)
+	}
+	if got := percent(61.5, "plain"); got != "61.5%" {
+		t.Errorf("plain: %q", got)
+	}
+}
+
+// A page on a version 2 pack stays within the weight budget for its own
+// stylesheet, symbols and script: 60 KB, and 15 KB compressed (principle
+// 21), counting the largest version 2 brand.css at 5 KB. The vendored htmx
+// and Alpine are counted separately (docs/DESIGN.md).
+func TestNativeWeight(t *testing.T) {
+	var raw, gz int
+	for _, f := range []string{"native.min.css", "js/native.js", "js/ux.js", "js/app.js", "icons.svg"} {
+		b, err := embedded.ReadFile("static/" + f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var buf bytes.Buffer
+		w, _ := gzip.NewWriterLevel(&buf, gzip.BestCompression)
+		w.Write(b)
+		w.Close()
+		raw += len(b)
+		gz += buf.Len()
+	}
+	raw += 5 << 10
+	gz += 1600
+	if raw > 60<<10 || gz > 15<<10 {
+		t.Errorf("a version 2 page carries %.1f KB (%.1f KB compressed) of its own CSS, symbols and script, over the 60 KB (15 KB) budget", float64(raw)/1024, float64(gz)/1024)
+	}
+	t.Logf("%.1f KB, %.1f KB compressed", float64(raw)/1024, float64(gz)/1024)
+}

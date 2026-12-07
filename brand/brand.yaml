@@ -11,6 +11,13 @@ contact_email: contact@example.org
 # matches the organisation's sites, and the palette and lead below are then
 # not used. Leave name empty to use the app's own palette. Run make pack and
 # then make generate after changing it.
+#
+# vps-site-brands also holds four version 2 packs: sailcloth (member apps),
+# chartroom (staff apps), datasheet (Monitor and operator apps) and
+# harbour-glass (the demonstration only). A version 2 pack brings dark mode
+# and the native structure (docs/DESIGN.md). It is an option: an app that
+# keeps its palette or a version 1 pack looks exactly as before. Add
+# dark_mode: false to keep an app on a version 2 pack light.
 pack:
   name: ""
   module: github.com/uppertoe/vps-site-brands

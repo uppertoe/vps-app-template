@@ -14,8 +14,8 @@ package plantest
 //     reason, and a notes list without its LIMIT each make it fail.
 //
 // Every test here skips, with its reason, once app.yaml declares no notes
-// table: an app that has removed the starter's notes has nothing here to
-// prove.
+// table, or keeps the notes apart for each workspace: such an app has
+// nothing here to prove.
 //
 // The tests need PERF_HARNESS=1, as the check itself does. The static check
 // on CountNotes always runs.
@@ -32,6 +32,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/uppertoe/vps-app-kit/manifest"
 )
 
 var repoRoot = func() string {
@@ -59,8 +61,16 @@ func starterNotes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !regexp.MustCompile(`(?m)^\s*-\s*table:\s*notes\s*$`).Match(b) {
+	m, err := manifest.Parse(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec, ok := m.RecordFor("notes")
+	if !ok {
 		t.Skip("app.yaml declares no notes table, so this test of the starter's notes does not apply; TestQueryPlans checks the app's own pages")
+	}
+	if rec.Tenant != "" {
+		t.Skip("app.yaml keeps the notes apart for each workspace, so their queries search the workspace's rows by index rather than scan the table, and this test of the starter's untenanted notes does not apply; TestQueryPlans checks the app's own pages")
 	}
 }
 

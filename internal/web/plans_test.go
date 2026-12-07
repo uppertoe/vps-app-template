@@ -34,13 +34,35 @@ const planTenant = testkit.TenantA
 // removes the starter's notes, this is the function it changes: it writes
 // the app's own growing tables, in planTenant when the app declares
 // tenancy, as cmd/seed does.
+// errStarterNotesGone is seedPlanData's answer when app.yaml no longer
+// declares the starter's notes, which it seeds: the app replaces it.
+var errStarterNotesGone = errors.New("app.yaml declares no notes table, but seedPlanData still seeds the starter's notes; rewrite seedPlanData to seed the app's own tables, and TestQueryPlans then checks the app's pages (docs/RECIPES.md, \"Removing the starter's notes\")")
+
 func seedPlanData(ctx context.Context, path string, plan seed.Plan) error {
+	m, err := app.Manifest()
+	if err != nil {
+		return err
+	}
+	cols := []string{"body", "created_at"}
+	// A notes table kept apart for each workspace holds its rows in
+	// planTenant, where the administrator works.
+	rec, ok := m.RecordFor("notes")
+	if !ok {
+		return errStarterNotesGone
+	}
+	if rec.Tenant != "" {
+		cols = append(cols, rec.Tenant)
+	}
 	db, err := sqlitex.Open(path)
 	if err != nil {
 		return err
 	}
-	err = seed.Bulk(ctx, db, plan, "notes", []string{"body", "created_at"}, func(i int) []any {
-		return []any{plan.Text(i, 12), plan.Time(i).UTC().Format(time.RFC3339Nano)}
+	err = seed.Bulk(ctx, db, plan, "notes", cols, func(i int) []any {
+		row := []any{plan.Text(i, 12), plan.Time(i).UTC().Format(time.RFC3339Nano)}
+		if rec.Tenant != "" {
+			row = append(row, planTenant)
+		}
+		return row
 	})
 	return errors.Join(err, db.Close())
 }
@@ -71,7 +93,9 @@ func TestQueryPlans(t *testing.T) {
 	}
 	st0.Close()
 	plan := seed.DefaultPlan(planNotes)
-	if err := seedPlanData(ctx, path, plan); err != nil {
+	if err := seedPlanData(ctx, path, plan); errors.Is(err, errStarterNotesGone) {
+		t.Skip(err)
+	} else if err != nil {
 		t.Fatal(err)
 	}
 

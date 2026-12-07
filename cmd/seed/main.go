@@ -299,8 +299,24 @@ func bulk(ctx context.Context, path string, plan seed.Plan) error {
 	if err != nil {
 		return err
 	}
-	err = seed.Bulk(ctx, db, plan, "notes", []string{"body", "created_at"}, func(i int) []any {
-		return []any{plan.Text(i, bodyWords), plan.Time(i).UTC().Format(time.RFC3339Nano)}
+	cols := []string{"body", "created_at"}
+	// A notes table kept apart for each workspace holds its rows in the
+	// seeded workspace, as the store would store them.
+	tenantCol := ""
+	if m, err := app.Manifest(); err == nil {
+		if rec, ok := m.RecordFor("notes"); ok {
+			tenantCol = rec.Tenant
+		}
+	}
+	if tenantCol != "" {
+		cols = append(cols, tenantCol)
+	}
+	err = seed.Bulk(ctx, db, plan, "notes", cols, func(i int) []any {
+		row := []any{plan.Text(i, bodyWords), plan.Time(i).UTC().Format(time.RFC3339Nano)}
+		if tenantCol != "" {
+			row = append(row, tenant)
+		}
+		return row
 	})
 	if err := errors.Join(err, db.Close()); err != nil {
 		return err

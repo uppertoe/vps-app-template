@@ -30,6 +30,14 @@ func (r *repo) tenanted() {
 	b, err := os.ReadFile(p)
 	must(r.t, err)
 	s := string(b)
+	if declaresTenancy(s) {
+		// An app that already declares tenancy, such as one built on the
+		// workspaces recipe, is run as it is.
+		return
+	}
+	if !strings.Contains(s, "  - table: notes\n") {
+		r.t.Skip("app.yaml declares no notes table, so there is no starter table to keep apart for each workspace; an app with its own tables declares tenancy itself")
+	}
 	if !strings.Contains(s, "\nrecords:\n") {
 		r.t.Fatal("app.yaml has no records: section to add tenancy before")
 	}
@@ -38,6 +46,11 @@ func (r *repo) tenanted() {
 	must(r.t, os.WriteFile(p, []byte(s), 0o644))
 	git(r.t, r.dir, "add", "-A")
 	git(r.t, r.dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "tenancy")
+}
+
+// declaresTenancy reports whether app.yaml's text declares tenancy.
+func declaresTenancy(appYAML string) bool {
+	return regexp.MustCompile(`(?m)^tenancy:`).MatchString(appYAML)
 }
 
 func (r *repo) fakeFile(name string) string {
@@ -64,6 +77,9 @@ func usesStandIn(goLog string) bool {
 // run, k6 talks to the app directly, and the app gets no tenancy settings.
 func TestPerfWithoutTenancyIsUnchanged(t *testing.T) {
 	r := newRepo(t)
+	if b, err := os.ReadFile(filepath.Join(r.dir, "app.yaml")); err == nil && declaresTenancy(string(b)) {
+		t.Skip("app.yaml declares tenancy, so there is no run without it to check")
+	}
 	res := r.run()
 	r.expect(res, "pass")
 	if usesStandIn(r.goLog()) {

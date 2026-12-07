@@ -13,9 +13,12 @@
 // nobody goes on unsigned, as a visitor's does.
 //
 // It never runs in make test, because it skips without its three settings.
+// Run by hand without them, outside go test, it says which it needs and
+// exits 2, rather than passing as an empty test run.
 package gateway
 
 import (
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httputil"
@@ -30,6 +33,34 @@ import (
 
 	app "github.com/uppertoe/vps-app-template"
 )
+
+// settings are the three the stand-in needs.
+var settings = []string{"PERF_GATEWAY_ADDR", "PERF_GATEWAY_APP", "PERF_GATEWAY_KEYS"}
+
+// TestMain refuses to start the stand-in without its settings when the
+// binary is run by hand. go test always passes -test.paniconexit0, so
+// under go test the test skips instead.
+func TestMain(m *testing.M) {
+	underGoTest := false
+	for _, a := range os.Args[1:] {
+		if a == "-test.paniconexit0" || a == "--test.paniconexit0" {
+			underGoTest = true
+		}
+	}
+	if !underGoTest {
+		var missing []string
+		for _, k := range settings {
+			if os.Getenv(k) == "" {
+				missing = append(missing, k)
+			}
+		}
+		if len(missing) > 0 {
+			fmt.Fprintf(os.Stderr, "perf-gateway: the stand-in for the gateway needs %v; make perf sets them (scripts/perf.sh)\n", missing)
+			os.Exit(2)
+		}
+	}
+	os.Exit(m.Run())
+}
 
 func TestPerfGateway(t *testing.T) {
 	addr, target, keys := os.Getenv("PERF_GATEWAY_ADDR"), os.Getenv("PERF_GATEWAY_APP"), os.Getenv("PERF_GATEWAY_KEYS")

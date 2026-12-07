@@ -199,7 +199,10 @@ fi
 # which the workspaces recipe's make run and CI's locked-down probe of an app
 # with workspaces read (docs/RECIPES.md, "Records kept apart for each
 # workspace").
-find testdata -mindepth 1 -maxdepth 1 ! -name dev-signing-keys.pub -exec rm -rf {} +
+# A copy without testdata/, such as run-unsafe.sh's, has nothing to remove.
+if [[ -d testdata ]]; then
+  find testdata -mindepth 1 -maxdepth 1 ! -name dev-signing-keys.pub -exec rm -rf {} +
+fi
 rm -rf docs/design-note.md template-docs .github/workflows/template-selftest.yml
 # The template's promise that apps on a version 1 pack, or on their own
 # palette, render as before: tests of the template's own output, not the app's.

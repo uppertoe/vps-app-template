@@ -21,7 +21,7 @@ permissions: {}
 
 jobs:
   mutation:
-    uses: uppertoe/vps-app-kit/.github/workflows/app-mutation.yml@f46f4683ee3e4175841581f52694e2b4cf96207e
+    uses: uppertoe/vps-app-kit/.github/workflows/app-mutation.yml@f0c55c81ec6b068ac319e8fd2a967ca38e84c0c9 # v0.28.0
     permissions:
       contents: read
     # Also switch off each operation on each table in turn (read, list,

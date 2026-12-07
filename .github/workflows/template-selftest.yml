@@ -50,6 +50,8 @@ jobs:
         with:
           go-version-file: go.mod
       - run: PERF_HARNESS=1 go test -count=1 ./perf/...
+      - name: make seed, the query plans and the perf tests on a tenanted copy
+        run: testdata/check-tenanted-perf.sh
 
   unsafe:
     name: Known-bad variants are caught
@@ -71,6 +73,8 @@ jobs:
         run: testdata/check-init-links.sh
       - name: init.sh keeps the dev signing key set and nothing else under testdata
         run: testdata/check-init-testdata.sh
+      - name: make ci passes the tenancy settings and the dev key set to the probe
+        run: testdata/check-ci-tenancy.sh
       # On the weekly run, the recipes' access matrix must also catch a
       # missing check on every declared table (kitmutate).
       - name: Every recipe in docs/RECIPES.md compiles

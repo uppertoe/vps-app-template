@@ -2887,16 +2887,16 @@ holds a workspace's records:
 tenancy:
   label: Workspace
 records:
-  - table: requests
-    label: Requests
+  - table: enquiries
+    label: Enquiries
     owner: author_email
     tenant: workspace
     read: managed:admin
     change: managed:admin
-  - table: request_notes
-    label: Notes on a request
-    child_of: requests
-    parent: request_id
+  - table: enquiry_notes
+    label: Notes on an enquiry
+    child_of: enquiries
+    parent: enquiry_id
     owner: author_email
     tenant: workspace       # a child keeps a tenant column of its own
     read: managed:admin
@@ -2908,17 +2908,17 @@ such as the resources every workspace may book. Those rows come only from
 migrations and seed data, and no request may change them.
 
 The tenant column is `TEXT`, with the default collation and not generated.
-`internal/store/migrations/0002_requests.sql`:
+`internal/store/migrations/0002_enquiries.sql`:
 
-```sql
-CREATE TABLE requests (
+```text
+CREATE TABLE enquiries (
     id           INTEGER PRIMARY KEY,
     author_email TEXT NOT NULL, -- from the Create grant, never from a form
     workspace    TEXT,          -- from the Create grant, never from a form
     body         TEXT NOT NULL CHECK (length(body) BETWEEN 1 AND 2000),
     created_at   TEXT NOT NULL
 );
-CREATE INDEX requests_workspace ON requests(workspace, id);
+CREATE INDEX enquiries_workspace ON enquiries(workspace, id);
 ```
 
 A column added later with `ALTER TABLE` leaves the existing rows NULL. On a
@@ -2929,17 +2929,17 @@ migration.
 Store the tenant from the grant in the same INSERT as the owner:
 
 ```go
-// AddRequest saves a request in the workspace of the person the grant names.
-func (s *Store) AddRequest(ctx context.Context, g ownership.Grant, body string) (int64, error) {
-	owner, err := g.Owner("requests")
+// AddEnquiry saves an enquiry in the workspace of the person the grant names.
+func (s *Store) AddEnquiry(ctx context.Context, g ownership.Grant, body string) (int64, error) {
+	owner, err := g.Owner("enquiries")
 	if err != nil {
 		return 0, err
 	}
-	tenant, err := g.Tenant("requests")
+	tenant, err := g.Tenant("enquiries")
 	if err != nil {
 		return 0, err
 	}
-	res, err := s.db.ExecContext(ctx, `INSERT INTO requests(author_email, workspace, body, created_at) VALUES (?, ?, ?, ?)`,
+	res, err := s.db.ExecContext(ctx, `INSERT INTO enquiries(author_email, workspace, body, created_at) VALUES (?, ?, ?, ?)`,
 		owner, tenant, body, s.now())
 	if err != nil {
 		return 0, err
@@ -2959,11 +2959,11 @@ Administrator, and every cell in it reads `no`. A visitor, the network and
 a break-glass card have no tenant, so on a workspace's records their cells
 read `no` as well:
 
-```markdown
+```text
 | Action | Owner | Another person | Administrator | Another tenant | Not signed in | Network | Break-glass card |
 |---|---|---|---|---|---|---|---|
-| See the requests `request.list` | own | own | yes | no | no | no | no |
-| Add a request `request.add` | yes | yes | yes | no | no | no | no |
+| See the enquiries `enquiry.list` | own | own | yes | no | no | no | no |
+| Add an enquiry `enquiry.add` | yes | yes | yes | no | no | no | no |
 ```
 
 `internal/recipetest/workspaces/` holds this example as a working test,
@@ -3323,12 +3323,12 @@ add the link at the end of the footer's Privacy line, after
 way, neither adds a byte to a page while its setting is unset, so
 `TestV1PagesUnchanged` still passes:
 
-```html
+```text
 {{with .FrameTag}}{{.}}
 {{end}}</head>
 ```
 
-```html
+```text
 {{with .BuiltURL}}<p><a href="{{.}}">How this was built</a></p>{{end}}
 ```
 

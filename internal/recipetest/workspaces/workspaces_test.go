@@ -1,5 +1,5 @@
 // Package workspaces_test is the worked example of docs/RECIPES.md's
-// "Records kept apart for each workspace": a requests table kept apart for
+// "Records kept apart for each workspace": an enquiries table kept apart for
 // each workspace, checked by the access matrix and by testkit.Lifecycle. It
 // is a package of its own because ownership.New records tenancy for the
 // whole test binary, and the starter app declares none.
@@ -26,7 +26,7 @@ import (
 
 const origin = "https://workspaces.example.org"
 
-const schema = `CREATE TABLE requests (
+const schema = `CREATE TABLE enquiries (
     id           INTEGER PRIMARY KEY,
     author_email TEXT NOT NULL,
     workspace    TEXT,
@@ -64,18 +64,18 @@ func newApp(t *testing.T) *app {
 	return &app{db: db, own: own, m: m}
 }
 
-// addRequest stores the tenant from the grant, beside the owner, in the
+// addEnquiry stores the tenant from the grant, beside the owner, in the
 // same INSERT. Neither ever comes from the form.
-func (a *app) addRequest(ctx context.Context, g ownership.Grant, body string) (int64, error) {
-	owner, err := g.Owner("requests")
+func (a *app) addEnquiry(ctx context.Context, g ownership.Grant, body string) (int64, error) {
+	owner, err := g.Owner("enquiries")
 	if err != nil {
 		return 0, err
 	}
-	tenant, err := g.Tenant("requests")
+	tenant, err := g.Tenant("enquiries")
 	if err != nil {
 		return 0, err
 	}
-	res, err := a.db.ExecContext(ctx, `INSERT INTO requests(author_email, workspace, body) VALUES (?, ?, ?)`, owner, tenant, body)
+	res, err := a.db.ExecContext(ctx, `INSERT INTO enquiries(author_email, workspace, body) VALUES (?, ?, ?)`, owner, tenant, body)
 	if err != nil {
 		return 0, err
 	}
@@ -84,18 +84,18 @@ func (a *app) addRequest(ctx context.Context, g ownership.Grant, body string) (i
 
 func (a *app) routes() http.Handler {
 	rt := router.New(router.Options{PublicOrigin: origin, App: a.m.Name})
-	rt.HandleFunc("GET /requests", access.Role("user"), func(w http.ResponseWriter, r *http.Request) {
-		scope, err := a.own.Visible(r.Context(), "requests")
+	rt.HandleFunc("GET /enquiries", access.Role("user"), func(w http.ResponseWriter, r *http.Request) {
+		scope, err := a.own.Visible(r.Context(), "enquiries")
 		if err != nil {
 			http.Error(w, "refused", http.StatusNotFound)
 			return
 		}
-		cond, args, err := scope.Where("requests")
+		cond, args, err := scope.Where("enquiries")
 		if err != nil {
 			http.Error(w, "failed", http.StatusInternalServerError)
 			return
 		}
-		rows, err := a.db.QueryContext(r.Context(), `SELECT body FROM requests WHERE `+cond+` ORDER BY id`, args...)
+		rows, err := a.db.QueryContext(r.Context(), `SELECT body FROM enquiries WHERE `+cond+` ORDER BY id`, args...)
 		if err != nil {
 			http.Error(w, "failed", http.StatusInternalServerError)
 			return
@@ -109,17 +109,17 @@ func (a *app) routes() http.Handler {
 			fmt.Fprintln(w, b)
 		}
 	})
-	rt.HandleFunc("POST /requests", access.Role("user"), func(w http.ResponseWriter, r *http.Request) {
-		g, err := a.own.Create(r.Context(), "requests")
+	rt.HandleFunc("POST /enquiries", access.Role("user"), func(w http.ResponseWriter, r *http.Request) {
+		g, err := a.own.Create(r.Context(), "enquiries")
 		if err != nil {
 			http.Error(w, "refused", http.StatusNotFound)
 			return
 		}
-		if _, err := a.addRequest(r.Context(), g, r.FormValue("body")); err != nil {
+		if _, err := a.addEnquiry(r.Context(), g, r.FormValue("body")); err != nil {
 			http.Error(w, "failed", http.StatusInternalServerError)
 			return
 		}
-		http.Redirect(w, r, "/requests", http.StatusSeeOther)
+		http.Redirect(w, r, "/enquiries", http.StatusSeeOther)
 	})
 	return rt
 }
@@ -140,7 +140,7 @@ func (a *app) options(signer *testkit.Signer) testkit.Options {
 			if err != nil {
 				t.Fatal(err)
 			}
-			id, err := a.addRequest(ctx, g, "Request "+marker)
+			id, err := a.addEnquiry(ctx, g, "Enquiry "+marker)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -154,11 +154,11 @@ func TestWorkspaceMatrix(t *testing.T) {
 	signer := testkit.SignedIdentity(t, "workspaces")
 	a := newApp(t)
 	testkit.Run(t, "access-matrix.md", a.options(signer), map[string]testkit.Action{
-		"request.list": testkit.List("requests", func() *http.Request {
-			return httptest.NewRequest(http.MethodGet, "/requests", nil)
+		"enquiry.list": testkit.List("enquiries", func() *http.Request {
+			return httptest.NewRequest(http.MethodGet, "/enquiries", nil)
 		}),
-		"request.add": testkit.Create("requests", func(marker string) *http.Request {
-			r := httptest.NewRequest(http.MethodPost, "/requests", strings.NewReader(url.Values{"body": {"Request " + marker}}.Encode()))
+		"enquiry.add": testkit.Create("enquiries", func(marker string) *http.Request {
+			r := httptest.NewRequest(http.MethodPost, "/enquiries", strings.NewReader(url.Values{"body": {"Enquiry " + marker}}.Encode()))
 			r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 			return r
 		}),

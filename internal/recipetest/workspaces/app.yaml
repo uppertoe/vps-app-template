@@ -11,8 +11,8 @@ roles:
 tenancy:
   label: Workspace
 records:
-  - table: requests
-    label: Requests
+  - table: enquiries
+    label: Enquiries
     owner: author_email
     tenant: workspace
     read: managed:admin

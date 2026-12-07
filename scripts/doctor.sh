@@ -207,7 +207,8 @@ if ! command -v docker >/dev/null 2>&1; then
   context=nocli
   record docker_daemon true fail not_running "" ""
 else
-  v="$(docker version --format '{{.Client.Version}}' 2>/dev/null | head -1 | ver '^[0-9]+(\.[0-9]+)+')"
+  # docker --version never contacts the engine, so it cannot hang.
+  v="$(docker --version 2>/dev/null | head -1 | ver '[0-9]+(\.[0-9]+)+')"
   record docker_cli true ok "" "$v" ""
   case "$(docker context show 2>/dev/null)" in
     colima*) context=colima ;;

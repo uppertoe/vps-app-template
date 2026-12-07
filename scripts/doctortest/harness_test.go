@@ -120,12 +120,11 @@ esac
 }
 
 type repo struct {
-	t      *testing.T
-	dir    string
-	fake   string
-	bin    string
-	report string
-	env    []string
+	t    *testing.T
+	dir  string
+	fake string
+	bin  string
+	env  []string
 }
 
 func newRepo(t *testing.T) *repo {

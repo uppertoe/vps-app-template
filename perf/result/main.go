@@ -80,9 +80,25 @@ type Machine struct {
 	CPUs int    `json:"cpus"`
 }
 
-// Dataset names the data the app held during the run.
+// Dataset names the data the app held during the run: "empty", or a
+// seeded dataset (make seed) with its plan, method and checksum.
 type Dataset struct {
-	Name string `json:"name"`
+	Name     string   `json:"name"`
+	Size     *float64 `json:"size,omitempty"`
+	Seed     *float64 `json:"seed,omitempty"`
+	Method   string   `json:"method,omitempty"`
+	Checksum string   `json:"checksum,omitempty"`
+}
+
+// SQLite is what the database did during a scenario, from the perf build's
+// /debug/sqlite read before and after it: numbers only.
+type SQLite struct {
+	Waits          int64 `json:"waits"`
+	WaitMS         int64 `json:"wait_ms"`
+	BusyRetries    int64 `json:"busy_retries"`
+	SlowTx         int64 `json:"slow_tx"`
+	LongestTxMS    int64 `json:"longest_tx_ms"`
+	WALGrowthBytes int64 `json:"wal_growth_bytes"`
 }
 
 // Scenario is one k6 script's run.
@@ -99,6 +115,7 @@ type Scenario struct {
 	MemorySamples     int         `json:"memory_samples"`
 	GoroutinesBefore  *int        `json:"goroutines_before"`
 	GoroutinesAfter   *int        `json:"goroutines_after"`
+	SQLite            *SQLite     `json:"sqlite"`
 }
 
 // Route is the response times of one route, in milliseconds.
@@ -171,8 +188,20 @@ func Build(dir string) Record {
 	rec.Commit = run["commit"]
 	rec.Dirty = run["dirty"] == "true"
 	rec.K6Version = run["k6_version"]
-	if run["dataset"] != "" {
-		rec.Dataset.Name = run["dataset"]
+	datasetProblem := ""
+	if name := run["dataset"]; name != "" && name != "empty" {
+		rec.Dataset.Name = name
+		rec.Dataset.Method = run["dataset_method"]
+		rec.Dataset.Checksum = run["dataset_checksum"]
+		if v, ok := number(run["dataset_size"]); ok {
+			rec.Dataset.Size = &v
+		}
+		if v, ok := number(run["dataset_seed"]); ok {
+			rec.Dataset.Seed = &v
+		}
+		if rec.Dataset.Size == nil || rec.Dataset.Seed == nil || rec.Dataset.Method == "" || !strings.HasPrefix(rec.Dataset.Checksum, "sha256:") {
+			datasetProblem = "The dataset " + name + " is not fully recorded, so the run cannot show which data it used."
+		}
 	}
 	if v, ok := number(run["rest_rss_kb"]); ok {
 		mib := round(v / 1024)
@@ -193,6 +222,9 @@ func Build(dir string) Record {
 		rec.Scenarios = append(rec.Scenarios, buildScenario(dir, name))
 	}
 	rec.Outcome, rec.Reason = decideRun(run, rec.Scenarios)
+	if datasetProblem != "" && rec.Outcome == Pass {
+		rec.Outcome, rec.Reason = Inconclusive, datasetProblem
+	}
 	return rec
 }
 
@@ -278,6 +310,19 @@ func buildScenario(dir, name string) Scenario {
 		}
 	}
 
+	before, berr := readSQLite(filepath.Join(dir, "scenario."+name+".sqlite_before.json"))
+	after, aerr := readSQLite(filepath.Join(dir, "scenario."+name+".sqlite_after.json"))
+	if berr == nil && aerr == nil {
+		s.SQLite = &SQLite{
+			Waits:          after["waits"] - before["waits"],
+			WaitMS:         after["wait_ms"] - before["wait_ms"],
+			BusyRetries:    after["busy_retries"] - before["busy_retries"],
+			SlowTx:         after["slow_tx"] - before["slow_tx"],
+			LongestTxMS:    after["longest_tx_ms"],
+			WALGrowthBytes: after["wal_bytes"] - before["wal_bytes"],
+		}
+	}
+
 	declared, derr := readDeclared(filepath.Join(dir, "scenario."+name+".thresholds.json"))
 	summary, serr := readSummary(filepath.Join(dir, "scenario."+name+".summary.json"))
 	if serr == nil {
@@ -341,6 +386,11 @@ func decideScenario(f map[string]string, s Scenario, derr, serr error) (string, 
 	}
 	if *s.DroppedIterations > 0 {
 		return Fail, fmt.Sprintf("k6 dropped %v iterations because the app could not keep up.", *s.DroppedIterations)
+	}
+	// A missed threshold is a finding even without the counters; a pass
+	// needs them.
+	if s.SQLite == nil {
+		return Inconclusive, "The database's counters were not read before and after the scenario."
 	}
 	if len(absent) > 0 {
 		return Inconclusive, "k6's summary does not report: " + strings.Join(absent, "; ") + "."
@@ -406,6 +456,30 @@ func routes(s summary) []Route {
 		out = []Route{}
 	}
 	return out
+}
+
+// sqliteKeys are the numbers /debug/sqlite reports. Anything else in the
+// answer is ignored, and never reaches the record.
+var sqliteKeys = []string{"waits", "wait_ms", "busy_retries", "slow_tx", "longest_tx_ms", "wal_bytes"}
+
+func readSQLite(path string) (map[string]int64, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, errors.New("the reading is missing")
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(b, &raw); err != nil {
+		return nil, errors.New("the reading is not JSON")
+	}
+	out := map[string]int64{}
+	for _, k := range sqliteKeys {
+		var v int64
+		if json.Unmarshal(raw[k], &v) != nil {
+			return nil, fmt.Errorf("the reading has no number for %s", k)
+		}
+		out[k] = v
+	}
+	return out, nil
 }
 
 // readDeclared reads the thresholds the script declares, from k6 inspect,

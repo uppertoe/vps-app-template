@@ -34,7 +34,7 @@ func (s *Store) AddNote(ctx context.Context, g ownership.Grant, body string) (No
 	if body == "" || utf8.RuneCountInString(body) > MaxNoteLength {
 		return Note{}, ErrNoteLength
 	}
-	at := now()
+	at := s.now()
 	var id int64
 	if err := s.db.QueryRowContext(ctx, `INSERT INTO notes(body, created_at) VALUES (?, ?) RETURNING id`, body, at).Scan(&id); err != nil {
 		return Note{}, err
@@ -65,6 +65,22 @@ func (s *Store) Notes(ctx context.Context, scope ownership.Scope, limit int) ([]
 		out = append(out, n)
 	}
 	return out, rows.Err()
+}
+
+// Note returns the note with id, if it is in the scope.
+func (s *Store) Note(ctx context.Context, scope ownership.Scope, id int64) (Note, error) {
+	cond, args, err := scope.Where("notes")
+	if err != nil {
+		return Note{}, err
+	}
+	var n Note
+	var at string
+	err = s.db.QueryRowContext(ctx, `SELECT id, body, created_at FROM notes WHERE id = ? AND `+cond, append([]any{id}, args...)...).Scan(&n.ID, &n.Body, &at)
+	if err != nil {
+		return Note{}, err
+	}
+	n.CreatedAt, _ = time.Parse(time.RFC3339Nano, at)
+	return n, nil
 }
 
 // CountNotes counts the notes in the scope.

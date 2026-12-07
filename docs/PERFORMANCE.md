@@ -94,6 +94,24 @@ on `http_req_duration{route:…}` for every route it requests, and the
 `dropped_iterations`, `http_req_failed` and `checks` thresholds that the
 existing scenarios declare.
 
+### Seeded data
+
+An empty database hides a missing index, a scan and an unbounded list, so
+measure a list on data of a realistic size. `make seed SIZE=10k` builds a
+deterministic dataset in `perf/data/` (sizes 100, 10k, 100k and 1m, and
+`SEED=1` by default), and `make perf DATA=10k` runs the scenarios on a copy
+of it. The same size and seed give the same data on every computer, and the
+sidecar file beside each dataset holds its checksum. A dataset whose
+checksum, plan or migrations no longer match is rebuilt; a good one is
+reused.
+
+Up to 10,000 notes are added through the store, as people add them, by
+fifty people of whom the first few own most of the notes. Larger datasets
+are written in bulk, and a sample is then read back through the store. When
+you add a record type, add it to `cmd/seed` in the same way. A dataset that
+cannot be built makes the run inconclusive; the run never falls back to an
+empty database.
+
 ### The result
 
 The record gives one outcome for the run, with the reason:
@@ -112,11 +130,14 @@ never a pass.
 
 The record holds the commit and whether the working tree had changes, the k6
 and Go versions, the computer's operating system, architecture and processor
-count, the dataset (`empty` until synthetic data arrives), the app's memory
+count, the dataset (`empty`, or the seeded dataset's size, seed, method and checksum), the app's memory
 at rest, and for each scenario the requests made, the visits dropped, the
 p50, p95 and p99 response times of each route, each threshold and whether it
 was met, the peak memory from a sample every quarter of a second, and the
-app's goroutines before and after. It holds no header, identity or setting.
+app's goroutines before and after, and what the database did: queries
+that waited for the connection, transactions retried after `SQLITE_BUSY`,
+transactions over 100 ms, the longest transaction and how much the WAL
+grew. It holds no header, identity, setting or SQL.
 
 To see where the time went, run `go tool pprof -top perf/out/browse.cpu.pprof`.
 For memory, use `perf/out/browse.heap.pprof`. Add `-http=:0` in place of

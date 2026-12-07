@@ -77,7 +77,6 @@ inconclusive() { fact inconclusive "$1" run; exit; }
 fact started_at "$(now)" run
 fact commit "$(git rev-parse HEAD 2>/dev/null || echo unknown)" run
 if [ -n "$(git status --porcelain 2>/dev/null)" ]; then fact dirty true run; else fact dirty false run; fi
-fact dataset empty run
 
 if ! command -v go >/dev/null 2>&1; then
   nogo="make perf needs Go, which this computer does not have. Run make doctor, which says how to install it."
@@ -88,6 +87,17 @@ GOTOOLCHAIN="$(go env GOVERSION)" || skip "Go could not select the toolchain go.
 export GOTOOLCHAIN
 
 go build -o bin/perfresult ./perf/result || inconclusive "The result tool did not build."
+
+# The dataset: empty unless DATA names a size, which is checked here before
+# anything is built or run.
+data="${DATA:-}"
+if [ -n "$data" ]; then
+  if ! printf '%s' "$data" | grep -Eq '^[1-9][0-9]{0,7}[kKmM]?$'; then
+    skip "DATA=$data is not a dataset size such as 100, 10k, 100k or 1m."
+  fi
+else
+  fact dataset empty run
+fi
 
 # The scenarios.
 if [ -n "${SCENARIO:-}" ]; then
@@ -114,6 +124,17 @@ fi
 [ "$(have)" = "$want" ] || skip "bin/k6 reports $(have), not the pinned $want."
 fact k6_version "$want" run
 
+# A seeded dataset (make seed), built or reused, then copied so that the run
+# never changes the cache. A dataset that cannot be built is inconclusive:
+# the run never falls back to an empty database.
+if [ -n "$data" ]; then
+  name="$(printf '%s' "$data" | tr 'KM' 'km')"
+  go run -tags perf ./cmd/seed -size "$data" -seed 1 -facts "$FACTS/run.facts" >"$OUT/seed.log" 2>&1 \
+    || inconclusive "The dataset DATA=$data could not be built; see $OUT/seed.log."
+  cp "perf/data/$name-1.db" "$work/app.db" \
+    || inconclusive "The dataset DATA=$data could not be copied for the run."
+fi
+
 CGO_ENABLED=0 go build -tags perf -trimpath -o bin/perf-server ./cmd/server \
   || inconclusive "The app did not build with the profiler."
 
@@ -135,6 +156,11 @@ goroutines() {
   curl -fsS "http://127.0.0.1:${PPROF_PORT}/debug/pprof/goroutine?debug=1" 2>/dev/null \
     | awk 'NR==1 && /total/ {print $NF; exit}'
 }
+# The database's counters (/debug/sqlite in the perf build); a reading that
+# fails leaves no file, and the scenario is then inconclusive.
+sqlite_read() {
+  curl -fsS -o "$1" "http://127.0.0.1:${PPROF_PORT}/debug/sqlite" 2>/dev/null || rm -f "$1"
+}
 fact rest_rss_kb "$(rss)" run
 
 names=()
@@ -147,6 +173,7 @@ for s in "${scenarios[@]}"; do
   echo "Scenario $name"
   bin/k6 inspect "$s" >"$FACTS/$f.thresholds.json" 2>"$OUT/$name.inspect.log" || rm -f "$FACTS/$f.thresholds.json"
   fact goroutines_before "$(goroutines)" "$f"
+  sqlite_read "$FACTS/$f.sqlite_before.json"
 
   # The app's memory every quarter of a second, for the peak.
   ( while kill -0 "$pid" 2>/dev/null; do ps -o rss= -p "$pid" 2>/dev/null | tr -d ' '; sleep 0.25; done ) >"$FACTS/$f.rss" &
@@ -176,6 +203,7 @@ for s in "${scenarios[@]}"; do
     fact profile ok "$f"
   fi
   fact goroutines_after "$(goroutines)" "$f"
+  sqlite_read "$FACTS/$f.sqlite_after.json"
   echo "Memory after $name: $(( $(rss) / 1024 )) MB"
 done
 

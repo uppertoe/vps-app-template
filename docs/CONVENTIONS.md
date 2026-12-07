@@ -42,12 +42,41 @@ Every form works without JavaScript: give it `method` and `action` as well as
 - Store text as the person typed it, trimmed. Escaping happens in the
   template, never before saving.
 
+## Two copies of the app at once
+
+During a deploy, the old and the new container serve from one database for a
+few seconds, and a container that crashes can restart beside its
+replacement. Write every feature so that it still works with two copies of
+the app running.
+
+- Keep nothing a later request needs in memory. The gateway names the person
+  on every request, and a device cookie holds what the app must remember
+  about a device.
+- Write files only to the database under `/data`. The rest of the
+  container's file system is read-only.
+- Put work done outside a request on the job queue, never in a goroutine of
+  its own. A job must be safe to run twice, because the queue runs a job
+  again when its container stops part-way.
+- Make a check and the write it protects in one transaction. The database
+  keeps the record correct; a lock in the process cannot.
+- Treat a value held in memory as a copy that may be out of date, and read
+  anything that decides an outcome from the database.
+- Take a lease for work that must run in one place at a time, as
+  `cmd/server/main.go` does for the snapshot.
+- Write each migration so that the previous release still runs against it,
+  because the previous release keeps serving while the new one starts.
+- Where a rule can be stated as a `UNIQUE` or `CHECK` constraint, add the
+  constraint in the migration as well as the check in the store. The
+  constraint holds even where a check has been missed.
+
 ## Tests
 
 - Store tests use a temporary SQLite file.
 - Web tests build the server with a temporary store and send requests with
   the `Remote-*` headers set, as `web_test.go` does. Test each route as
   someone who should be admitted and as someone who should not.
+- `cmd/server/twoinstance_test.go` starts the app twice on one data
+  directory, as a deploy does. `go test -short` skips it.
 - `e2e/browser_check.py` opens every page in a real browser and fails on
   anything the CSP blocks. Add each new page to its `PAGES` list.
 

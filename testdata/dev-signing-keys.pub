@@ -1,0 +1,4 @@
+# A public key with no private key, for make run with GATEWAY_ASSERTION=enforce.
+# Nothing can sign with it; the dev sign-in page is not checked against it.
+# See "Records kept apart for each workspace" in docs/RECIPES.md.
+GAhHCR-M_vl5EyMv6TYEJW-R6VEaML-EVnIVasySajc H_bOCTlT8ouOA6aNL9KS2hSgCQPxrgRy_FbyQVf74V4

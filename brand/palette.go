@@ -10,16 +10,13 @@ import (
 // The palette in brand.yaml becomes the colour tokens in brand.css. Each
 // colour has a role: the lead colour is the app's main colour, the next is
 // the highlight, and the other three are accents. A colour that carries
-// text is darkened (or, in dark mode, lightened) a step at a time until its
-// text reaches 4.5:1, and the generator says which colours it changed.
+// text is darkened a step at a time until its text reaches 4.5:1, and the
+// generator says which colours it changed. Apps are light only until a
+// reworked dark mode is approved.
 
 // MinText is the contrast every text colour must reach against its
 // background (WCAG 2.2 AA for body text).
 const MinText = 4.5
-
-// minFill is the contrast a coloured shape must reach against the page in
-// dark mode, so that it reads as a shape (WCAG 2.2 non-text contrast).
-const minFill = 3.0
 
 type rgb [3]float64
 
@@ -109,7 +106,9 @@ type Token struct{ Name, Value string }
 
 // Theme is the result of deriving the tokens from a palette.
 type Theme struct {
-	Light, Dark []Token
+	// Light is the only theme: apps are light only until a reworked dark
+	// mode is approved.
+	Light []Token
 	// Notes say which colours were changed to keep text readable.
 	Notes []string
 }
@@ -162,7 +161,7 @@ func Derive(palette []string, lead int) (Theme, error) {
 			b = b.mix(black, 0.06)
 		}
 		if b != raw[i] {
-			note("Colour %d (%s), %s, is darkened to %s in light mode so that text on it reaches 4.5:1.", pos[i], raw[i].hex(), roleNames[i], b.hex())
+			note("Colour %d (%s), %s, is darkened to %s so that text on it reaches 4.5:1.", pos[i], raw[i].hex(), roleNames[i], b.hex())
 		}
 		return b
 	}
@@ -218,58 +217,6 @@ func Derive(palette []string, lead int) (Theme, error) {
 		Token{"danger", "#b42318"}, Token{"on-danger", "#ffffff"}, Token{"danger-ink", "#7f1d1d"}, Token{"danger-tint", "#fde4e4"},
 	)
 
-	// Dark mode, from the same palette: the page is the ink colour taken
-	// most of the way to black, text is the main colour taken almost to
-	// white, and each fill is lightened until it stands out from the page
-	// and its text reaches 4.5:1.
-	ground := ink.mix(black, 0.6)
-	surface := ground.mix(white, 0.07)
-	text := raw[0].mix(white, 0.92)
-	donor := func(bg rgb) rgb {
-		if contrast(bg, ground) >= contrast(bg, white) {
-			return ground
-		}
-		return white
-	}
-	fitDark := func(i int) rgb {
-		b := raw[i]
-		for n := 0; n < 40 && (contrast(b, ground) < minFill || math.Max(contrast(b, white), contrast(b, ground)) < MinText); n++ {
-			b = b.mix(white, 0.06)
-		}
-		if b != raw[i] {
-			note("Colour %d (%s), %s, is lightened to %s in dark mode so that it stands out from the page.", pos[i], raw[i].hex(), roleNames[i], b.hex())
-		}
-		return b
-	}
-	darkTints := [5]rgb{}
-	for i := range 5 {
-		darkTints[i] = raw[i].mix(ground, 0.78)
-	}
-	darkMuted := readable(text, surface, 0.35, ground, darkTints[0])
-	th.Dark = []Token{
-		{"ground", ground.hex()},
-		{"surface", surface.hex()},
-		{"ink", text.hex()},
-		{"muted", darkMuted.hex()},
-		{"rule", text.mix(ground, 0.75).hex()},
-	}
-	darkFills := [5]rgb{}
-	for i := range 5 {
-		darkFills[i] = fitDark(i)
-	}
-	th.Dark = append(th.Dark, Token{"shadow", darkFills[1].hex()})
-	for i, n := range names {
-		th.Dark = append(th.Dark,
-			Token{n, darkFills[i].hex()},
-			Token{"on-" + n, donor(darkFills[i]).hex()},
-			Token{n + "-tint", darkTints[i].hex()},
-		)
-	}
-	th.Dark = append(th.Dark,
-		Token{"success", "#4ade80"}, Token{"success-ink", "#bbf7d0"}, Token{"success-tint", "#12301f"},
-		Token{"warning", "#fbbf24"}, Token{"warning-ink", "#fde68a"}, Token{"warning-tint", "#3a2a05"},
-		Token{"danger", "#f97066"}, Token{"on-danger", "#1a0505"}, Token{"danger-ink", "#fecaca"}, Token{"danger-tint", "#3d1414"},
-	)
 	return th, nil
 }
 

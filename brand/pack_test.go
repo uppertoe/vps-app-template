@@ -45,25 +45,23 @@ func TestEveryPackGenerates(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for mode, tokens := range map[string][]Token{"light": th.Light, "dark": th.Dark} {
-			for _, pair := range TextPairs(tokens) {
-				if c := Contrast(pair[0], pair[1]); c < MinText {
-					t.Errorf("%s %s: %s on %s is %.2f:1", name, mode, pair[0], pair[1], c)
-				}
+		for _, pair := range TextPairs(th.Light) {
+			if c := Contrast(pair[0], pair[1]); c < MinText {
+				t.Errorf("%s: %s on %s is %.2f:1", name, pair[0], pair[1], c)
 			}
 		}
 		css := string(out.CSS)
-		light, dark, _ := strings.Cut(css, "@media (prefers-color-scheme: dark)")
-		for mode, block := range map[string]string{"light": light, "dark": dark} {
-			band := cssToken(block, "band")
-			on := cssToken(block, "on-band")
-			if band == "" || on == "" {
-				t.Errorf("%s %s: the band tokens are missing", name, mode)
-				continue
-			}
-			if c := Contrast(on, band); c < MinText {
-				t.Errorf("%s %s: band text %s on %s is %.2f:1", name, mode, on, band, c)
-			}
+		// Apps are light only: the pack's dark colours must not reach the
+		// app's stylesheet.
+		if strings.Contains(css, "prefers-color-scheme") || !strings.Contains(css, "color-scheme: light;") {
+			t.Errorf("%s: brand.css is not light only", name)
+		}
+		band := cssToken(css, "band")
+		on := cssToken(css, "on-band")
+		if band == "" || on == "" {
+			t.Errorf("%s: the band tokens are missing", name)
+		} else if c := Contrast(on, band); c < MinText {
+			t.Errorf("%s: band text %s on %s is %.2f:1", name, on, band, c)
 		}
 		if info.HeadingFont != "" {
 			if !strings.Contains(css, `font-family: "`+info.HeadingFont+`"`) {

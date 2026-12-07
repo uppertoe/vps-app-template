@@ -43,8 +43,8 @@ func TestCSSIsCurrent(t *testing.T) {
 	})
 }
 
-// Every palette, whatever its colours, must give readable text in both
-// modes, with every colour leading in turn.
+// Every palette, whatever its colours, must give readable text, with every
+// colour leading in turn.
 func TestEveryPaletteIsReadable(t *testing.T) {
 	palettes := []string{
 		"https://coolors.co/2a9d8f-e9c46a-f4a261-e76f51-264653",
@@ -66,20 +66,9 @@ func TestEveryPaletteIsReadable(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			for mode, tokens := range map[string][]Token{"light": th.Light, "dark": th.Dark} {
-				for _, pair := range TextPairs(tokens) {
-					if c := Contrast(pair[0], pair[1]); c < MinText {
-						t.Errorf("%s lead %d %s: %s on %s is %.2f:1", p, lead, mode, pair[0], pair[1], c)
-					}
-				}
-			}
-			v := map[string]string{}
-			for _, tk := range th.Dark {
-				v[tk.Name] = tk.Value
-			}
-			for _, n := range []string{"primary", "highlight", "accent-1", "accent-2", "accent-3"} {
-				if c := Contrast(v[n], v["ground"]); c < minFill {
-					t.Errorf("%s lead %d dark: %s does not stand out from the page (%.2f:1)", p, lead, n, c)
+			for _, pair := range TextPairs(th.Light) {
+				if c := Contrast(pair[0], pair[1]); c < MinText {
+					t.Errorf("%s lead %d: %s on %s is %.2f:1", p, lead, pair[0], pair[1], c)
 				}
 			}
 		}

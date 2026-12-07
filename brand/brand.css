@@ -3,9 +3,8 @@
 
    Palette: #2a9d8f #e9c46a #f4a261 #e76f51 #264653. Lead colour: 1.
    Changes made to keep text readable:
-   - Colour 1 (#2a9d8f), the main colour, is darkened to #238376 in light mode so that text on it reaches 4.5:1.
-   - Colour 4 (#e76f51), accent 2, is darkened to #b4563f in light mode so that text on it reaches 4.5:1.
-   - Colour 5 (#264653), accent 3, is lightened to #566e79 in dark mode so that it stands out from the page.
+   - Colour 1 (#2a9d8f), the main colour, is darkened to #238376 so that text on it reaches 4.5:1.
+   - Colour 4 (#e76f51), accent 2, is darkened to #b4563f so that text on it reaches 4.5:1.
 */
 
 @font-face {
@@ -22,7 +21,7 @@
 }
 
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --brand-font-body: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", sans-serif;
   --brand-font-heading: "Unbounded", "Atkinson Hyperlegible Next", system-ui, sans-serif;
   --brand-ground: #ffffff;
@@ -60,44 +59,4 @@
   --brand-on-band: #ffffff;
   --brand-motif: none;
   --brand-line: #238376;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --brand-ground: #0f1c21;
-    --brand-surface: #202c31;
-    --brand-ink: #eef7f6;
-    --brand-muted: #a8b2b3;
-    --brand-rule: #475356;
-    --brand-shadow: #e9c46a;
-    --brand-primary: #2a9d8f;
-    --brand-on-primary: #0f1c21;
-    --brand-primary-tint: #153839;
-    --brand-highlight: #e9c46a;
-    --brand-on-highlight: #0f1c21;
-    --brand-highlight-tint: #3f4131;
-    --brand-accent-1: #f4a261;
-    --brand-on-accent-1: #0f1c21;
-    --brand-accent-1-tint: #41392f;
-    --brand-accent-2: #e76f51;
-    --brand-on-accent-2: #0f1c21;
-    --brand-accent-2-tint: #3f2e2c;
-    --brand-accent-3: #566e79;
-    --brand-on-accent-3: #ffffff;
-    --brand-accent-3-tint: #14252c;
-    --brand-success: #4ade80;
-    --brand-success-ink: #bbf7d0;
-    --brand-success-tint: #12301f;
-    --brand-warning: #fbbf24;
-    --brand-warning-ink: #fde68a;
-    --brand-warning-tint: #3a2a05;
-    --brand-danger: #f97066;
-    --brand-on-danger: #1a0505;
-    --brand-danger-ink: #fecaca;
-    --brand-danger-tint: #3d1414;
-    --brand-band: #2a9d8f;
-    --brand-on-band: #0f1c21;
-    --brand-motif: none;
-    --brand-line: #2a9d8f;
-  }
 }

@@ -80,7 +80,6 @@ func GenerateFrom(brandYAML []byte, packFS fs.FS) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	dark := i.DarkMode == nil || *i.DarkMode
 	out := Output{Files: map[string][]byte{}, Notes: th.Notes}
 
 	var b bytes.Buffer
@@ -130,17 +129,15 @@ func GenerateFrom(brandYAML []byte, packFS fs.FS) (Output, error) {
 }
 
 `)
-	scheme := "light"
-	if dark {
-		scheme = "light dark"
-	}
-	fmt.Fprintf(&b, ":root {\n  color-scheme: %s;\n", scheme)
+	// Apps are light only until a reworked dark mode is approved: the
+	// stylesheet carries no dark tokens, and a pack's dark block is not read.
+	b.WriteString(":root {\n  color-scheme: light;\n")
 	b.WriteString("  --brand-font-body: \"Atkinson Hyperlegible Next\", system-ui, -apple-system, \"Segoe UI\", sans-serif;\n")
 	fmt.Fprintf(&b, "  --brand-font-heading: %s;\n", heading)
 	for _, t := range th.Light {
 		fmt.Fprintf(&b, "  --brand-%s: %s;\n", t.Name, t.Value)
 	}
-	band, err := bandTokens(i.Pack.Name, packFS, th, false)
+	band, err := bandTokens(i.Pack.Name, packFS, th)
 	if err != nil {
 		return Output{}, err
 	}
@@ -148,20 +145,6 @@ func GenerateFrom(brandYAML []byte, packFS fs.FS) (Output, error) {
 		fmt.Fprintf(&b, "  --brand-%s: %s;\n", t.Name, t.Value)
 	}
 	b.WriteString("}\n")
-	if dark {
-		b.WriteString("\n@media (prefers-color-scheme: dark) {\n  :root {\n")
-		for _, t := range th.Dark {
-			fmt.Fprintf(&b, "    --brand-%s: %s;\n", t.Name, t.Value)
-		}
-		band, err := bandTokens(i.Pack.Name, packFS, th, true)
-		if err != nil {
-			return Output{}, err
-		}
-		for _, t := range band {
-			fmt.Fprintf(&b, "    --brand-%s: %s;\n", t.Name, t.Value)
-		}
-		b.WriteString("  }\n}\n")
-	}
 	out.CSS = b.Bytes()
 	return out, nil
 }
@@ -169,14 +152,10 @@ func GenerateFrom(brandYAML []byte, packFS fs.FS) (Output, error) {
 // bandTokens are the header band's colour, its text colour, its one motif
 // and the line beneath it. A pack brings its own; an app without a pack uses
 // its main colour and no motif.
-func bandTokens(pack string, packFS fs.FS, th Theme, dark bool) ([]Token, error) {
+func bandTokens(pack string, packFS fs.FS, th Theme) ([]Token, error) {
 	if pack == "" {
-		toks := th.Light
-		if dark {
-			toks = th.Dark
-		}
 		get := func(n string) string {
-			for _, t := range toks {
+			for _, t := range th.Light {
 				if t.Name == n {
 					return t.Value
 				}
@@ -188,23 +167,9 @@ func bandTokens(pack string, packFS fs.FS, th Theme, dark bool) ([]Token, error)
 			{"motif", "none"}, {"line", get("primary")},
 		}, nil
 	}
-	light, err := packCSS(packFS, false)
+	m, err := packCSS(packFS)
 	if err != nil {
 		return nil, err
-	}
-	m := light
-	if dark {
-		d, err := packCSS(packFS, true)
-		if err != nil {
-			return nil, err
-		}
-		m = map[string]string{}
-		for k, v := range light {
-			m[k] = v
-		}
-		for k, v := range d {
-			m[k] = v
-		}
 	}
 	return []Token{
 		{"band", m["brand-band"]}, {"on-band", m["brand-band-ink"]},

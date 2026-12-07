@@ -4,7 +4,13 @@ The app's look is bold type, a highlighter and shapes cut from a five-colour
 palette. The stylesheet (`internal/web/static/app.css`) provides every
 element below, so a new page is built from these classes rather than new
 styles. Run `make run` and open `/elements` to see each one in the current
-palette, in light and dark.
+palette.
+
+Apps are light only for now. The earlier dark mode was hard to read and
+looked muddy, so the generator writes no dark colours, sets
+`color-scheme: light`, and ignores the dark block of an organisation's pack.
+A reworked dark mode will come from the design-systems work, and will be
+switched on only once it is approved.
 
 ## An organisation's pack
 
@@ -46,9 +52,8 @@ palette: ["#2a9d8f", "#e9c46a", "#f4a261", "#e76f51", "#264653"]
 
 The quotes matter, because YAML reads an unquoted `#` as the start of a
 comment. The generator writes `brand/brand.css` and prints any colour
-it changed. A colour that carries text is darkened in light mode (and
-lightened in dark mode) until its text reaches 4.5:1, and the stylesheet's
-opening comment lists the same changes. CI fails if `brand.css` does not
+it changed. A colour that carries text is darkened until its text reaches
+4.5:1, and the stylesheet's opening comment lists the same changes. CI fails if `brand.css` does not
 match `brand.yaml`.
 
 Each colour has a role. The lead colour (set by `lead`, 1 by default) is the
@@ -62,7 +67,7 @@ apart at a glance.
 Text is the palette's darkest colour when that is dark enough for body text,
 and a near-black otherwise. Green, amber and red are fixed for states
 (approved, waiting, declined, errors), so a red palette never reads as an
-error. Set `dark_mode: false` to keep the app light on every device.
+error.
 
 The logo and icons in `brand/` are separate files with fixed colours.
 Replace them with the organisation's own, or redraw the default mark in the

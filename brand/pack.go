@@ -155,18 +155,15 @@ func readPackInfo(fsys fs.FS) (brands.Info, error) {
 	return contract.ReadInfo(b)
 }
 
-// packCSS reads one block of the pack's brand.css: light, or dark when dark
-// is true (the block a pack keeps for apps that follow the device).
-func packCSS(fsys fs.FS, dark bool) (map[string]string, error) {
+// packCSS reads the light block of the pack's brand.css. The pack's dark
+// block is not read, because apps are light only until a reworked dark mode
+// is approved.
+func packCSS(fsys fs.FS) (map[string]string, error) {
 	b, err := fs.ReadFile(fsys, "brand.css")
 	if err != nil {
 		return nil, fmt.Errorf("brand/pack/brand.css is missing: run make pack")
 	}
-	light, darkBlock, _ := strings.Cut(string(b), contract.DarkQuery)
-	src := light
-	if dark {
-		src = darkBlock
-	}
+	src, _, _ := strings.Cut(string(b), contract.DarkQuery)
 	m := map[string]string{}
 	for _, v := range cssVarRe.FindAllStringSubmatch(src, -1) {
 		m[v[1]] = strings.TrimSpace(strings.Join(strings.Fields(v[2]), " "))
@@ -182,7 +179,7 @@ func packPalette(fsys fs.FS) ([]string, brands.Info, error) {
 	if err != nil {
 		return nil, info, err
 	}
-	m, err := packCSS(fsys, false)
+	m, err := packCSS(fsys)
 	if err != nil {
 		return nil, info, err
 	}

@@ -8,3 +8,4 @@ __pycache__/
 /perf/out/
 /deploy/standalone/*.env
 /deploy/standalone/authelia/users.yml
+/doctor.json

@@ -1,0 +1,10 @@
+# The tools this project pins, which mise installs into the project without
+# administrator rights: run `mise install` in this folder. make doctor checks
+# them, and Docker, which is the one tool installed by hand.
+#
+# Go's version must equal the toolchain line in go.mod; make doctor fails
+# when they differ. k6 is pinned in tools/perf/go.mod, and make perf builds it.
+min_version = "2025.6.0"
+
+[tools]
+go = "1.27.4"

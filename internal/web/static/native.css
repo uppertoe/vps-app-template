@@ -244,7 +244,9 @@
 /* Wide screens with a sidebar: the menu stands down the left. */
 @media (min-width: 1024px) {
   [data-nav="sidebar"] .masthead { position: sticky; }
-  [data-nav="sidebar"] .masthead-nav { position: fixed; top: var(--bar-h); left: 0; bottom: 0; width: 15rem; padding: var(--space-4) var(--space-3); border-right: 1px solid var(--hairline); background: var(--brand-ground); overflow-y: auto; }
+  /* A height, not bottom: 0, because glass's backdrop filter makes the bar
+     the containing block of this fixed menu. */
+  [data-nav="sidebar"] .masthead-nav { position: fixed; top: var(--bar-h); left: 0; height: calc(100vh - var(--bar-h)); box-sizing: border-box; width: 15rem; padding: var(--space-4) var(--space-3); border-right: 1px solid var(--hairline); background: var(--brand-ground); overflow-y: auto; }
   [data-nav="sidebar"] .menu { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: var(--space-1); }
   [data-nav="sidebar"] .menu a { display: block; padding: var(--space-2) var(--space-3); border-bottom: 0; border-radius: min(var(--radius-m), 10px); }
   [data-nav="sidebar"] .menu a[aria-current="page"] { background: var(--brand-primary-tint); box-shadow: inset 3px 0 0 var(--brand-primary); }

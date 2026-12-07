@@ -263,10 +263,9 @@ func (r *repo) environ(extra ...string) []string {
 	if r.pathK6 != "" {
 		path = append(path, r.pathK6)
 	}
-	goDir := filepath.Dir(realGo)
 	for _, p := range filepath.SplitList(os.Getenv("PATH")) {
-		if p == goDir {
-			continue // the real Go is reached only through the fake
+		if fi, err := os.Stat(filepath.Join(p, "go")); err == nil && !fi.IsDir() {
+			continue // the real Go is reached only through the fake (go test adds GOROOT/bin too)
 		}
 		path = append(path, p)
 	}

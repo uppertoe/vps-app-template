@@ -29,15 +29,15 @@ fix_text() { # check problem os context
     os:unsupported_os:*)
       echo "make doctor runs on a Mac, on Linux, or on Windows inside WSL. On Windows, install WSL by running wsl --install in PowerShell, then open this folder from the Ubuntu terminal and run make doctor again." ;;
     mise:missing:mac)
-      echo "mise installs this project's pinned tools without administrator rights. Install it with brew install mise, or with curl https://mise.run | sh, follow its instructions to activate it in your shell, then run mise install in this folder." ;;
+      echo "mise installs this project's pinned tools without administrator rights. Install it with brew install mise, or with curl https://mise.run | sh, follow the installer's instructions to activate mise in your shell, then run mise install in this folder." ;;
     mise:missing:*)
-      echo "mise installs this project's pinned tools without administrator rights. Install it with curl https://mise.run | sh, follow its instructions to activate it in your shell, then run mise install in this folder." ;;
+      echo "mise installs this project's pinned tools without administrator rights. Install it with curl https://mise.run | sh, follow the installer's instructions to activate mise in your shell, then run mise install in this folder." ;;
     mise:too_old:*)
       echo "Your mise is older than this project needs. Update it with mise self-update, then run mise install in this folder." ;;
     go:missing:*)
       echo "Go is not installed. Run mise install in this folder, which installs the Go version that mise.toml names, then open a new terminal. If you do not have mise, install it first, as the mise line above explains." ;;
     go:wrong_version:*)
-      echo "Your Go is $5, and this project pins $6. Go downloads the pinned version itself when it builds, so the project still works. To match the pin exactly, run mise install in this folder." ;;
+      echo "Your Go is $5, and this project pins $6. Go downloads the pinned version itself when it builds the project, so the project still works. To match the pin exactly, run mise install in this folder." ;;
     go:too_old:*)
       echo "Your Go is too old to download the pinned version itself. Run mise install in this folder, then open a new terminal." ;;
     go_pins:pins_disagree:*)
@@ -54,15 +54,15 @@ fix_text() { # check problem os context
       echo "Docker is the one tool you install yourself. Install Docker Engine by following the instructions for your distribution at docs.docker.com/engine/install, add yourself to the docker group, sign out and back in, then run make doctor again." ;;
     docker_daemon:not_running:*)
       case "$3:$4" in
-        *:nocli) echo "Docker cannot run until it is installed, as the line above explains. Once it is installed, run make doctor again." ;;
+        *:nocli) echo "Docker cannot run until Docker is installed, as the line above explains. Once it is installed, run make doctor again." ;;
         mac:colima) echo "Docker is installed but not running. Start Colima by running colima start, then run make doctor again." ;;
         mac:orbstack) echo "Docker is installed but not running. Open OrbStack, then run make doctor again." ;;
-        mac:*) echo "Docker is installed but not running. Open Docker Desktop and wait until it says Docker is running, then run make doctor again." ;;
+        mac:*) echo "Docker is installed but not running. Open Docker Desktop and wait until Docker Desktop says Docker is running, then run make doctor again." ;;
         wsl:*) echo "Docker is installed but not running. Start Docker Desktop on Windows, check that WSL integration is on for this distribution, then run make doctor again." ;;
         *) echo "Docker is installed but not running. Start it by running sudo systemctl start docker, then run make doctor again." ;;
       esac ;;
     k6:missing:*|k6:wrong_version:*)
-      echo "make perf builds the pinned k6 the first time it runs, which takes a few minutes, and make doctor then reports it as in place. Nothing needs doing now." ;;
+      echo "make perf builds the pinned k6 the first time it runs, which takes a few minutes, and make doctor then reports k6 as in place. Nothing needs doing now." ;;
     *) echo "Run make doctor again after fixing the line above." ;;
   esac
 }
@@ -250,9 +250,9 @@ fi
 
 if [ "$failed" -eq 0 ]; then
   write_report ok
-  echo "make doctor: everything this project needs is in place. The report is $REPORT."
+  echo "make doctor: everything this project needs is in place. The full report is saved in $REPORT."
   exit 0
 fi
 write_report fail
-echo "make doctor: something this project needs is missing; the lines above say how to fix it. The report is $REPORT."
+echo "make doctor: something this project needs is missing; the lines above say how to fix each problem. The full report is saved in $REPORT."
 exit 1

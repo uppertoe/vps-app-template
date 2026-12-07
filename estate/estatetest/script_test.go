@@ -15,9 +15,24 @@ package estatetest
 //	                              (default: the --memory it was given, in bytes)
 //	FAKE_HANG=k6|inner            hang in the k6 container, or in the first
 //	                              docker command run inside the box
+//	FAKE_CURRENT / FAKE_INACTIVE  the box's memory.current and memory.stat
+//	                              inactive_file, in bytes (300 and 100 MiB)
+//	FAKE_PEAK                     the box's lifetime memory.peak (default
+//	                              its whole limit, as file cache leaves it)
+//	FAKE_BOX_OOM=1                the box's memory.events oom_kill rises by
+//	                              one on each read
+//	FAKE_OOM_CONTAINER=<name>     inner docker inspect reports that
+//	                              container OOM-killed
+//	FAKE_INTERLOCK=fail           the gateway's docker run -d fails
+//	FAKE_K6_SECONDS               how long docker wait takes for k6 (2)
 //
-// docker run prints a container ID: box-<n> for the dind box, k6-<n> for
-// the k6 container, and c-<n> for anything else.
+// A k6 docker run writes $FAKE_DIR/summary.json, when present, to the host
+// path its --summary-export names through its -v …:/out mount, and docker
+// wait answers 0.
+//
+// docker run prints a container ID: its --name when it has one, otherwise
+// box-<n> for the dind box, k6-<n> for the k6 container, and c-<n> for
+// anything else.
 
 import (
 	"bytes"
@@ -55,6 +70,12 @@ case "$sub" in
       *) echo "Server Version: 29.1.0"; echo "Total Memory: 16GiB"; echo "CPUs: 4" ;;
     esac ;;
   run)
+    name=""; prev=""
+    for a in "$@"; do
+      case "$prev" in --name) name=$a ;; esac
+      case "$a" in --name=*) name=${a#--name=} ;; esac
+      prev=$a
+    done
     case "$*" in
       *--privileged*)
         if [ "${FAKE_PRIVILEGED:-ok}" = refused ]; then echo "docker: Error response from daemon: privileged mode is incompatible with user namespaces." >&2; exit 125; fi
@@ -66,11 +87,23 @@ case "$sub" in
           prev=$a
         done
         echo "$mem" > "$FD/box.memory"
-        echo "box-$n" | tee -a "$FD/started" ;;
+        echo "${name:-box-$n}" | tee -a "$FD/started" ;;
       *k6*)
-        echo "k6-$n" >> "$FD/started"
+        echo "${name:-k6-$n}" >> "$FD/started"
         if [ "${FAKE_HANG:-}" = k6 ]; then touch "$FD/k6-hanging"; sleep 120; exit 1; fi
-        echo "k6-$n" ;;
+        outdir=""; export=""; prev=""
+        for a in "$@"; do
+          case "$prev" in
+            -v|--volume) case "$a" in *:/out) outdir=${a%:/out} ;; *:/out:*) outdir=${a%%:/out:*} ;; esac ;;
+            --summary-export) export=$a ;;
+          esac
+          case "$a" in --summary-export=*) export=${a#--summary-export=} ;; esac
+          prev=$a
+        done
+        if [ -n "$outdir" ] && [ -n "$export" ] && [ -f "$FD/summary.json" ]; then
+          cp "$FD/summary.json" "$outdir/${export#/out/}"
+        fi
+        echo "${name:-k6-$n}" ;;
       *) echo "c-$n" ;;
     esac ;;
   exec)
@@ -80,16 +113,30 @@ case "$sub" in
           m=$(cat "$FD/box.memory" 2>/dev/null)
           case "$m" in *m|*M) echo $(( ${m%?} * 1048576 )) ;; *g|*G) echo $(( ${m%?} * 1073741824 )) ;; *) echo "$m" ;; esac
         fi ;;
-      *memory.current*) echo 220200960 ;;
-      *memory.peak*) echo 346030080 ;;
-      *memory.events*) printf 'low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\n' ;;
+      *memory.current*) echo "${FAKE_CURRENT:-314572800}" ;;
+      *memory.stat*) printf 'anon 104857600\nfile 209715200\nactive_file 104857600\ninactive_file %s\n' "${FAKE_INACTIVE:-104857600}" ;;
+      *memory.peak*)
+        if [ -n "${FAKE_PEAK:-}" ]; then echo "$FAKE_PEAK"; else
+          m=$(cat "$FD/box.memory" 2>/dev/null)
+          case "$m" in *m|*M) echo $(( ${m%?} * 1048576 )) ;; *) echo 536870912 ;; esac
+        fi ;;
+      *memory.events*)
+        k=$(cat "$FD/box.oom" 2>/dev/null || echo 0)
+        printf 'low 0\nhigh 0\nmax 0\noom %s\noom_kill %s\n' "$k" "$k"
+        [ "${FAKE_BOX_OOM:-}" = 1 ] && echo $(( k + 1 )) > "$FD/box.oom" ;;
+      *OOMKilled*)
+        case "$*" in *" ${FAKE_OOM_CONTAINER:-none}"*) echo true ;; *) echo false ;; esac ;;
+      *vps-scaffold-auth*|*interlock*)
+        case "$*" in *" -d "*) [ "${FAKE_INTERLOCK:-ok}" = fail ] && { echo "docker: Error response from daemon: the gateway failed" >&2; exit 125; } ;; esac ;;
       *)
         if [ "${FAKE_HANG:-}" = inner ]; then touch "$FD/inner-hanging"; sleep 120; exit 1; fi ;;
     esac ;;
   save)
     prev=""
     for a in "$@"; do case "$prev" in -o|--output) : > "$a" ;; esac; prev=$a; done ;;
-  inspect) echo "sha256:$(printf 'e%.0s' $(seq 1 64))" ;;
+  inspect)
+    case "$*" in *OOMKilled*) echo false ;; *) echo "sha256:$(printf 'e%.0s' $(seq 1 64))" ;; esac ;;
+  wait) sleep "${FAKE_K6_SECONDS:-2}"; echo 0 ;;
   stats) echo "c-1 10MiB / 512MiB" ;;
   *) : ;;
 esac

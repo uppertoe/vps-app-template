@@ -17,8 +17,14 @@ package main
 //	                           in order, for estate-fit), and optionally
 //	                           skip=<reason>, inconclusive=<reason> or
 //	                           interrupted=<reason>
-//	phase.<p>.facts            k6_exit, box_memory_current_mib (idle),
-//	                           box_memory_peak_mib (mixed, noisy),
+//	phase.<p>.facts            k6_exit, box_memory_current_mib and
+//	                           box_working_set_mib (idle),
+//	                           box_memory_peak_mib (the box's lifetime peak,
+//	                           for information), box_working_set_peak_mib
+//	                           and box_working_set_samples (the phase's own
+//	                           samples of memory.current - inactive_file),
+//	                           box_oom_kill (the phase's rise in the box's
+//	                           memory.events oom_kill) (mixed, noisy),
 //	                           container_memory_mib.<name>, oom_kill.<name>,
 //	                           box_oom_killed=true, inconclusive=<reason>
 //	phase.<p>.summary.json     k6's --summary-export (mixed, noisy)
@@ -87,6 +93,9 @@ func decide(t *testing.T, in runFacts) map[string]any {
 	if in.Interrupted {
 		run = append(run, "interrupted=the run was interrupted")
 	}
+	if in.InterlockNotStarted {
+		run = append(run, "interlock_not_started=true")
+	}
 	run = append(run, in.Extra...)
 	write("run.facts", strings.Join(run, "\n")+"\n")
 
@@ -100,6 +109,18 @@ func decide(t *testing.T, in runFacts) map[string]any {
 		}
 		if p.BoxPeakMiB >= 0 && p.Name != "idle" {
 			f = append(f, fmt.Sprintf("box_memory_peak_mib=%g", p.BoxPeakMiB))
+		}
+		if p.Name == "idle" && p.WSMiB >= 0 {
+			f = append(f, fmt.Sprintf("box_working_set_mib=%g", p.WSMiB))
+		}
+		if p.Name != "idle" {
+			if p.WSPeakMiB >= 0 {
+				f = append(f, fmt.Sprintf("box_working_set_peak_mib=%g", p.WSPeakMiB))
+			}
+			if p.WSSamples >= 0 {
+				f = append(f, fmt.Sprintf("box_working_set_samples=%d", p.WSSamples))
+			}
+			f = append(f, fmt.Sprintf("box_oom_kill=%d", p.BoxOOMKill))
 		}
 		var cs []string
 		for c := range p.ContainerMiB {
@@ -151,6 +172,9 @@ var key = map[string]string{
 	"error_rate":    "error_rate",
 	"dropped":       "dropped_iterations",
 	"peak":          "box_memory_peak_mib",
+	"ws_peak":       "box_working_set_peak_mib",
+	"ws":            "box_working_set_mib",
+	"box_oom":       "box_oom_kills",
 	"current":       "box_memory_mib",
 	"containers":    "containers_mib",
 	"oom":           "oom_kills",

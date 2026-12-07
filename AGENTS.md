@@ -60,7 +60,7 @@ cannot be asked, take the unattended path:
   kitlint warns about these lines more loudly than any other, under the
   rule `provisional-hard`. CI's publish job refuses to publish the image
   while such a line remains, and the declaration lists each one, so a
-  server refuses an image built while one remained.
+  server also refuses an image published without that gate.
 - Never deploy the app, and never ask for it to be added to a server, while
   a `provisional: HARD:` line remains. Say so plainly in your report to the
   person who will read it.

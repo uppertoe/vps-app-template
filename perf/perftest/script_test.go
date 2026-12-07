@@ -5,6 +5,7 @@ package perftest
 // knows, and checks the run says so honestly instead.
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -479,6 +480,9 @@ func (r *repo) start(extra ...string) (*exec.Cmd, *strings.Builder) {
 	cmd.Dir = r.dir
 	cmd.Env = r.environ(extra...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	// The script's exit is what counts: a child left holding the output
+	// pipe must not keep Wait from returning.
+	cmd.WaitDelay = 2 * time.Second
 	out := &strings.Builder{}
 	cmd.Stdout, cmd.Stderr = out, out
 	must(r.t, cmd.Start())
@@ -504,7 +508,10 @@ func (r *repo) wait(cmd *exec.Cmd, d time.Duration, out *strings.Builder) int {
 	done := make(chan error, 1)
 	go func() { done <- cmd.Wait() }()
 	select {
-	case <-done:
+	case err := <-done:
+		if errors.Is(err, exec.ErrWaitDelay) {
+			r.t.Errorf("the script exited but left a child process holding its output (k6 or the app not stopped)")
+		}
 		return cmd.ProcessState.ExitCode()
 	case <-time.After(d):
 		syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)

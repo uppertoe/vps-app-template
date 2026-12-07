@@ -265,7 +265,7 @@ func TestNoGoSkips(t *testing.T) {
 
 func TestScenarioThatMatchesNothingSkips(t *testing.T) {
 	t.Parallel()
-	for _, sc := range []string{"nosuch", "zz*", "../k6/alpha", "alpha.js.bak"} {
+	for _, sc := range []string{"nosuch", "zz*", "alpha.js.bak", "../../README"} {
 		t.Run(sc, func(t *testing.T) {
 			r := newRepo(t)
 			res := r.run("SCENARIO=" + sc)

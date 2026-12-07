@@ -128,9 +128,15 @@ exit "$code"
 const fakeGo = `#!/bin/sh
 FD="${FAKE_DIR:?FAKE_DIR is not set}"
 printf '%s | %s\n' "$PWD" "$*" >> "$FD/go.log"
-sub=$1
+# go -C dir <command> ...: the directory may come before the command.
+dir=""
+case "$1" in
+  -C) dir=$2; sub=$3 ;;
+  -C=*) dir=${1#-C=}; sub=$2 ;;
+  *) sub=$1 ;;
+esac
 if [ "$sub" = build ] || [ "$sub" = install ]; then
-  out=""; dir=""; k6=0; server=0; prev=""
+  out=""; k6=0; server=0; prev=""
   for a in "$@"; do
     case "$prev" in -o) out=$a ;; -C) dir=$a ;; esac
     case "$a" in

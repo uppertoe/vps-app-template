@@ -16,6 +16,7 @@ type runFacts struct {
 	SkipReason  string
 	AppStarted  bool
 	Scenarios   []scenarioFacts
+	Extra       []string // more run.facts lines, such as the dataset's
 }
 
 type scenarioFacts struct {
@@ -29,6 +30,9 @@ type scenarioFacts struct {
 	GoroutinesAfter  int
 	SamplerErr       string
 	ProfilerErr      string
+	// SQLite is how the /debug/sqlite readings arrive: "" for a good pair,
+	// "no-before", "no-after" or "garbage".
+	SQLite string
 }
 
 type metricSpec struct {

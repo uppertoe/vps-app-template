@@ -23,8 +23,9 @@ FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c
 COPY --from=build /out/app /app
 COPY --from=build --chown=65532:65532 /data /data
 COPY --from=build /usr/local/go/lib/time/zoneinfo.zip /zoneinfo.zip
-# TZ is the zone the pages show times in. Set it to the app's own zone, such
-# as Europe/London; times are always stored in UTC.
+# TZ stays UTC. The pages show times in the app's own zone, which is the
+# TIME_ZONE setting (deploy/apps/starterapp/.env.example), and times are
+# always stored in UTC.
 ENV ZONEINFO=/zoneinfo.zip TZ=UTC LISTEN_ADDR=:8080 \
     SQLITE_PATH=/data/app.db SNAPSHOT_PATH=/data/snapshot/app.db
 USER nonroot:nonroot

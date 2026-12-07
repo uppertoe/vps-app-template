@@ -53,6 +53,27 @@ before using it, with one meaning for each symbol across all apps. A share
 is written with `{{pct 61}}`, which gives "61%", or "61 %" in a pack with
 `units: si`.
 
+The template's sprite holds these symbols, each with one meaning:
+
+| Meaning | Symbol |
+|---|---|
+| Home | `house` |
+| Notes | `list` |
+| Administration | `settings` |
+| Account; a person | `user` |
+| Sign out | `log-out` |
+| Done, approved, ready, passing | `circle-check` |
+| Needs attention, late | `circle-alert` |
+| Declined, failed, cancelled | `circle-x` |
+| Not in use, withdrawn | `circle-minus` |
+| Information | `info` |
+| Undo | `undo-2` |
+| Close | `x` |
+| Opens a record | `chevron-right` |
+| Add, create | `plus` |
+| Requested, scheduled | `clock` |
+| Waiting on someone else | `hourglass` |
+
 ## An organisation's pack
 
 An app that belongs to an organisation with a shared brand pack names it

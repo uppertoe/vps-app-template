@@ -5,7 +5,7 @@
 #
 #   scripts/init.sh
 #
-# It asks for the app's name, title, address, data class and time zone, renames
+# It asks for the app's name, title, address, data class, time zone and design, renames
 # everything in one pass, removes the files that belong only to the
 # template, regenerates the Caddy snippet, connections and records pages and
 # the declaration, and runs the
@@ -17,6 +17,12 @@
 #     --module github.com/example-owner/rota --owner example-owner --repo rota \
 #     --codeowner example-approver --data-class none \
 #     --time-zone Australia/Melbourne --yes
+#
+# The design is the app's own palette unless you choose otherwise. The script
+# offers the Backbar pack for the app's role (sailcloth for members,
+# chartroom for staff, datasheet for operators), which brings dark mode and
+# the native structure (docs/DESIGN.md). Give it with --pack, or --pack own
+# to keep the palette; --yes keeps the palette.
 #
 # The time zone can also come from the environment, which skips its question
 # even without --yes:
@@ -46,7 +52,7 @@ if [[ ! -f app.yaml ]] || ! grep -q '^name: starterapp$' app.yaml; then
   exit 1
 fi
 
-name="" title="" subdomain="" module="" owner="" repo="" codeowner="" data_class="" contact="" contact_email="" organisation="" yes=0 offline=0
+name="" title="" subdomain="" module="" owner="" repo="" codeowner="" data_class="" contact="" contact_email="" organisation="" pack="" yes=0 offline=0
 time_zone="${TIME_ZONE:-}"
 # The tests at the end must not inherit the zone from this shell.
 unset TIME_ZONE
@@ -64,6 +70,7 @@ while [[ $# -gt 0 ]]; do
     --contact-email) contact_email="$2"; shift 2 ;;
     --organisation) organisation="$2"; shift 2 ;;
     --time-zone) time_zone="$2"; shift 2 ;;
+    --pack) pack="$2"; shift 2 ;;
     --yes) yes=1; shift ;;
     --offline) offline=1; shift ;;
     *) echo "init.sh: unknown option $1" >&2; exit 2 ;;
@@ -121,6 +128,9 @@ ask organisation "The organisation the app belongs to, for the footer" ""
 # The template has no organisation profile that names a zone, so the
 # default is UTC.
 ask time_zone "The time zone in which the app shows and reads dates and times, such as Australia/Melbourne" "UTC"
+# A new app keeps its own palette. The pack for its role is offered as a
+# choice and is never the default.
+ask pack "The app's design: own for the app's own palette, or the pack for its role, which is sailcloth for members, chartroom for staff or datasheet for operators" "own"
 
 fail() { echo "init.sh: $*" >&2; exit 1; }
 [[ "$name" =~ ^[a-z][a-z0-9-]*$ ]] || fail "the app name must be lower-case letters, digits and hyphens, starting with a letter"
@@ -144,6 +154,8 @@ else
   fi
 fi
 case "$data_class" in none|personal|health) ;; *) fail "the data class must be none, personal or health" ;; esac
+pack="$(lc "$pack")"
+case "$pack" in own|sailcloth|chartroom|datasheet) ;; *) fail "the design must be own, sailcloth, chartroom or datasheet" ;; esac
 oneline() { [[ -n "$1" && "$1" != *'"'* && "$1" != *:* && "$1" != *$'\n'* ]]; }
 oneline "$contact" || fail "your name is required, on one line without quotes or colons"
 [[ "$contact_email" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] || fail "the contact address must be an email address"
@@ -172,6 +184,11 @@ if [[ $yes -ne 1 ]]; then
   fi
   echo "  Data class:  $data_class"
   echo "  Time zone:   $time_zone"
+  if [[ "$pack" == own ]]; then
+    echo "  Design:      the app's own palette"
+  else
+    echo "  Design:      the $pack pack"
+  fi
   echo "  Contact:     $contact <$contact_email>, $organisation"
   read -r -p "Continue? [y/N] " ok
   [[ "$ok" =~ ^[Yy] ]] || fail "nothing has been changed"
@@ -179,6 +196,9 @@ fi
 
 # Files that belong to the template, not to an app.
 rm -rf docs/design-note.md testdata template-docs .github/workflows/template-selftest.yml
+# The template's promise that apps on a version 1 pack, or on their own
+# palette, render as before: tests of the template's own output, not the app's.
+rm -rf brand/v1_golden_test.go brand/golden_cases_test.go brand/testdata/v1 internal/web/v1_golden_test.go internal/web/testdata/v1
 
 # Every text file, excluding vendored code and images.
 files=()
@@ -222,6 +242,19 @@ perl -pi -e 's{^#EMAIL_FROM=.* <starter\@example\.org>$}{#EMAIL_FROM=$ENV{TITLE}
 # The app's time zone, which the platform owner copies into the server's
 # settings with the rest, and which make run uses.
 perl -pi -e 's{^#?TIME_ZONE=.*$}{TIME_ZONE=$ENV{ZONE}}' "deploy/apps/$name/.env.example"
+
+if [[ "$pack" != own ]]; then
+  echo "Copying the $pack pack."
+  PACK="$pack" perl -0pi -e 's{^(pack:\n  name: )""}{$1$ENV{PACK}}m' brand/brand.yaml
+  grep -q "^  name: $pack\$" brand/brand.yaml || fail "brand/brand.yaml no longer has the template's pack: section; name the pack there by hand"
+  if ! make pack || ! go run ./brand/gen; then
+    perl -0pi -e 's{^(pack:\n  name: )\S+}{$1""}m' brand/brand.yaml
+    rm -rf brand/pack
+    go run ./brand/gen >/dev/null
+    echo "init.sh could not copy the $pack pack, so the app keeps its own palette for now." >&2
+    echo "Once Go can reach the network, set pack.name to $pack in brand/brand.yaml, then run make pack and make generate." >&2
+  fi
+fi
 
 echo "Regenerating the Caddy snippet, the connections page, the records page and the declaration."
 go run ./cmd/server -caddy > "deploy/apps/$name/$name.caddy"

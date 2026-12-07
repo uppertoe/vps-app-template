@@ -7,11 +7,14 @@ import (
 	"testing"
 )
 
+// nativeSite is an app's settings before the pack's choices are added.
+var nativeSite = Site{Title: "Starter app", Organisation: "Org", ContactEmail: "help@example.org", AuthURL: "https://auth.example.org", DataClass: "none", Pack: "example", HeadingFont: "fonts/pack/Figtree-Variable.woff2"}
+
 // With a version 2 pack, the layout opts in to the native structure: the
 // stylesheet and script, the pack's choices on <body>, the small title, the
 // tab bar and the account sheet. Signed out, there is no tab bar.
 func TestNativeShell(t *testing.T) {
-	site := v1Sites["pack"]
+	site := nativeSite
 	site.Pack, site.Native, site.BodyFont = "sailcloth", true, "fonts/pack/AtkinsonHyperlegibleNext-Variable.woff2"
 	site.Material, site.Navigation, site.Texture, site.States, site.Units, site.Masthead = "layers", "top", "none", "symbols", "plain", "plain"
 	h := newServer(t, site)
@@ -42,7 +45,7 @@ func TestNativeShell(t *testing.T) {
 // A version 2 pack with masthead: band keeps its header band in the bar,
 // and native.css draws the band, the motif and the line only then.
 func TestNativeMastheadBand(t *testing.T) {
-	site := v1Sites["pack"]
+	site := nativeSite
 	site.Pack, site.Native = "acme", true
 	site.Material, site.Navigation, site.Texture, site.States, site.Units, site.Masthead = "paper", "top", "edge", "symbols", "plain", "band"
 	body := get(newServer(t, site), "/notes", "ann@example.org", "user").Body.String()

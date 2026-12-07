@@ -76,9 +76,9 @@ func pinnedK6(t *testing.T) string {
 	if err != nil {
 		t.Fatalf("contract 1: tools/perf/go.mod must pin go.k6.io/k6: %v", err)
 	}
-	m := regexp.MustCompile(`(?m)^\s*(?:require\s+)?go\.k6\.io/k6\s+(v\d+\.\d+\.\d+)\s*$`).FindSubmatch(b)
+	m := regexp.MustCompile(`(?m)^\s*(?:require\s+)?go\.k6\.io/k6\s+(v\d+\.\d+\.\d+)(?:\s*//.*)?$`).FindSubmatch(b)
 	if m == nil {
-		t.Fatalf("contract 1: tools/perf/go.mod does not pin go.k6.io/k6 to an exact version:\n%s", b)
+		t.Fatalf("contract 1: tools/perf/go.mod does not pin go.k6.io/k6 to an exact version")
 	}
 	sum, err := os.ReadFile(filepath.Join(repoRoot, "tools/perf/go.sum"))
 	if err != nil || !bytes.Contains(sum, []byte("go.k6.io/k6 "+string(m[1])+" h1:")) {

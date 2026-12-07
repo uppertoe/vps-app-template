@@ -23,6 +23,13 @@ import (
 //go:embed migrations/*.sql
 var migrations embed.FS
 
+// Migrations returns the app's migrations, the files sqlitex.Migrate runs,
+// for the test that checks each one keeps existing rows.
+func Migrations() fs.FS {
+	sub, _ := fs.Sub(migrations, "migrations")
+	return sub
+}
+
 // Store wraps the database.
 type Store struct {
 	db   *sql.DB
@@ -49,8 +56,7 @@ func OpenWith(ctx context.Context, path string, wrap func(driver.Driver) driver.
 		db.Close()
 		return nil, err
 	}
-	sub, _ := fs.Sub(migrations, "migrations")
-	if err := sqlitex.Migrate(ctx, db, sub); err != nil {
+	if err := sqlitex.Migrate(ctx, db, Migrations()); err != nil {
 		db.Close()
 		return nil, err
 	}

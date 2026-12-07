@@ -155,9 +155,16 @@ the app has its own first page. Then remove them in one change:
    Point the requests in `perf/k6/browse.js` and `perf/k6/write.js` at the
    app's own pages, or delete `write.js` until the app has a form to test.
 5. Add a migration, such as `internal/store/migrations/0002_drop_notes.sql`,
-   whose one statement is `DROP TABLE notes;`. Never edit or delete
-   `0001_init.sql`: once it has run anywhere, the app refuses to start on a
-   changed migration, and CI fails on one.
+   whose first line is
+   `-- destroys-data: the starter's demo notes, which this app never used`
+   and whose one statement is `DROP TABLE notes;`. Then add this line to the Decisions section of `design-docs/_index.md`:
+   `destroys-data: 0002_drop_notes.sql: the starter's demo notes, which this app never used`.
+   `TestMigrationsKeepData` fails a migration that loses rows unless both
+   lines are there. Never edit or delete `0001_init.sql`: once it has run
+   anywhere, the app refuses to start on a changed migration, and CI fails
+   on one. If the app has already been deployed with the notes in use, the
+   notes hold real records: treat the change as any other migration that
+   destroys data, as `AGENTS.md` says.
 6. Replace the made-up notes in `internal/web/templates/elements.html`,
    which `make run` serves at `/elements`, with examples in the app's own
    words, so that the elements are shown as the app will use them.
@@ -358,14 +365,15 @@ func (s *Server) deleteDraft(w http.ResponseWriter, r *http.Request) {
 ```
 
 Add a row to `design-docs/access-matrix.md` for each action, in the same
-change, and propose the cells to the author in plain words. "Own" means the
+change, with the route the action uses, and propose the cells to the author
+in plain words. "Own" means the
 reader may act on their own draft, and the app answers as though anyone
 else's did not exist:
 
 ```markdown
-| See your own drafts `draft.list` | own | own | own | no | no | no |
-| Save a draft `draft.add` | yes | yes | yes | no | no | no |
-| Delete a draft `draft.delete` | own | own | own | no | no | no |
+| See your own drafts `draft.list` | `GET /drafts` | own | own | own | no | no | no |
+| Save a draft `draft.add` | `POST /drafts` | yes | yes | yes | no | no | no |
+| Delete a draft `draft.delete` | `POST /drafts/{id}/delete` | own | own | own | no | no | no |
 ```
 
 Then register each row's request, and how to add a draft for the tests, in
@@ -616,9 +624,9 @@ published and an unpublished article, so a flag that wrongly lets someone
 change another person's article fails the test:
 
 ```markdown
-| See the articles `article.list` | own or flagged | own or flagged | own or flagged | no | no | no |
-| Save an article `article.add` | yes | yes | yes | no | no | no |
-| Publish an article `article.publish` | own | own | own | no | no | no |
+| See the articles `article.list` | `GET /articles` | own or flagged | own or flagged | own or flagged | no | no | no |
+| Save an article `article.add` | `POST /articles` | yes | yes | yes | no | no | no |
+| Publish an article `article.publish` | `POST /articles/{id}/publish` | own | own | own | no | no | no |
 ```
 
 ```go
@@ -819,8 +827,8 @@ Every reader may send a suggestion, and only the administrator may see
 them:
 
 ```markdown
-| Send a suggestion `suggestion.add` | yes | yes | yes | yes | yes | yes |
-| See the suggestions `suggestion.list` | no | no | yes | no | no | no |
+| Send a suggestion `suggestion.add` | `POST /suggest` | yes | yes | yes | yes | yes | yes |
+| See the suggestions `suggestion.list` | `GET /admin/suggestions` | no | no | yes | no | no | no |
 ```
 
 ```go
@@ -1085,8 +1093,8 @@ Adding a comment is a row on the comments, whose cells speak of the request:
 as though anyone else's did not exist:
 
 ```markdown
-| Open a request, with its comments `request.read` | own | own | yes | no | no | no |
-| Comment on a request `comment.add` | own | own | yes | no | no | no |
+| Open a request, with its comments `request.read` | `GET /requests/{id}` | own | own | yes | no | no | no |
+| Comment on a request `comment.add` | `POST /requests/{id}/comments` | own | own | yes | no | no | no |
 ```
 
 Then register each row in `internal/web/requests_test.go`. A comment is added
@@ -1317,8 +1325,8 @@ Everyone who signs in may see the categories, and only the administrator
 may add one:
 
 ```markdown
-| See the categories `category.list` | yes | yes | yes | no | no | no |
-| Add a category `category.add` | no | no | yes | no | no | no |
+| See the categories `category.list` | `GET /categories` | yes | yes | yes | no | no | no |
+| Add a category `category.add` | `POST /admin/categories` | no | no | yes | no | no | no |
 ```
 
 The seed adds a category through the app's own store, with
@@ -1546,8 +1554,8 @@ func (s *Server) lend(w http.ResponseWriter, r *http.Request) {
 A member sees their own loans, and only the administrator records one:
 
 ```markdown
-| See the loans `loan.list` | own | own | yes | no | no | no |
-| Record a loan for a member `loan.create` | no | no | yes | no | no | no |
+| See the loans `loan.list` | `GET /loans` | own | own | yes | no | no | no |
+| Record a loan for a member `loan.create` | `POST /admin/loans` | no | no | yes | no | no | no |
 ```
 
 The row that records a loan is a `testkit.CreateOnBehalf` action, whose
@@ -2155,9 +2163,9 @@ Each person sees and downloads only their own reservations, and an
 administrator sees everyone's:
 
 ```markdown
-| See your reservations `reservation.list` | own | own | yes | no | no | no |
-| Book a room `reservation.add` | yes | yes | yes | no | no | no |
-| Download your reservations `reservation.calendar` | own | own | yes | no | no | no |
+| See your reservations `reservation.list` | `GET /reservations` | own | own | yes | no | no | no |
+| Book a room `reservation.add` | `POST /reservations` | yes | yes | yes | no | no | no |
+| Download your reservations `reservation.calendar` | `GET /reservations/calendar.ics` | own | own | yes | no | no | no |
 ```
 
 `internal/web/reservations_test.go` registers the rows. Each seeded or

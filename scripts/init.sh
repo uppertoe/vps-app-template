@@ -195,7 +195,12 @@ if [[ $yes -ne 1 ]]; then
 fi
 
 # Files that belong to the template, not to an app.
-rm -rf docs/design-note.md testdata template-docs .github/workflows/template-selftest.yml
+# testdata/ holds the template's own checks, except the development key set,
+# which the workspaces recipe's make run and CI's locked-down probe of an app
+# with workspaces read (docs/RECIPES.md, "Records kept apart for each
+# workspace").
+find testdata -mindepth 1 -maxdepth 1 ! -name dev-signing-keys.pub -exec rm -rf {} +
+rm -rf docs/design-note.md template-docs .github/workflows/template-selftest.yml
 # The template's promise that apps on a version 1 pack, or on their own
 # palette, render as before: tests of the template's own output, not the app's.
 rm -rf brand/v1_golden_test.go brand/golden_cases_test.go brand/testdata/v1 internal/web/v1_golden_test.go internal/web/testdata/v1

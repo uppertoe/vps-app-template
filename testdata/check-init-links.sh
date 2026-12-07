@@ -5,7 +5,8 @@
 # init.sh also writes the time zone it is given into the server bundle, and
 # refuses a zone the app would refuse, or a design it does not offer, before
 # changing anything. A new app keeps its own palette unless its author
-# chooses a pack.
+# chooses a pack. init.sh keeps the development key set in testdata/, and
+# removes the rest of that folder, which holds the template's own checks.
 # The check runs init.sh in a copy of this checkout and reads the result.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -49,6 +50,11 @@ grep -qx 'TIME_ZONE=Australia/Melbourne' deploy/apps/rota/.env.example \
   || fail "init.sh did not write TIME_ZONE from the environment into deploy/apps/rota/.env.example"
 grep -q '^  name: ""$' brand/brand.yaml || fail "init.sh with --yes named a pack; a new app keeps its own palette unless its author chooses a pack"
 [[ ! -e internal/web/v1_golden_test.go && ! -e brand/v1_golden_test.go ]] || fail "init.sh left the template's version 1 golden tests in the app"
+cmp -s testdata/dev-signing-keys.pub "$root/testdata/dev-signing-keys.pub" \
+  || fail "init.sh removed or changed testdata/dev-signing-keys.pub, which the workspaces recipe's make run reads"
+others="$(find testdata -mindepth 1 ! -name dev-signing-keys.pub)"
+[[ -z "$others" ]] || fail "init.sh left the template's own checks in testdata/:
+$others"
 grep -q '^module github.com/example-owner/rota$' go.mod || fail "go.mod does not name the app's module path"
 grep -q '(https://github.com/uppertoe/vps-app-template)' README.md \
   || fail "the README's link to the template no longer names uppertoe/vps-app-template"

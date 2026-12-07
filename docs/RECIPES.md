@@ -2972,6 +2972,11 @@ with its own `app.yaml` and matrix, running `testkit.Run` and
 
 ### The settings, and running it locally
 
+An app with workspaces needs Interlock, which signs the workspace each
+person works in. The standalone profile's Authelia signs no workspace, so
+the profile cannot run the app, and `make ci` and `make standalone` skip it
+and say why (docs/STANDALONE.md).
+
 The server's `.env` needs both of these, which the platform owner sets once
 the gateway signs a tenant claim for the app. The starter's `.env.example`
 has `GATEWAY_ASSERTION=warn`, so change it to `enforce`:

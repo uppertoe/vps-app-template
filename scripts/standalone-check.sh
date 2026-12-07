@@ -32,6 +32,15 @@ PROJECT="standalone-check-$$"
 fail() { echo "standalone-check: FAIL: $*" >&2; exit 1; }
 pass() { echo "standalone-check: ok: $*"; }
 
+# An app with workspaces (tenancy in app.yaml) starts only when the gateway
+# signs each person's workspace, and Authelia signs nothing, so this profile
+# cannot run it. The check says so and stops, as a skip rather than a pass
+# or a failure.
+if grep -q '^tenancy:' app.yaml; then
+  echo "standalone-check: skipped: app.yaml declares workspaces (tenancy), and an app with workspaces needs Interlock, which signs the workspace each person works in. Authelia signs no workspace, so the standalone profile cannot run this app; docs/STANDALONE.md explains."
+  exit 0
+fi
+
 docker image inspect "$IMAGE" >/dev/null 2>&1 || fail "no image $IMAGE; build it first (docker build -t $IMAGE .)"
 
 work="$(mktemp -d)"

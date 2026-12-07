@@ -7,6 +7,12 @@ people in; and the app. Caddy reads the same generated routes,
 `deploy/apps/starterapp/starterapp.caddy`, that the platform reads, so every
 page keeps the access level the code gives it.
 
+An app with workspaces (`tenancy` in `app.yaml`) needs Interlock, the
+platform's sign-in gateway, and cannot run in this profile. Interlock signs
+the workspace each person works in, and the app takes the workspace only
+from that signature. Authelia signs no workspace, so the app refuses to
+start here, and `scripts/standalone-check.sh` skips such an app and says why.
+
 `scripts/standalone-check.sh` starts this profile with test people and checks
 its boundary. `make standalone` and `make ci` run the check on your computer,
 and the template's CI runs it on every change to the template.
@@ -19,6 +25,7 @@ and the template's CI runs it on every change to the template.
 | Who holds each role | The platform owner sets each role on the gateway's admin pages, by domain, list or named person. | Each person's groups in `users.yml` are their roles. A group gives the same role in every app on the host. |
 | Guests, network access and break-glass cards | The gateway offers all three. | None of the three exists. A page that a network or a card could open on the platform needs a signed-in person here. |
 | Signed identity | The gateway signs every identity it sends, and an app set to enforce refuses any identity the gateway did not sign. | Signed identity is off. The app trusts the identity headers because Caddy is the only way in, as the next section explains. |
+| Workspaces | Interlock signs the workspace each person works in, and an app with workspaces keeps each workspace's records apart. | An app with workspaces cannot run. |
 | The host | The platform hardens the host to CIS Level 2, audits it, and applies security updates. | The host's owner hardens and updates the host. |
 | Backups | The platform copies the hourly snapshot off the server and checks the copies every week. | The hourly snapshot stays on the host until you copy it off. |
 | Deploying | Once push to deploy is on, each push to `main` reaches the server within about fifteen minutes. | You pin the new image and restart the app. |

@@ -39,6 +39,23 @@ jobs:
       - name: The server bundle loads without settings and allows a slow start
         run: testdata/check-deploy-bundle.sh
 
+  standalone:
+    name: The standalone profile works without the platform
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the image
+        run: docker build -t app:ci .
+      # Caddy, Authelia and the app from deploy/standalone/, with three test
+      # people: who is refused, who gets in, forged identity headers, and
+      # that nothing but Caddy reaches the app (docs/STANDALONE.md).
+      - name: Run the standalone profile and check its boundary
+        run: scripts/standalone-check.sh app:ci
+
   browser:
     name: Pages work in a browser under the CSP
     runs-on: ubuntu-latest

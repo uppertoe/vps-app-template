@@ -29,6 +29,12 @@
       "description": "deploy/ is copied to the server repo, which pins the app's image there. A pin here would change nothing that runs, and each merge would build a new image for Renovate to propose again.",
       "matchFileNames": ["deploy/**"],
       "enabled": false
+    },
+    {
+      "description": "The standalone profile's Caddy and Authelia, which an operator runs as they are, are kept current. The app's own image there is pinned by the operator.",
+      "matchFileNames": ["deploy/standalone/**"],
+      "matchPackageNames": ["caddy", "authelia/authelia"],
+      "enabled": true
     }
   ]
 }

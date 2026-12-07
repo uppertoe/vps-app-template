@@ -2,8 +2,8 @@
 # ci.sh — run, on this computer, every check the app's CI runs (make ci).
 #
 # It runs the checks in the order CI does and stops at the first failure.
-# Checks that need Docker (gitleaks, the image, the locked-down probe and
-# kitgate) are skipped, with a message, when Docker is not running; CI still
+# Checks that need Docker (gitleaks, the image, the locked-down probe,
+# kitgate and the standalone profile) are skipped, with a message, when Docker is not running; CI still
 # runs them. kitmutate runs only when app.yaml declares records, and takes a
 # minute or two, so set SKIP_MUTATE=1 to leave it out.
 set -euo pipefail
@@ -74,8 +74,11 @@ if docker info >/dev/null 2>&1; then
 
   step "Access rules through the real gateway (kitgate)"
   go run "$KIT/cmd/kitgate@$KIT_VERSION" -image app:ci
+
+  step "The standalone profile, behind Caddy and Authelia without the platform"
+  scripts/standalone-check.sh app:ci
 else
-  skip "gitleaks, the image build, the locked-down probe and kitgate (Docker is not running)"
+  skip "gitleaks, the image build, the locked-down probe, kitgate and the standalone profile (Docker is not running)"
 fi
 
 if [[ "${SKIP_MUTATE:-}" == 1 ]]; then

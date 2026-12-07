@@ -46,14 +46,24 @@ to the update bot.
 | `make run` | Runs the app locally with the dev sign-in stand-in |
 | `make test` | Vets and tests the code |
 | `make lint` | Runs formatting, staticcheck, govulncheck and the platform's checks |
-| `make ci` | Runs everything CI runs: lint, the race tests and `make check-generated`, then gitleaks, the image, the locked-down probe and kitgate when Docker is running, and kitmutate |
+| `make ci` | Runs everything CI runs: lint, the race tests and `make check-generated`, then gitleaks, the image, the locked-down probe, kitgate and the standalone profile when Docker is running, and kitmutate |
 | `make generate` | Regenerates the stylesheet, the Caddy snippet, the connections page and the records page |
 | `make check-generated` | Fails when `make generate` would change a committed file, as CI does; if it fails, check the diff it prints and commit it |
 | `make pack` | Copies the brand pack that `brand/brand.yaml` names into `brand/pack/`; run `make generate` after it |
 | `make image` | Builds the container image |
+| `make standalone` | Runs the app behind Caddy and Authelia without the platform, and checks who can reach it (`docs/STANDALONE.md`) |
 
 ## Deploying
 
 CI publishes the image on every push to `main`. The platform owner puts it
 on the server; `docs/DEPLOYING.md` sets out what you send them and what they
 do with it.
+
+## Portability
+
+The app does not need the platform to run. `deploy/standalone/` runs it on
+any Linux host with Docker, behind Caddy and Authelia, with the same generated
+routes that the platform uses. `docs/STANDALONE.md` sets out the steps, what
+the platform no longer does for you, where the trust boundary lies, and how to
+bring the data across. `make standalone` checks the profile on your computer,
+and `make ci` runs the same check.

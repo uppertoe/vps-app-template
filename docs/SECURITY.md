@@ -21,6 +21,13 @@ shares, and in the platform's sign-in gateway and Caddy.
 | A request cannot exhaust memory | The kit's router caps every request body at 64 KiB (256 KiB for a webhook) before anything parses it; the server's read and header timeouts bound slow clients | The kit's router and webhook tests; `internal/web` `TestOversizedBodyRefused` |
 | Production settings are strict | `PUBLIC_URL` must be HTTPS except on 127.0.0.1 or localhost; `EMAIL_BACKEND=log` is refused outside local development; placeholder values are refused | `internal/config` tests |
 
+Without the platform, in the standalone profile (`docs/STANDALONE.md`),
+Authelia takes the gateway's place and signed identity is off. The first
+invariant then rests on Caddy and the network alone: Caddy deletes every
+`Remote-*` header a client sends and sets Authelia's, and the app's network is
+shared only with Caddy. `scripts/standalone-check.sh` proves each part,
+including with a header echo in the app's place.
+
 ## What the app must get right itself
 
 The kit cannot know which records belong to whom until the app declares

@@ -1,0 +1,176 @@
+# The standalone profile: the app on an ordinary Docker host, without the
+# platform, behind Caddy and Authelia. docs/STANDALONE.md sets out the steps
+# and what this profile does not do for you.
+#
+# Three networks keep the app apart from everything but Caddy:
+#   edge  Caddy's way in from the internet (ports 80 and 443)
+#   auth  Caddy and Authelia; Authelia may reach the internet, for email
+#   app   Caddy and the app only, with no way out to the internet
+# The app publishes no port, so Caddy is the only way to reach it, and Caddy
+# deletes every identity header a client sends before it adds Authelia's.
+#
+# Every container carries the same hardening as on the platform: a non-root
+# user, no capabilities beyond the one each needs, no new privileges, a
+# read-only root file system, and memory and process limits. Every image
+# except the app's is pinned by digest, and Renovate proposes new digests.
+name: starterapp
+
+services:
+  # Fresh named volumes are created owned by root, and the containers below
+  # run as other users. This one-shot service gives each volume to the user
+  # that writes it, then exits. docs/STANDALONE.md also uses it to copy a
+  # database into the app's volume.
+  volume-init:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: "no"
+    user: "0:0"
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    mem_limit: 64m
+    pids_limit: 32
+    network_mode: none
+    entrypoint:
+      - /bin/sh
+      - -c
+      - chown -R 65531:65531 /caddy-data /caddy-config && chown -R 65530:65530 /authelia && chown -R 65532:65532 /app-data
+    volumes:
+      - caddy_data:/caddy-data
+      - caddy_config:/caddy-config
+      - authelia_data:/authelia
+      - app_data:/app-data
+
+  caddy:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    depends_on:
+      volume-init:
+        condition: service_completed_successfully
+    user: "65531:65531"
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 256m
+    pids_limit: 256
+    init: true
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # The app's routes, generated from its code (make generate). The same
+      # file serves the platform and this profile.
+      - ../apps/starterapp/starterapp.caddy:/etc/caddy/apps/starterapp.caddy:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - edge
+      - auth
+      - app
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:2019/config/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  authelia:
+    image: authelia/authelia:4.39.28@sha256:bd97cff4fcbf715b5ff1f9ae286afbe6033afce385302520b0368122d43a6f54
+    restart: unless-stopped
+    depends_on:
+      volume-init:
+        condition: service_completed_successfully
+    user: "65530:65530"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 256m
+    pids_limit: 128
+    entrypoint: ["authelia"]
+    command: ["--config", "/config/configuration.yml"]
+    env_file:
+      - path: ./authelia.env
+        required: true
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+      # Fills the {{ env "DOMAIN" }} values in configuration.yml.
+      X_AUTHELIA_CONFIG_FILTERS: template
+    volumes:
+      - ./authelia/configuration.yml:/config/configuration.yml:ro
+      - ./authelia/users.yml:/config/users.yml:ro
+      - authelia_data:/var/lib/authelia
+    networks:
+      - auth
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:9091/api/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  # The service is named after the app, because the generated routes send
+  # requests to starterapp:8080. Pin the image by digest before the first
+  # start: image: ghcr.io/OWNER/REPO:main@sha256:...
+  starterapp:
+    image: ghcr.io/OWNER/REPO:main
+    restart: unless-stopped
+    depends_on:
+      volume-init:
+        condition: service_completed_successfully
+    user: "65532:65532"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 128m
+    pids_limit: 128
+    env_file:
+      - path: ./app.env
+        required: true
+    volumes:
+      - app_data:/data
+    networks:
+      - app
+    healthcheck:
+      test: ["CMD", "/app", "-healthcheck"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+
+networks:
+  edge: {}
+  auth: {}
+  # internal: no route to the internet. An app that lists outside services
+  # under outbound in app.yaml needs a second network that has one.
+  app:
+    internal: true
+
+volumes:
+  caddy_data:
+  caddy_config:
+  authelia_data:
+  # The app's database, and the hourly snapshot under snapshot/.
+  app_data:

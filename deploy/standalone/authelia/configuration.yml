@@ -1,0 +1,72 @@
+# Authelia for the standalone profile. Authelia starts with
+# X_AUTHELIA_CONFIG_FILTERS=template, so each {{ env "DOMAIN" }} below is
+# filled from DOMAIN in .env. The three secrets come from authelia.env.
+# Reference: https://www.authelia.com/configuration/prologue/introduction/
+
+theme: auto
+
+server:
+  address: tcp://:9091/
+  # The image's health script needs a file Authelia writes into its own
+  # read-only image. docker-compose.yml checks /api/health instead.
+  disable_healthcheck: true
+  endpoints:
+    authz:
+      forward-auth:
+        implementation: ForwardAuth
+
+log:
+  level: info
+
+totp:
+  issuer: '{{ env "DOMAIN" }}'
+
+# The host keeps the time (systemd-timesyncd on Ubuntu), so Authelia does
+# not check it against an outside server at start-up.
+ntp:
+  disable_startup_check: true
+
+# People and their groups live in users.yml, which you edit by hand
+# (users.yml.example says how). Authelia reads it at start-up, so restart
+# Authelia after a change. Password reset is off, because Authelia cannot
+# write to the file.
+authentication_backend:
+  password_reset:
+    disable: true
+  file:
+    path: /config/users.yml
+    watch: false
+    password:
+      algorithm: argon2
+
+# Every site under the domain needs a password and a second factor, and only
+# members of the user group get in. The app's routes then check each role.
+access_control:
+  default_policy: deny
+  rules:
+    - domain: '*.{{ env "DOMAIN" }}'
+      subject: 'group:user'
+      policy: two_factor
+
+session:
+  cookies:
+    - domain: '{{ env "DOMAIN" }}'
+      authelia_url: 'https://auth.{{ env "DOMAIN" }}'
+      expiration: 12h
+      inactivity: 2h
+
+regulation:
+  max_retries: 5
+  find_time: 10m
+  ban_time: 30m
+
+storage:
+  local:
+    path: /var/lib/authelia/db.sqlite3
+
+# Authelia sends a one-time code by email before a person adds an
+# authenticator. Until SMTP is set up here, the code is written to this
+# file instead, and docs/STANDALONE.md says how to read it.
+notifier:
+  filesystem:
+    filename: /var/lib/authelia/notification.txt

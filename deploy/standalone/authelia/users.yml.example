@@ -1,0 +1,15 @@
+# Copy to users.yml. Each person needs a password hash, an address and
+# groups. Make a hash with:
+#   docker run --rm authelia/authelia:4.39.28 authelia crypto hash generate argon2
+# Groups are the app's roles: everyone who may use the app is in user, and
+# an administrator is in admin as well. Group names must be lower-case
+# letters, digits, - and _. Restart Authelia after a change:
+#   docker compose restart authelia
+users:
+  alex:
+    displayname: Alex Example
+    email: alex@example.org
+    password: "$argon2id$v=19$m=65536,t=3,p=4$CHANGE_ME"
+    groups:
+      - user
+      - admin

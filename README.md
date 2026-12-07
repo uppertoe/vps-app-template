@@ -80,6 +80,7 @@ the browser check.
 | `internal/store/` | SQLite access and numbered migrations |
 | `brand/` | Logo, icons, the palette or an organisation's pack, and fonts; a default brand fills every slot (see docs/DESIGN.md) |
 | `deploy/apps/<name>/` | The folder to copy into the server repo; the `.caddy` file is generated |
+| `deploy/standalone/` | Caddy, Authelia and the app for an ordinary Docker host, without the platform (`docs/STANDALONE.md`) |
 | `deploy/declaration.json` | What the app holds, whom it sends information to and which pages it opens, generated for the image's label, which the server's policy check reads |
 | `design-docs/` | Pages for the design docs site; `connections.md` and `records.md` are generated, and `access-matrix.md` says what each kind of reader may do with the app's records |
 | `template-docs/` | Pages that explain the template itself on the docs sites; `scripts/init.sh` removes them from a new app |
@@ -112,12 +113,13 @@ improvements to the template do not reach an existing app.
 | `make run` | Runs the app locally with the dev sign-in stand-in |
 | `make test` | Vets and tests the code |
 | `make lint` | Runs formatting, staticcheck, govulncheck and the platform's checks |
-| `make ci` | Runs everything CI runs: lint, the race tests and `make check-generated`, then gitleaks, the image, the locked-down probe and kitgate when Docker is running, and kitmutate; it lists anything it skipped |
+| `make ci` | Runs everything CI runs: lint, the race tests and `make check-generated`, then gitleaks, the image, the locked-down probe, kitgate and the standalone profile when Docker is running, and kitmutate; it lists anything it skipped |
 | `make perf` | Load-tests a local build with k6 and profiles it (`docs/PERFORMANCE.md`) |
 | `make generate` | Regenerates the stylesheet, the Caddy snippet, the connections page and the records page |
 | `make check-generated` | Fails when `make generate` would change a committed file, as CI does; if it fails, check the diff it prints and commit it |
 | `make pack` | Copies the brand pack that `brand/brand.yaml` names into `brand/pack/`; run `make generate` after it |
 | `make image` | Builds the container image |
+| `make standalone` | Runs the app behind Caddy and Authelia without the platform, and checks who can reach it (`docs/STANDALONE.md`) |
 
 ## Deploying
 
@@ -133,6 +135,16 @@ on the server; `docs/DEPLOYING.md` sets out what you send them and what they
 do with it. Once the app is on the server and push to deploy is turned on,
 each push to `main` reaches the server in about fifteen minutes, with no one
 merging by hand.
+
+## Portability
+
+An app made from the template does not need the platform to run.
+`deploy/standalone/` runs it on any Linux host with Docker, behind Caddy and
+Authelia, with the same generated routes that the platform uses.
+`docs/STANDALONE.md` sets out the steps, what the platform no longer does for
+you, where the trust boundary lies, and how to bring the data across. The
+template's CI checks the profile on every change, and `make standalone` checks
+it on your computer.
 
 ## Data class
 

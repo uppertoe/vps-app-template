@@ -38,6 +38,18 @@ A page runs the same number of queries however many records it shows.
   waits for ever.
 - Keep each transaction short, and never call an outside service inside one.
 
+### Query plans
+
+`TestQueryPlans` in `internal/web` opens every page on 10,000 seeded notes
+and reads SQLite's plan for each query the pages run. A query that reads
+every row of a table with 1,000 rows or more fails the test; a list that
+stops at its `LIMIT` is noted. When a query must read the whole table, such
+as the admin page's count, say why in the query itself,
+`/* scan: the admin page shows the total number of notes */`, and the test
+lists it with its reason and the table's size. The findings are written to
+`perf/out/query-plans.json`. The test runs with `PERF_HARNESS=1`, as
+`make ci` and CI set.
+
 ### Work outside the request
 
 - A request does only the work the person is waiting for. Sending an email,

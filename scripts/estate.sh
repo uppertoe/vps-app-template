@@ -25,6 +25,7 @@ rm -f bin/estateresult
 work="$(mktemp -d)"
 box=""
 k6c=""
+sampler=""
 TAG="$$"
 
 # Pinned images. The box is Docker-in-Docker; Caddy is Gas standalone's;
@@ -41,6 +42,8 @@ fact() { printf '%s=%s\n' "$1" "$2" >>"$FACTS/$3.facts"; }
 now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
 stop_containers() {
+  [ -n "${sampler:-}" ] && kill "$sampler" 2>/dev/null
+  sampler=""
   [ -n "$k6c" ] && docker rm -f "$k6c" >/dev/null 2>&1
   [ -n "$box" ] && docker rm -f "$box" >/dev/null 2>&1
   k6c=""; box=""
@@ -210,6 +213,52 @@ start_box() {
   return 0
 }
 
+# The box's working set, memory.current less the file cache the kernel can
+# take back (inactive_file), is what decides whether the apps fit. A loop
+# samples it several times a second during a load phase and keeps the
+# maximum, so start-up and cache never count.
+working_set_bytes() {
+  local c i
+  c="$(cg memory.current)"
+  case "$c" in ''|*[!0-9]*) return ;; esac
+  i="$(docker exec "$box" cat /sys/fs/cgroup/memory.stat 2>/dev/null | awk '$1 == "inactive_file" { print $2; exit }')"
+  case "$i" in ''|*[!0-9]*) i=0 ;; esac
+  echo $(( c - i ))
+}
+
+start_sampler() {
+  rm -f "$work/ws"
+  (
+    m=0; n=0
+    while [ ! -f "$work/ws.stop" ]; do
+      w="$(working_set_bytes)"
+      if [ -n "$w" ]; then
+        [ "$w" -gt "$m" ] && m=$w
+        n=$((n + 1))
+        echo "$m $n" >"$work/ws.tmp" && mv "$work/ws.tmp" "$work/ws"
+      fi
+      sleep 0.25
+    done
+  ) &
+  sampler=$!
+}
+
+stop_sampler() {
+  touch "$work/ws.stop"
+  [ -n "${sampler:-}" ] && wait "$sampler" 2>/dev/null
+  sampler=""
+  rm -f "$work/ws.stop"
+  local line max count
+  line="$(head -1 "$work/ws" 2>/dev/null)"
+  max="${line%% *}"; count="${line##* }"
+  case "$max" in ''|*[!0-9]*) ;; *) fact box_working_set_peak_mib "$(mibof "$max")" "$1" ;; esac
+  case "$count" in ''|*[!0-9]*) fact box_working_set_samples 0 "$1" ;; *) fact box_working_set_samples "$count" "$1" ;; esac
+}
+
+working_set() { mibof "$(working_set_bytes)"; }
+
+box_oom_kills() { docker exec "$box" cat /sys/fs/cgroup/memory.events 2>/dev/null | awk '$1 == "oom_kill" { print $2; exit }'; }
+
 # caddyfile routes each app by host name. The identity headers k6 sets pass
 # through, which only this benchmark does: a deployed Caddy replaces them.
 caddyfile() {
@@ -224,6 +273,9 @@ caddyfile() {
 run_load() {
   local phase=$1 n=$2 noisy=$3 f="phase.$1"
   local summary="/out/$f.summary.json"
+  local oom_before
+  oom_before="$(box_oom_kills)"
+  start_sampler
   mkdir -p "$work/out"
   k6c="estate-k6-$TAG"
   bgwait docker run -d --name "$k6c" --network "container:$box" --cpus 1 --memory 256m \
@@ -233,12 +285,17 @@ run_load() {
     || { fact inconclusive "k6 did not start." "$f"; k6c=""; return; }
   bgwait docker wait "$k6c" >"$work/k6.exit" 2>/dev/null
   fact k6_exit "$(head -1 "$work/k6.exit")" "$f"
+  stop_sampler "$f"
+  local oom_after
+  oom_after="$(box_oom_kills)"
+  case "$oom_before$oom_after" in *[!0-9]*|'') ;; *) fact box_oom_kill "$(( oom_after - oom_before ))" "$f" ;; esac
   docker rm -f "$k6c" >/dev/null 2>&1; k6c=""
   [ -f "$work/out/$f.summary.json" ] && cp "$work/out/$f.summary.json" "$FACTS/"
   fact box_memory_peak_mib "$(mibof "$(cg memory.peak)")" "$f"
   local i
-  for i in $(seq 1 "$n") ; do
-    case "$(inner inspect -f '{{.State.OOMKilled}}' "app-$i" 2>/dev/null)" in true) fact "oom_kill.app-$i" 1 "$f" ;; *) fact "oom_kill.app-$i" 0 "$f" ;; esac
+  local c
+  for c in caddy interlock $(seq -f 'app-%g' 1 "$n"); do
+    case "$(inner inspect -f '{{.State.OOMKilled}}' "$c" 2>/dev/null)" in true) fact "oom_kill.$c" 1 "$f" ;; *) fact "oom_kill.$c" 0 "$f" ;; esac
   done
   case "$(docker inspect -f '{{.State.OOMKilled}}' "$box" 2>/dev/null)" in true) fact box_oom_killed true "$f" ;; esac
 }
@@ -268,6 +325,8 @@ start_box "$n" idle || exit
 fact phases "idle" run
 bgwait sleep "$IDLE_SECONDS"
 fact box_memory_current_mib "$(mibof "$(cg memory.current)")" phase.idle
+ws="$(working_set)"
+[ -n "$ws" ] && fact box_working_set_mib "$ws" phase.idle
 while read -r name usage; do
   case "$name" in caddy|interlock|app-[0-9]|app-[0-9][0-9]) fact "container_memory_mib.$name" "$usage" phase.idle ;; esac
 done < <(inner stats --no-stream --format '{{.Name}} {{.MemUsage}}' 2>/dev/null \

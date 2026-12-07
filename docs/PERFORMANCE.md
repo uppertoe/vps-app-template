@@ -204,15 +204,19 @@ MB floor, measured"), and the record cites them.
 The box needs a privileged container, which rootless Docker refuses, so the
 run is then skipped. Load reaches the apps through Caddy without the gateway
 for now, because the gateway's demonstration build that serves synthetic
-people is not complete, and the record says so. Memory figures are the
-box's cgroup, which counts the file cache as well, so a peak at the limit is
-the kernel holding cache, not necessarily a shortage.
+people is not complete, and the record says so. Whether the apps fit is
+decided by the box's working set, its memory less the file cache the kernel
+can take back, sampled several times a second during each phase, and by the
+kernel's out-of-memory kills. The box's lifetime peak, which counts its
+start-up and its cache, is recorded for information only.
 
 On 8 December 2026, on a Mac with Docker Desktop, six apps on the small box
-used 380 MiB at rest and peaked at 425 MiB under mixed load (p95 9 ms), and
-the other apps kept their pace beside a saturated neighbour. The fit run
-found 8 apps fit in the box, 6 on a real 512 MB server, and 2 while its
-nightly maintenance runs; at 10 apps the box reached its limit.
+had a working set of 149 MiB at rest with two apps and about 294 MiB under
+mixed load with six (p95 9 ms), and the other apps kept their pace beside a
+saturated neighbour. The fit run found that all 12 apps it tries fit in the
+box (a working set of 470 MiB at 12, p95 14 ms), 10 on a real 512 MB server,
+and 6 while its nightly maintenance runs. Each app added about 30 MiB to the
+working set under load.
 
 To see where the time went, run `go tool pprof -top perf/out/browse.cpu.pprof`.
 For memory, use `perf/out/browse.heap.pprof`. Add `-http=:0` in place of

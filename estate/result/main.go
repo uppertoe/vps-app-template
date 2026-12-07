@@ -125,6 +125,7 @@ type Idle struct {
 	Outcome       string             `json:"outcome"`
 	Reason        string             `json:"reason"`
 	BoxMemoryMiB  *float64           `json:"box_memory_mib"`
+	BoxWorkingSet *float64           `json:"box_working_set_mib"`
 	ContainersMiB map[string]float64 `json:"containers_mib"`
 }
 
@@ -139,7 +140,10 @@ type Load struct {
 	ErrorRate         *float64           `json:"error_rate"`
 	DroppedIterations *float64           `json:"dropped_iterations"`
 	BoxMemoryPeakMiB  *float64           `json:"box_memory_peak_mib"`
+	BoxWorkingSetPeak *float64           `json:"box_working_set_peak_mib"`
+	WorkingSetSamples int                `json:"box_working_set_samples"`
 	OOMKills          int                `json:"oom_kills"`
+	BoxOOMKills       int                `json:"box_oom_kills"`
 	P95RatioByApp     map[string]float64 `json:"p95_ratio_by_app,omitempty"`
 	App1_503Share     *float64           `json:"app1_503_share,omitempty"`
 }
@@ -233,6 +237,9 @@ func Build(dir string) Record {
 	} else if r := run["interrupted"]; r != "" {
 		rec.Reason += " The run was also interrupted."
 	}
+	if run["interlock_not_started"] == "true" && rec.Outcome == Pass {
+		rec.Outcome, rec.Reason = Inconclusive, "The gateway did not start, so the estate was smaller than the benchmark describes."
+	}
 	if r := run["inconclusive"]; r != "" && rec.Outcome == Pass {
 		rec.Outcome, rec.Reason = Inconclusive, sentence(r)
 	}
@@ -313,11 +320,11 @@ func buildFit(rec *Record, dir string, run map[string]string) {
 			break
 		}
 		f.InBox = n
-		if small && p.BoxMemoryPeakMiB != nil {
-			if *p.BoxMemoryPeakMiB <= realLimit {
+		if small && p.BoxWorkingSetPeak != nil {
+			if *p.BoxWorkingSetPeak <= realLimit {
 				*f.OnReal512 = n
 			}
-			if *p.BoxMemoryPeakMiB <= maintLimit {
+			if *p.BoxWorkingSetPeak <= maintLimit {
 				*f.OnReal512DuringMaintenance = n
 			}
 		}
@@ -344,6 +351,9 @@ func idlePhase(dir string) Idle {
 	}
 	if v, ok := number(f["box_memory_current_mib"]); ok {
 		p.BoxMemoryMiB = &v
+	}
+	if v, ok := number(f["box_working_set_mib"]); ok {
+		p.BoxWorkingSet = &v
 	}
 	for k, v := range f {
 		if name, ok := strings.CutPrefix(k, "container_memory_mib."); ok && nameRe.MatchString(name) {
@@ -391,8 +401,11 @@ func loadPhase(dir, name string, boxMiB float64) Load {
 	if p.OOMKills > 0 {
 		missed = append(missed, fmt.Sprintf("%d containers were killed for running out of memory", p.OOMKills))
 	}
-	if boxMiB > 0 && *p.BoxMemoryPeakMiB >= boxMiB {
-		missed = append(missed, fmt.Sprintf("the box's memory peaked at %.1f MiB, its whole limit", *p.BoxMemoryPeakMiB))
+	if boxMiB > 0 && *p.BoxWorkingSetPeak >= boxMiB {
+		missed = append(missed, fmt.Sprintf("the box's working set peaked at %.1f MiB, its whole limit", *p.BoxWorkingSetPeak))
+	}
+	if p.BoxOOMKills > 0 {
+		missed = append(missed, fmt.Sprintf("the kernel killed %d processes in the box for want of memory", p.BoxOOMKills))
 	}
 	if k6 == k6Thresholds && len(missed) == 0 {
 		missed = append(missed, "k6 reported a missed threshold")
@@ -453,8 +466,11 @@ func noisyPhase(dir string, boxMiB float64) Load {
 	if p.OOMKills > 0 {
 		missed = append(missed, fmt.Sprintf("%d containers were killed for running out of memory", p.OOMKills))
 	}
-	if boxMiB > 0 && *p.BoxMemoryPeakMiB >= boxMiB {
-		missed = append(missed, "the box's memory reached its whole limit")
+	if boxMiB > 0 && *p.BoxWorkingSetPeak >= boxMiB {
+		missed = append(missed, "the box's working set reached its whole limit")
+	}
+	if p.BoxOOMKills > 0 {
+		missed = append(missed, fmt.Sprintf("the kernel killed %d processes in the box for want of memory", p.BoxOOMKills))
 	}
 	sort.Strings(missed)
 	if len(missed) > 0 {
@@ -475,6 +491,15 @@ func readLoad(dir, name string) (Load, map[string]string, summary, bool) {
 	}
 	if v, ok := number(f["box_memory_peak_mib"]); ok {
 		p.BoxMemoryPeakMiB = &v
+	}
+	if v, ok := number(f["box_working_set_peak_mib"]); ok {
+		p.BoxWorkingSetPeak = &v
+	}
+	if n, err := strconv.Atoi(f["box_working_set_samples"]); err == nil {
+		p.WorkingSetSamples = n
+	}
+	if n, err := strconv.Atoi(f["box_oom_kill"]); err == nil && n > 0 {
+		p.BoxOOMKills = n
 	}
 	for k, v := range f {
 		if strings.HasPrefix(k, "oom_kill.") {
@@ -519,8 +544,8 @@ func unmeasured(p Load, f map[string]string, s summary) string {
 		return "The phase made no requests."
 	case p.P95MS == nil || p.P99MS == nil || p.ErrorRate == nil:
 		return "k6's summary lacks the response times or the error rate."
-	case p.BoxMemoryPeakMiB == nil:
-		return "The box's peak memory was not read."
+	case p.BoxWorkingSetPeak == nil || p.WorkingSetSamples < 1:
+		return "The box's working set was not sampled during the phase."
 	}
 	return ""
 }

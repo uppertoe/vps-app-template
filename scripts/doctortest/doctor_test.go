@@ -432,7 +432,7 @@ func TestDoctorOnlyReads(t *testing.T) {
 				t.Errorf("mise ran something other than --version: %q", line)
 			}
 		case "docker":
-			if len(f) > 1 && f[1] != "info" && f[1] != "version" && f[1] != "context" {
+			if len(f) > 1 && f[1] != "info" && f[1] != "version" && f[1] != "--version" && f[1] != "context" {
 				t.Errorf("docker ran %q", line)
 			}
 		}

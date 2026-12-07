@@ -45,6 +45,11 @@ services:
       # answer by minutes, so the window covers the slowest start.
       start_period: 120s
     # No ports: Caddy reaches the app on its generated proxy network.
+    # The optional internal listener for the coordinator (KIT_INTERNAL_ADDR,
+    # :8081, in "Counting and clearing a workspace" in docs/RECIPES.md) is
+    # never published either. When the app uses it, or sends to the
+    # demonstration's captured inbox or noticeboard, the server adds the
+    # internal networks those need; the app's compose file names none.
 
 volumes:
   starterapp_data:

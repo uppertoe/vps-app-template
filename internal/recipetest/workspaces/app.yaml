@@ -1,0 +1,19 @@
+# The manifest of the small tenanted app that docs/RECIPES.md's "Records
+# kept apart for each workspace" describes. Only the test in this folder
+# reads it; the app's own manifest is app.yaml at the top of the repository.
+name: workspaces
+title: Workspaces
+subdomain: workspaces
+data_class: personal
+roles:
+  - name: admin
+    label: Administrator
+tenancy:
+  label: Workspace
+records:
+  - table: enquiries
+    label: Enquiries
+    owner: author_email
+    tenant: workspace
+    read: managed:admin
+    change: managed:admin

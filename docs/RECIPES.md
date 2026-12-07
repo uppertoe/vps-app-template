@@ -2606,6 +2606,9 @@ Locally, `make run` prints each email to the log. On the server, set
 mints the SES credentials. Build links from `s.cfg.PublicURL`, never from
 the request.
 
+To queue each message rather than send it inside the request, or to send
+to the demonstration's captured inbox, see "Email through the job queue".
+
 ## Emailing the members of a group
 
 Group membership is set in the sign-in service, and the app never keeps a
@@ -2867,3 +2870,481 @@ that is not public. Its fields are `Email`, `Name` and `Roles`, with
 template, the same identity is `.Identity`, and `.SignedIn` says whether
 there is one. Never read a name, an email address or a role from a form or a
 query string.
+
+
+## Records kept apart for each workspace
+
+Use this recipe when the brief says that several groups, such as the
+workspaces of a demonstration, share the app and must never see one
+another's records. The kit calls each group a tenant. The tenant comes only
+from the `tenant` claim of the gateway's signed assertion; the app never
+reads it from a header, a form or a query string.
+
+Declare tenancy in `app.yaml`, and name a tenant column on every table that
+holds a workspace's records:
+
+```yaml
+tenancy:
+  label: Workspace
+records:
+  - table: enquiries
+    label: Enquiries
+    owner: author_email
+    tenant: workspace
+    read: managed:admin
+    change: managed:admin
+  - table: enquiry_notes
+    label: Notes on an enquiry
+    child_of: enquiries
+    parent: enquiry_id
+    owner: author_email
+    tenant: workspace       # a child keeps a tenant column of its own
+    read: managed:admin
+    change: managed:admin
+```
+
+A table with `baseline: true` also holds shared rows whose tenant is NULL,
+such as the resources every workspace may book. Those rows come only from
+migrations and seed data, and no request may change them.
+
+The tenant column is `TEXT`, with the default collation and not generated.
+`internal/store/migrations/0002_enquiries.sql`:
+
+```text
+CREATE TABLE enquiries (
+    id           INTEGER PRIMARY KEY,
+    author_email TEXT NOT NULL, -- from the Create grant, never from a form
+    workspace    TEXT,          -- from the Create grant, never from a form
+    body         TEXT NOT NULL CHECK (length(body) BETWEEN 1 AND 2000),
+    created_at   TEXT NOT NULL
+);
+CREATE INDEX enquiries_workspace ON enquiries(workspace, id);
+```
+
+A column added later with `ALTER TABLE` leaves the existing rows NULL. On a
+baseline table those rows become shared with every workspace, and on any
+other table nobody can reach them, so fill or delete them in the same
+migration.
+
+Store the tenant from the grant in the same INSERT as the owner:
+
+```go
+// AddEnquiry saves an enquiry in the workspace of the person the grant names.
+func (s *Store) AddEnquiry(ctx context.Context, g ownership.Grant, body string) (int64, error) {
+	owner, err := g.Owner("enquiries")
+	if err != nil {
+		return 0, err
+	}
+	tenant, err := g.Tenant("enquiries")
+	if err != nil {
+		return 0, err
+	}
+	res, err := s.db.ExecContext(ctx, `INSERT INTO enquiries(author_email, workspace, body, created_at) VALUES (?, ?, ?, ?)`,
+		owner, tenant, body, s.now())
+	if err != nil {
+		return 0, err
+	}
+	return res.LastInsertId()
+}
+```
+
+Everything else is written as in "Records that belong to one person".
+`Visible`, `Check`, `Create`, `CreateUnder` and `Grant.Where` already confine
+each statement to the person's workspace, and a record of another workspace
+answers `ownership.ErrNotFound`, as a missing record does. A child added
+with `CreateUnder` takes its parent's tenant from the grant's `Tenant`.
+
+The access matrix gains a column headed Another tenant, after
+Administrator, and every cell in it reads `no`. A visitor, the network and
+a break-glass card have no tenant, so on a workspace's records their cells
+read `no` as well:
+
+```text
+| Action | Owner | Another person | Administrator | Another tenant | Not signed in | Network | Break-glass card |
+|---|---|---|---|---|---|---|---|
+| See the enquiries `enquiry.list` | own | own | yes | no | no | no | no |
+| Add an enquiry `enquiry.add` | yes | yes | yes | no | no | no | no |
+```
+
+`internal/recipetest/workspaces/` holds this example as a working test,
+with its own `app.yaml` and matrix, running `testkit.Run` and
+`testkit.Lifecycle`. Read it when the recipe leaves a question open.
+
+### The settings, and running it locally
+
+The server's `.env` needs both of these, which the platform owner sets once
+the gateway signs a tenant claim for the app. The starter's `.env.example`
+has `GATEWAY_ASSERTION=warn`, so change it to `enforce`:
+
+```sh
+GATEWAY_SENDS_TENANT=true
+GATEWAY_ASSERTION=enforce
+```
+
+An app that declares tenancy refuses to start without both. In enforce the
+app also needs a key set to load, so `make run` needs a third setting.
+`testdata/dev-signing-keys.pub` is a public key whose private half was
+never kept; the dev sign-in page is not checked against it:
+
+```sh
+GATEWAY_SENDS_TENANT=true GATEWAY_ASSERTION=enforce \
+  GATEWAY_SIGNING_KEYS_FILE=testdata/dev-signing-keys.pub make run
+```
+
+On the dev sign-in page, the Remote-Tenant field names the workspace, such
+as `tenant-a`. A person signed in with no workspace reaches only the shared
+baseline.
+
+### The tests that change
+
+Turning tenancy on in the starter breaks tests that do not use the matrix,
+because every test now runs in enforce and every signed-in request must be
+signed and name a workspace. Change these in the same commit:
+
+- `internal/web/access_matrix_test.go`: call
+  `signer := testkit.SignedIdentity(t, m.Name)` before `store.OpenWith`,
+  reading the manifest first. `SignedIdentity` sets the settings that
+  `ownership.New`, inside `store.Open`, checks.
+- `internal/web/web_test.go`: in `newServer`, call
+  `testkit.SignedIdentity(t, "starterapp")` before `store.Open`, give the
+  site a `Name`, and sign every signed-in request:
+
+  ```go
+	h := srv.Handler()
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get(gateway.HeaderEmail) != "" {
+			if r.Header.Get(gateway.HeaderUser) == "" {
+				r.Header.Set(gateway.HeaderUser, r.Header.Get(gateway.HeaderEmail))
+			}
+			r.Header.Set(gateway.HeaderTenant, "tenant-a")
+			signer.Sign(r)
+		}
+		h.ServeHTTP(w, r)
+	})
+  ```
+
+  The assertion names one address for both `Remote-User` and
+  `Remote-Email`, so `TestSignedInAs` sets `Remote-User` to the email
+  address rather than a display name.
+- `internal/store/store_test.go`: give each test identity a `Tenant`, such
+  as `tenant-a`, or `Create` answers that there is no such record. Set
+  `GATEWAY_SENDS_TENANT=true` and `GATEWAY_ASSERTION=enforce` with
+  `t.Setenv` before `store.Open`.
+- `cmd/server/twoinstance_test.go`: call `testkit.SignedIdentity` first,
+  since its settings pass to the two processes it starts, and sign each
+  request as above. Run the tests with `-count=1`, as `make ci` does,
+  because a cached result hides this test's failure.
+- Run `make generate`. The records page gains a section that says the
+  records are kept apart for each workspace.
+
+### The traps
+
+- A `Scope` is for reading only. Build an `UPDATE` or `DELETE` from a
+  `Grant`, never from a `Scope`, which also admits the shared baseline.
+- Outside a request, such as in a job or a webhook, `CreateFor` and
+  `CreateUnderFor` allow nothing on a tenanted table. Declare a
+  package-level `ownership.Unrestricted(table, reason)` value and use its
+  `CreateForTenant`, `CreateUnderForTenant`, `ScopeIn` and `GrantIn`, with
+  a tenant from the app's own data, such as `j.Tenant` in a job handler.
+- A cache is keyed with `id.TenantKey(parts...)`, which refuses an identity
+  with no tenant. Answer such a request without the cache.
+- `testkit.Keys` lists seven identities, including `testkit.Outsider`, the
+  administrator in another workspace. A test that loops over it sees the
+  outsider too.
+- kitmutate's `-ops`, which `make ci` already passes, adds a `tenant` run
+  that switches off only the tenant condition. The matrix must catch it.
+
+## Counting and clearing a workspace
+
+Use this recipe when the brief says that the Front desk, or another
+coordinator, counts a workspace's records or clears them when the
+workspace ends. It needs the recipe above. The kit derives both calls from
+`app.yaml`: `Usage` counts the workspace's rows in every tenanted table,
+and `Expire` deletes them in one transaction, with the workspace's jobs,
+children before parents. Neither touches a baseline row or another
+workspace's records.
+
+The coordinator reaches them on a second listener that Caddy does not
+proxy. Build it in `main` in `cmd/server/main.go`, after `store.Open`, and
+pass it to `serve.RunWith`. The name `lc` is already the app's lifecycle,
+so call the handler `tenants`:
+
+```go
+	// The coordinator's usage and expire calls, on the internal listener.
+	// Nil, with no listener, while KIT_TENANT_TOKEN is unset.
+	tenants, err := tenancy.FromEnv(st.Records(), log)
+	if err != nil {
+		fatal(err)
+	}
+```
+
+```go
+	if err := serve.RunWith(ctx, serve.Options{
+		Addr:          cfg.ListenAddr,
+		Handler:       lc.Track(srv.Handler()),
+		Internal:      tenants,
+		Log:           log,
+		Ready:         lc.Ready,
+		OnDrain:       lc.Drain,
+		AfterShutdown: lc.Wait,
+	}); err != nil {
+		fatal(err)
+	}
+```
+
+The server's `.env` carries `KIT_TENANT_TOKEN`, at least 32 characters with
+no white space, which the platform owner shares with the coordinator. The
+listener's address is `KIT_INTERNAL_ADDR`, `:8081` unless it is set. The
+compose file never publishes that port; the server puts the app and the
+coordinator on an internal network of their own.
+
+Add the lifecycle check after the matrix in
+`internal/web/access_matrix_test.go`, with the same options as
+`testkit.Run`:
+
+```go
+	testkit.Lifecycle(t, opts, st.Records())
+```
+
+The traps are these:
+
+- A job handler makes every write with the context it is given, so that
+  an expiry can stop it. A write that ignores the context can bring a
+  cleared workspace's record back.
+- `Expire` refuses, deleting nothing, when a foreign key would cascade into
+  a row of another workspace or of none (`ownership.ErrChildElsewhere`).
+  Declare every table that holds a workspace's records under `records`,
+  with its tenant column; `testkit.Lifecycle` names an undeclared table
+  that has one.
+- Records kept outside the declared tables, such as a cache, are cleared
+  by a hook: `st.Records().OnExpire(func(ctx context.Context, tenant string) error { ... })`.
+- `tenancy.FromEnv` refuses to start an app without tenancy when
+  `KIT_TENANT_TOKEN` is set, and refuses a token shorter than 32
+  characters.
+
+## Email through the job queue
+
+Use this recipe when the brief asks the app to notify people by email and
+the request must not wait for the mail server, or when the app sends mail
+to the demonstration's captured inbox. "Sending email" above sends inside
+the request; this recipe queues each message instead.
+
+The kit chooses the transport from `MAIL_TRANSPORT`. Use it only when that
+setting is present, and keep the starter's `mailer` otherwise, so that a
+server without the setting keeps the starter's protections: `EMAIL_BACKEND`
+is off unless it is set, and `EMAIL_BACKEND=log` is refused on a server.
+In `cmd/server/main.go`, after the job queue is built and before
+`web.New`:
+
+```go
+	// Queued email (docs/RECIPES.md). Without MAIL_TRANSPORT, the starter's
+	// EMAIL_BACKEND rules apply unchanged.
+	sender := mailer(cfg, log)
+	if os.Getenv("MAIL_TRANSPORT") != "" {
+		if sender, err = mail.FromEnv(log); err != nil {
+			fatal(err)
+		}
+	}
+	queued := mail.NewQueue(queue, sender) // registers the kit.mail job
+```
+
+`mail.NewQueue` registers a job kind, which must happen before the queue
+runs; the starter's queue runs only once the app is active, so anywhere
+before `lc.Started()` is safe. Give `web.Deps` a field `Mailer
+*mail.Mailer`, set it to `queued`, and keep it on the server as
+`s.mailer`. Send from a request, so that the message keeps the person's
+workspace, and queue it in the same transaction as the write that calls
+for it:
+
+```go
+	err := s.mailer.SendTx(ctx, tx, mail.Message{
+		From:    s.cfg.EmailFrom,
+		To:      []netmail.Address{{Address: requesterEmail}},
+		Subject: "Your request has been answered",
+		Text:    "Your request has been answered. You can read the answer here:\n\n" + link,
+	})
+```
+
+`s.mailer.Send(ctx, msg)` does the same outside a transaction. Either one
+checks the message in the request, so a message the transport would refuse
+is never queued.
+
+`mail.FromEnv` reads these settings:
+
+- `MAIL_TRANSPORT=ses`, with `SMTP_HOST`, `SMTP_PORT` (587 unless set),
+  `SMTP_USERNAME` and `SMTP_PASSWORD`;
+- `MAIL_TRANSPORT=capture`, with `MAIL_CAPTURE_ADDR`, a service name and
+  port such as `mail-capture:2525`, and `MAIL_CAPTURE_DOMAIN`, such as
+  `demo.example.invalid`, for the demonstration's captured inbox;
+- `MAIL_TRANSPORT=log`, which prints each message to the log, for this
+  computer only.
+
+The traps are these:
+
+- The SMTP setting names differ from the starter's: the kit reads
+  `SMTP_USERNAME` and `SMTP_PASSWORD`, where the starter reads `SMTP_USER`
+  and `SMTP_PASS`. Tell the platform owner which the app uses.
+- `MAIL_TRANSPORT=log` prints whole messages, which on a server reach the
+  shipped logs. In `internal/config/config.go`, refuse it unless
+  `PUBLIC_URL` is local, as the starter refuses `EMAIL_BACKEND=log`.
+- The From address comes from `EMAIL_FROM`, which the starter reads only
+  when `EMAIL_BACKEND` is not `off`. Read it in `config.Load` whenever
+  `MAIL_TRANSPORT` is set too. With the capture transport, the From and
+  any Reply-To must be at `MAIL_CAPTURE_DOMAIN`, such as
+  `Requests <requests@demo.example.invalid>`.
+- With `MAIL_TRANSPORT` unset and `EMAIL_BACKEND=off`, the Mailer wraps
+  the starter's `noMail`, and a queued message is lost after its retries.
+  Give `noMail` a method `Check(mail.Message) error` that returns the same
+  error as its `Send`, so that the Mailer refuses the message in the
+  request instead.
+- Each message has exactly one recipient. To tell several people, send each
+  their own message.
+- In the demonstration, address the message to the persona's own address
+  as the app's records hold it, such as
+  `ada.lovelace.k3m2qz@demo.example.invalid`. The capture transport
+  refuses any other recipient, and in an app with tenancy it refuses a
+  message with no workspace.
+- `mail.IsPermanent(err)` reports whether a send failed for good, such as
+  a 5xx reply. `jobs.Permanent(err)` is different: it wraps an error so
+  that the queue stops retrying the job. The Mailer already does both.
+- The Mailer's jobs are ephemeral: once sent or failed, the message is
+  wiped. Never put a person's details in any other job's payload.
+
+## Noticeboard events
+
+Use this recipe when the brief says that the app reports what happens in a
+workspace to the Front desk's noticeboard, such as a request submitted or
+a booking made. It needs "Records kept apart for each workspace". An event
+carries only its name, a resource key the app declared, the workspace and
+the minute; the Front desk owns the words people read.
+
+Declare the events, from the kit's fixed list, and the resources a line may
+name, in `app.yaml`:
+
+```yaml
+events: [request.submitted, request.resolved]
+resources:
+  boatshed: the boatshed
+  clubroom: the clubroom
+```
+
+The list is `booking.made`, `booking.cancelled`, `request.submitted`,
+`request.resolved` and `access.refused`. A resource key is lower case, and
+its words are fixed in `app.yaml`. The manifest refuses events in an app
+without tenancy, and resources without events.
+
+Build the emitter in `main` in `cmd/server/main.go`, after the job queue
+and before `web.New`, and close it when the app stops:
+
+```go
+	eventOpts, err := events.FromEnv()
+	if err != nil {
+		fatal(err)
+	}
+	eventOpts.Log = log
+	emitter, err := events.New(queue, m, eventOpts)
+	if err != nil {
+		fatal(err)
+	}
+	defer emitter.Close()
+```
+
+Give `web.Deps` a field `Events *events.Emitter`, keep it on the server as
+`s.events`, and emit in the same transaction as the write, with a resource
+key from the app's own records:
+
+```go
+	if err := s.events.EmitForTx(ctx, tx, events.RequestSubmitted, room.Key); err != nil {
+		return err
+	}
+```
+
+`EmitTx` sends no resource, and `Emit` and `EmitFor` emit outside a
+transaction. The server's `.env` carries `EVENTS_URL`, the Front desk's
+address on the internal network, and `EVENTS_TOKEN`, at least 32
+characters. With both unset, events are off: an emit does nothing, though
+an undeclared event is still refused. One set without the other stops the
+app at start-up.
+
+The traps are these:
+
+- Never pass a visitor's text as the resource. A key that is not declared
+  is sent as no resource at all.
+- One event of each name and resource is sent for a workspace in a minute,
+  so a second identical event in that minute is dropped.
+- Emit from a request, or from a job that a request queued, so that the
+  event carries the workspace. An emit with no workspace does nothing.
+
+## Shown inside the Front desk
+
+Use this recipe when the brief says that the app is shown inside the Front
+desk, or that its footer links to a page about how it was built. Both
+settings are off unless they are set, and with neither set every page is
+byte for byte as before.
+
+Read the settings in `main` in `cmd/server/main.go`, before `web.New`:
+
+```go
+	fr, err := frame.FromEnv(cfg.PublicURL, m.Name)
+	if err != nil {
+		fatal(err)
+	}
+```
+
+Add a field `Frame frame.Config` to `Deps` and `frame frame.Config` to
+`Server` in `internal/web/server.go`, set `Frame: fr` in `main` and
+`frame: d.Frame` in `New`, and pass it to the router in `Routes`:
+
+```go
+	rt := router.New(router.Options{PublicOrigin: s.cfg.PublicURL, App: s.site.Name, Log: s.log, Deny: s.deny,
+		AppName: s.site.Title, Busy: s.busy, Frame: s.frame})
+```
+
+In `internal/web/render.go`, add two fields to `view` and fill them in
+`newView`. kitlint refuses the name of the unescaped HTML type anywhere in
+the app's code, so the script's field is typed `any`; the kit has already
+built the script, and `html/template` writes it as it is:
+
+```go
+	// FrameTag is the Front desk's location script, carrying the response's
+	// nonce, or empty when framing is off.
+	FrameTag any
+	// BuiltURL is the "How this was built" page, or empty when none is set.
+	BuiltURL string
+```
+
+```go
+	FrameTag: s.frame.Tag(r.Context()), BuiltURL: s.frame.BuiltURL(),
+```
+
+In `internal/web/templates/layout.html`, replace the `</head>` line, and
+add the link at the end of the footer's Privacy line, after
+`<p><a href="/privacy">Privacy</a></p>`, on the same line. Written this
+way, neither adds a byte to a page while its setting is unset, so
+`TestV1PagesUnchanged` still passes:
+
+```text
+{{with .FrameTag}}{{.}}
+{{end}}</head>
+```
+
+```text
+{{with .BuiltURL}}<p><a href="{{.}}">How this was built</a></p>{{end}}
+```
+
+The server's `.env` carries `FRAME_ANCESTOR`, the Front desk's origin, such
+as `https://frontdesk.example.org`, on the app's own registrable domain,
+and `BUILT_URL`, one https address. A value that breaks a rule stops the
+app at start-up.
+
+The traps are these:
+
+- `FRAME_ANCESTOR` needs an https `PUBLIC_URL`, so `make run` refuses it.
+  Leave it unset on this computer. On a server, a visit typed into the
+  address bar is sent to the Front desk, which shows the app in its frame.
+- The page's path, query string and title reach the Front desk's address
+  bar. Never put a secret, a token or a person's details in a query string.
+- If `FRAME_ANCESTOR` is set and `Frame` is not passed to the router, the
+  app logs a warning at start-up and refuses to be framed.
+- The healthcheck already prints `gateway-assertion=<mode>`, which Monitor
+  reads. The app needs nothing for it.

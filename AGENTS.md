@@ -264,8 +264,9 @@ address, and never for the organisation's network or a card, which name nobody.
   check whether the standard library or the kit already does the job. If a
   library makes its own network connections, give it `s.http`; if it cannot
   take one, ask the owner before using it.
-- Send email only through `s.mail`, and declare it under `email` in
-  `app.yaml`. A service that sends the app deliveries uses an
+- Send email only through `s.mail`, or through the kit's queued `Mailer`
+  that "Email through the job queue" sets up, and declare it under `email`
+  in `app.yaml`. A service that sends the app deliveries uses an
   `access.Webhook` route and the kit's `webhook` package. `docs/RECIPES.md`
   shows each.
 - Secrets live in the server's encrypted settings file, never in code,
@@ -274,6 +275,31 @@ address, and never for the organisation's network or a card, which name nobody.
   `CHANGE_ME`.
 - Never run other programs (`os/exec`, `os.StartProcess`) or load code at run
   time (`plugin`).
+
+## Workspaces, notifications, the noticeboard and the Front desk
+
+The kit has optional capabilities that the starter does not use. Each one
+has a recipe in `docs/RECIPES.md`, and each is off until the app wires it
+and the server sets its setting. Follow the recipe whenever the brief asks
+for one of these:
+
+- Several groups or workspaces that must never see one another's records:
+  "Records kept apart for each workspace".
+- A coordinator, such as the Front desk, that counts or clears a
+  workspace: "Counting and clearing a workspace".
+- Notifications by email, or mail to the demonstration's captured inbox:
+  "Email through the job queue".
+- Lines on the Front desk's noticeboard when something happens:
+  "Noticeboard events".
+- Being shown inside the Front desk, or a footer link to how the app was
+  built: "Shown inside the Front desk".
+
+Never wire one of them that the brief does not ask for. The settings each
+one reads are listed, commented out, at the end of
+`deploy/apps/starterapp/.env.example`, and `optin_test.go` fails if one is
+set. When the app takes up a capability, remove its settings from
+`offByDefault` in that test, and its `app.yaml` keys from
+`TestAppYAMLDeclaresNoCapability`, in the same change.
 
 ## Anything on the server
 

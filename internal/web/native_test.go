@@ -13,12 +13,12 @@ import (
 func TestNativeShell(t *testing.T) {
 	site := v1Sites["pack"]
 	site.Pack, site.Native, site.BodyFont = "sailcloth", true, "fonts/pack/AtkinsonHyperlegibleNext-Variable.woff2"
-	site.Material, site.Navigation, site.Texture, site.States, site.Units = "layers", "top", "none", "symbols", "plain"
+	site.Material, site.Navigation, site.Texture, site.States, site.Units, site.Masthead = "layers", "top", "none", "symbols", "plain", "plain"
 	h := newServer(t, site)
 	body := get(h, "/notes", "ann@example.org", "user").Body.String()
 	for _, want := range []string{
 		`/static/native.min.css?v=`, `/static/js/native.js?v=`,
-		`class="layout layout--pack native" data-material="layers" data-nav="top" data-texture="none" data-states="symbols"`,
+		`class="layout layout--pack native" data-material="layers" data-nav="top" data-texture="none" data-states="symbols" data-masthead="plain"`,
 		`<p class="bar-title" aria-hidden="true">Shared notes</p>`,
 		`<nav class="tabbar" aria-label="Sections">`, `href="/notes" aria-current="page"`,
 		`popovertarget="account"`, `<div class="sheet" id="account" popover`,
@@ -36,6 +36,27 @@ func TestNativeShell(t *testing.T) {
 	}
 	if strings.Contains(get(h, "/", "", "").Body.String(), `class="tabbar"`) {
 		t.Error("a signed-out page shows the tab bar")
+	}
+}
+
+// A version 2 pack with masthead: band keeps its header band in the bar,
+// and native.css draws the band, the motif and the line only then.
+func TestNativeMastheadBand(t *testing.T) {
+	site := v1Sites["pack"]
+	site.Pack, site.Native = "acme", true
+	site.Material, site.Navigation, site.Texture, site.States, site.Units, site.Masthead = "paper", "top", "edge", "symbols", "plain", "band"
+	body := get(newServer(t, site), "/notes", "ann@example.org", "user").Body.String()
+	if !strings.Contains(body, `data-masthead="band"`) {
+		t.Error("the layout does not mark the band masthead")
+	}
+	css, err := embedded.ReadFile("static/native.min.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`[data-masthead="band"] .masthead{`, `background: var(--brand-band)`} {
+		if !strings.Contains(string(css), want) {
+			t.Errorf("native.min.css lacks %q", want)
+		}
 	}
 }
 

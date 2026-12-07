@@ -108,6 +108,15 @@
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   [data-material="glass"] .masthead, [data-material="glass"] .tabbar { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
+/* A pack with masthead: band keeps its header band in the bar, as its sites
+   draw it: the band colour, the motif towards the right-hand end and the
+   line beneath (app.css's .layout--pack rules, which the plain bar hides). */
+[data-masthead="band"] .masthead { isolation: isolate; margin-bottom: 5px; background: var(--brand-band); color: var(--brand-on-band); box-shadow: none; }
+[data-masthead="band"] .masthead::before, [data-masthead="band"] .masthead::after { display: block; }
+[data-masthead="band"] :is(.masthead-name, .bar-title) { color: var(--brand-on-band); }
+[data-masthead="band"]:not([data-nav="sidebar"]) .masthead :is(.menu a, .menu-who-label) { color: var(--brand-on-band); }
+[data-masthead="band"]:not([data-nav="sidebar"]) .masthead .menu a:hover { border-bottom-color: currentColor; }
+[data-masthead="band"]:not([data-nav="sidebar"]) .masthead .menu a[aria-current="page"] { border-bottom-color: var(--brand-highlight); }
 .bar-title { display: none; margin: 0; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* The tab bar and the account sheet appear on phones only. */

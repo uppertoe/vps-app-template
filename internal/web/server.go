@@ -109,8 +109,9 @@ type Site struct {
 	// The version 2 pack's keyword choices, which native.css reads from
 	// attributes on <body>: material (layers, glass, paper or sheet),
 	// navigation on wide screens (top or sidebar), texture (none or edge),
-	// states (symbols or shapes) and units (plain or si).
-	Material, Navigation, Texture, States, Units string
+	// states (symbols or shapes), units (plain or si) and the masthead
+	// (plain, or band to keep the pack's header band in the bar).
+	Material, Navigation, Texture, States, Units, Masthead string
 }
 
 // New builds the server. Store may be nil when only the route list is

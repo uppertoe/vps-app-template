@@ -18,7 +18,7 @@
 <script src="{{asset "js/vendor/htmx.min.js"}}" defer></script>
 <script src="{{asset "js/vendor/alpine-csp.min.js"}}" defer></script>
 </head>
-<body class="layout{{if .Site.Pack}} layout--pack{{end}}{{if .Site.Native}} native{{end}}"{{if .Site.Native}} data-material="{{.Site.Material}}" data-nav="{{.Site.Navigation}}" data-texture="{{.Site.Texture}}" data-states="{{.Site.States}}"{{end}}>
+<body class="layout{{if .Site.Pack}} layout--pack{{end}}{{if .Site.Native}} native{{end}}"{{if .Site.Native}} data-material="{{.Site.Material}}" data-nav="{{.Site.Navigation}}" data-texture="{{.Site.Texture}}" data-states="{{.Site.States}}" data-masthead="{{.Site.Masthead}}"{{end}}>
 {{if .Site.HealthUnattested}}
 <div class="banner" role="alert">This is a prototype. It is not yet approved to hold the sensitive information it is built for, so please do not enter any real details.</div>
 {{end}}

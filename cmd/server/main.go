@@ -101,6 +101,10 @@ func main() {
 	if v, ok := b.PackV2(); ok {
 		site.Native, site.BodyFont = true, b.BodyFont()
 		site.Material, site.Navigation, site.Texture, site.States, site.Units = v.Material, v.Navigation, v.Texture, v.States, v.Units
+		site.Masthead = v.Masthead
+		if site.Masthead == "" {
+			site.Masthead = "plain"
+		}
 	}
 
 	if *routes || *caddy || *decl {

@@ -32,7 +32,10 @@ them reaches an app that does not choose it.
   without script (`popover`), plain rows on a layer or ruled rows by the
   pack's material, real corners and no pills, states marked by shape in an
   operator pack, the edge strip (`.outside`) for a row that is outside
-  normal, and the pack's durations for view transitions.
+  normal, and the pack's durations for view transitions. The bar is plain,
+  in the pack's material, unless the pack sets `masthead: band`; then the
+  bar keeps the pack's header band, its motif and the line beneath, as the
+  organisation's sites draw them.
 
 Two patterns come with it. **Undo rather than confirm:** after an action
 that can be reversed without harm to anyone else, show a `.message.undo`

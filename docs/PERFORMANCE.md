@@ -77,12 +77,46 @@ A page runs the same number of queries however many records it shows.
 
 `make perf` builds the app with the profiler, starts it on a temporary
 database and runs each k6 scenario in `perf/k6/` against it as signed-in
-people. It reports the app's memory at rest and after each scenario, and
-writes the results and a processor and memory profile for each scenario to
-`perf/out/`. It fails when a scenario misses its thresholds.
+people. It writes one record of the run to `perf/out/result.json`, with each
+scenario's k6 summary and a processor and memory profile beside it.
+`make perf SCENARIO=browse` runs one scenario.
 
-You need k6 installed (on a Mac, `brew install k6`). `make perf
-SCENARIO=browse` runs one scenario.
+k6 is pinned in `tools/perf/go.mod`, and `make perf` builds that version into
+`bin/k6` with Go the first time, which takes a few minutes. A k6 installed
+elsewhere on the computer is never used. To move to a newer k6, change the
+version in `tools/perf/go.mod` and run `go -C tools/perf mod tidy`.
+
+Each scenario starts visits at a fixed rate, whether or not earlier visits
+have finished. A slow app therefore shows as slow answers and as visits k6
+had to drop, never as a lighter load. Each route's requests carry a `route`
+tag, and each route has its own thresholds. A new scenario needs a threshold
+on `http_req_duration{route:…}` for every route it requests, and the
+`dropped_iterations`, `http_req_failed` and `checks` thresholds that the
+existing scenarios declare.
+
+### The result
+
+The record gives one outcome for the run, with the reason:
+
+| Outcome | Meaning | Exit code of `scripts/perf.sh` |
+|---|---|---|
+| `pass` | Every scenario ran, made requests, met every threshold its script declares and dropped no visits, and the memory sampler and the profiler worked throughout. | 0 |
+| `fail` | A scenario missed a threshold or dropped visits. | 1 |
+| `skipped` | Nothing was measured: Go or the pinned k6 is not available, or no scenario matched. | 2 |
+| `inconclusive` | Something ran, and the result cannot be trusted: k6 stopped early, the summary lacks a declared threshold, no request was made, the app stopped, the sampler or the profiler failed, or the run was interrupted. | 3 |
+
+`make perf` exits 0 only on a pass. For any other outcome make reports
+`Error` with the script's exit code, and the record says which outcome it was.
+Read the record rather than the exit code. A run that measured nothing is
+never a pass.
+
+The record holds the commit and whether the working tree had changes, the k6
+and Go versions, the computer's operating system, architecture and processor
+count, the dataset (`empty` until synthetic data arrives), the app's memory
+at rest, and for each scenario the requests made, the visits dropped, the
+p50, p95 and p99 response times of each route, each threshold and whether it
+was met, the peak memory from a sample every quarter of a second, and the
+app's goroutines before and after. It holds no header, identity or setting.
 
 To see where the time went, run `go tool pprof -top perf/out/browse.cpu.pprof`.
 For memory, use `perf/out/browse.heap.pprof`. Add `-http=:0` in place of
@@ -90,8 +124,8 @@ For memory, use `perf/out/browse.heap.pprof`. Add `-http=:0` in place of
 
 The scenarios are stubs. `browse.js` reads the landing page and the notes
 list, and `write.js` adds notes. Add a scenario for each page that lists
-records or does heavy work, with the same thresholds. Run `make perf` before
-and after a change that adds a list, a query or a job, and compare the two.
+records or does heavy work. Run `make perf` before and after a change that
+adds a list, a query or a job, and compare the two records.
 
 The profiler exists only in a binary built with `-tags perf`, and it listens
 only on 127.0.0.1. Neither the Dockerfile nor CI builds with that tag, and

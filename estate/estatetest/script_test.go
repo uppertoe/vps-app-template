@@ -16,8 +16,9 @@ package estatetest
 //	FAKE_HANG=k6|inner            hang in the k6 container, or in the first
 //	                              docker command run inside the box
 //
-// docker run prints a container ID: box-<n> for the dind box, k6-<n> for
-// the k6 container, and c-<n> for anything else.
+// docker run prints a container ID: its --name when it has one, otherwise
+// box-<n> for the dind box, k6-<n> for the k6 container, and c-<n> for
+// anything else.
 
 import (
 	"bytes"
@@ -55,6 +56,12 @@ case "$sub" in
       *) echo "Server Version: 29.1.0"; echo "Total Memory: 16GiB"; echo "CPUs: 4" ;;
     esac ;;
   run)
+    name=""; prev=""
+    for a in "$@"; do
+      case "$prev" in --name) name=$a ;; esac
+      case "$a" in --name=*) name=${a#--name=} ;; esac
+      prev=$a
+    done
     case "$*" in
       *--privileged*)
         if [ "${FAKE_PRIVILEGED:-ok}" = refused ]; then echo "docker: Error response from daemon: privileged mode is incompatible with user namespaces." >&2; exit 125; fi
@@ -66,11 +73,11 @@ case "$sub" in
           prev=$a
         done
         echo "$mem" > "$FD/box.memory"
-        echo "box-$n" | tee -a "$FD/started" ;;
+        echo "${name:-box-$n}" | tee -a "$FD/started" ;;
       *k6*)
-        echo "k6-$n" >> "$FD/started"
+        echo "${name:-k6-$n}" >> "$FD/started"
         if [ "${FAKE_HANG:-}" = k6 ]; then touch "$FD/k6-hanging"; sleep 120; exit 1; fi
-        echo "k6-$n" ;;
+        echo "${name:-k6-$n}" ;;
       *) echo "c-$n" ;;
     esac ;;
   exec)

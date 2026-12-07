@@ -1,4 +1,4 @@
-.PHONY: run test lint ci perf doctor seed pack generate check-generated build image image-access vendor-check standalone
+.PHONY: run test lint ci perf estate estate-fit doctor seed pack generate check-generated build image image-access vendor-check standalone
 
 KIT := github.com/uppertoe/vps-app-kit
 # The kit's version from go.mod, so the checker matches the library.
@@ -48,6 +48,16 @@ doctor:
 # seeded dataset (make seed).
 perf:
 	SCENARIO=$(SCENARIO) DATA=$(DATA) scripts/perf.sh
+
+# Run APPS copies of the app (6 by default), Caddy and the gateway in a box
+# held to a small server's memory, with k6 beside it, and record how they
+# fare at rest, under load and beside a saturated neighbour; estate-fit
+# finds how many apps fit (docs/PERFORMANCE.md). Needs privileged Docker.
+estate:
+	BOX=$(BOX) APPS=$(APPS) scripts/estate.sh
+
+estate-fit:
+	ESTATE_MODE=fit BOX=$(BOX) scripts/estate.sh
 
 # Build (or reuse) a deterministic dataset in perf/data/ for make perf
 # DATA=<size>: SIZE=100, 10k, 100k or 1m, and SEED=1 by default.

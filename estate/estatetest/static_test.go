@@ -117,7 +117,13 @@ func TestAssertionOffOnlyUnderEstate(t *testing.T) {
 			found = true
 			continue
 		}
-		t.Errorf("%s switches the gateway assertion off; only the estate benchmark may", f)
+		// The standalone profile runs the app without the platform's
+		// gateway, behind Authelia, which sends no assertion; it was there
+		// before the estate and is not a test-only switch.
+		if f == "deploy/standalone/app.env.example" || f == "scripts/standalone-check.sh" {
+			continue
+		}
+		t.Errorf("%s switches the gateway assertion off; only the estate benchmark and the standalone profile may", f)
 	}
 	if !found {
 		t.Errorf("no file under estate/ switches the assertion off, so the contract's test-only switch is not where it should be")

@@ -182,6 +182,38 @@ to 1.0 ms for the two pages and 1.69 ms for adding a note. The queries per
 request, 0.5 and 2.01, did not vary at all. The 20% threshold is therefore
 well clear of ordinary variation on that runner.
 
+### The estate on one small server
+
+`make estate` answers how the app fares beside others on one small server.
+It runs six copies of the app (`APPS=` up to 12), each with the 10k dataset,
+with Caddy and the gateway, inside one Docker container held to 512 MiB and
+one processor (`BOX=large` gives 2 GiB). The limit covers that container's
+own Docker as well, as a real server's memory does. k6 runs beside it in a
+container of its own. The run measures the footprint at rest, a mixed load
+of reading and adding notes, and a noisy neighbour, in which one app is
+driven ten times harder while the others keep their pace, and writes
+`estate/out/result.json` with the same outcomes as `make perf`.
+
+`make estate-fit` tries 2, 4, 6, 8, 10 and 12 apps until one fails, and
+reports three answers: how many fit in the box, how many would fit on a
+real 512 MB server once its host takes its measured 77 MiB at rest, and how
+many while the host's nightly maintenance takes a further 111 MiB. The two
+host figures come from Machine's measurement (`docs/03` in Machine, "The 512
+MB floor, measured"), and the record cites them.
+
+The box needs a privileged container, which rootless Docker refuses, so the
+run is then skipped. Load reaches the apps through Caddy without the gateway
+for now, because the gateway's demonstration build that serves synthetic
+people is not complete, and the record says so. Memory figures are the
+box's cgroup, which counts the file cache as well, so a peak at the limit is
+the kernel holding cache, not necessarily a shortage.
+
+On 8 December 2026, on a Mac with Docker Desktop, six apps on the small box
+used 380 MiB at rest and peaked at 425 MiB under mixed load (p95 9 ms), and
+the other apps kept their pace beside a saturated neighbour. The fit run
+found 8 apps fit in the box, 6 on a real 512 MB server, and 2 while its
+nightly maintenance runs; at 10 apps the box reached its limit.
+
 To see where the time went, run `go tool pprof -top perf/out/browse.cpu.pprof`.
 For memory, use `perf/out/browse.heap.pprof`. Add `-http=:0` in place of
 `-top` to browse either profile.

@@ -172,6 +172,16 @@ DATA=10k` five times, reports how much the runs vary (`go run
 ./perf/baseline variance`), and uploads a baseline file, which is committed
 in a pull request.
 
+The first baseline, `perf/baselines/10k/linux-amd64-4cpu-15gib.json`, was
+measured at `main@2571152ec125` on GitHub's standard Linux runner (workflow
+run 47880866438). Across its five runs, no figure varied by more than 3.2%
+(coefficient of variation). Browsing, which opens the landing page and the
+notes list, cost 0.71 ms of processor time per request, and adding a note
+1.30 ms. The app's memory peaked at 30 to 33 MiB. The 95th percentile was 0.8
+to 1.0 ms for the two pages and 1.69 ms for adding a note. The queries per
+request, 0.5 and 2.01, did not vary at all. The 20% threshold is therefore
+well clear of ordinary variation on that runner.
+
 To see where the time went, run `go tool pprof -top perf/out/browse.cpu.pprof`.
 For memory, use `perf/out/browse.heap.pprof`. Add `-http=:0` in place of
 `-top` to browse either profile.

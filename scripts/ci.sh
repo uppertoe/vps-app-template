@@ -35,6 +35,9 @@ if ! make check-generated; then
   exit 1
 fi
 
+step "Managed files against the template (a warning only)"
+scripts/template-sync.sh --check
+
 if docker info >/dev/null 2>&1; then
   step "Secrets in the history (gitleaks)"
   docker run --rm -v "$PWD:/repo:ro" "$GITLEAKS" detect --source /repo --no-banner --redact

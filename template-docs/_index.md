@@ -20,9 +20,10 @@ notes and an administration page. A script renames the starter to the new
 app, and the maker and the assistant then replace it piece by piece. The
 shared parts, such as the router that enforces access levels and the checks
 that CI runs, come from [the app kit](../app-kit/_index.md), which the update
-bot keeps current in every app. Everything else is copied once when the app
-is created, and later improvements to the template do not reach an existing
-app.
+bot keeps current in every app. The rules and guides the assistant follows,
+such as `AGENTS.md` and the docs, follow the template through
+`make template-sync`. Everything else is copied once when the app is
+created, and later improvements to the template do not reach it.
 
 [Building a tool](../platform/building-a-tool.md) explains when to choose an
 app over a static site, and how the template relates to the kit.

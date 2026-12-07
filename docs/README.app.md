@@ -51,6 +51,7 @@ to the update bot.
 | `make check-generated` | Fails when `make generate` would change a committed file, as CI does; if it fails, check the diff it prints and commit it |
 | `make pack` | Copies the brand pack that `brand/brand.yaml` names into `brand/pack/`; run `make generate` after it |
 | `make image` | Builds the container image |
+| `make template-sync` | Brings the template's later changes to the files listed in `.template-sync`, such as `AGENTS.md` and the docs; a file the app has changed is left alone and the template's change is shown |
 
 ## Deploying
 

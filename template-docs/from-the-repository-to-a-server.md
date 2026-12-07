@@ -54,8 +54,11 @@ The app's shared parts come from the app kit, pinned to a version in the
 app's `go.mod` and CI workflow. The update bot proposes each new kit version
 to the app's repository. A patch release merges on its own once CI passes,
 and a minor or major release, or a change to the CI workflow, waits for the
-maker to merge it. Files copied from the template when the app was created,
-such as `AGENTS.md`, the docs and the starter code, are never updated.
+maker to merge it. The rules and guides the app shares with the template,
+such as `AGENTS.md` and the docs, are brought up to date with
+`make template-sync`, which updates each one the app has not changed and
+shows the template's change to each one it has. The starter code is the
+app's own once the app is created, and is never updated.
 
 ## An app with sensitive information
 

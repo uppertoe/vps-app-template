@@ -1,0 +1,25 @@
+# Whether the files the app shares with the template, such as AGENTS.md and
+# the docs, are behind the template's newest version (.template-sync). It
+# only warns, and never fails: make template-sync brings the changes in, and
+# a person checks and commits them. It runs weekly rather than on every push,
+# to keep a private repository's Actions minutes down; make ci runs the same
+# check on every local run.
+name: Template files
+on:
+  schedule:
+    - cron: "53 20 * * 0"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  behind:
+    name: The managed files match the template
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/template-sync.sh --check

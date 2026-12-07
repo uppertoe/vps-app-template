@@ -1,4 +1,4 @@
-.PHONY: run test lint ci perf pack generate check-generated build image image-access vendor-check
+.PHONY: run test lint ci perf pack generate check-generated build image image-access vendor-check template-sync
 
 KIT := github.com/uppertoe/vps-app-kit
 # The kit's version from go.mod, so the checker matches the library.
@@ -71,6 +71,15 @@ build:
 
 image:
 	docker build -t starterapp .
+
+# Bring the template's later changes to the files listed as managed in
+# .template-sync, such as AGENTS.md and the docs. A file the app has not
+# changed is updated; a file it has changed is left alone and the template's
+# change is shown. REF=<tag or commit> compares with that version instead of
+# main, MERGE=1 merges the change into files the app has changed, and
+# ADOPT=<commit> starts the record for an app made before it existed.
+template-sync:
+	scripts/template-sync.sh $(if $(REF),--ref $(REF)) $(if $(MERGE),--merge) $(if $(ADOPT),--adopt $(ADOPT))
 
 # Whether a server can pull the published image without signing in to GHCR.
 # A private image needs the server signed in first (docs/DEPLOYING.md).

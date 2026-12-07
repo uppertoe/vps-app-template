@@ -278,6 +278,13 @@ server repo's stack run locally keeps its gateway switched off, so its
 signed-in pages answer 502 there. If the change affects what the app does, who uses
 it or what it holds, update `design-docs/`.
 
+## Files the app shares with the template
+
+The files listed as managed in `.template-sync`, including this one, follow
+the template, and `make template-sync` brings the template's later changes
+to them. Change one only when the app needs a rule of its own, and keep the
+change short and in its own paragraph, so that a later merge stays simple.
+
 ## Files you must not edit
 
 - `deploy/apps/starterapp/starterapp.caddy`, `deploy/declaration.json`,

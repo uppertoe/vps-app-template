@@ -11,6 +11,15 @@
 // is rebuilt; a good one is reused untouched. Up to 10,000 notes are added
 // through the store, as people add them; above that they are written in
 // bulk and a sample is read back through the store.
+//
+// For an app that keeps its records apart for each workspace (tenancy in
+// app.yaml), every seeded person acts in the workspace seedTenant, which is
+// the one make perf's stand-in for the gateway signs, and the command gives
+// itself the settings the store needs to open.
+//
+// When the app removes the starter's notes, it changes the parts marked
+// "The notes" below: what viaStore adds, what bulk writes and reads back,
+// and the tables checksum covers.
 package main
 
 import (
@@ -34,6 +43,7 @@ import (
 	"github.com/uppertoe/vps-app-kit/seed"
 	"github.com/uppertoe/vps-app-kit/sqlitex"
 
+	app "github.com/uppertoe/vps-app-template"
 	"github.com/uppertoe/vps-app-template/internal/store"
 )
 
@@ -42,6 +52,13 @@ const schema = "backbar.dataset/1"
 
 // bodyWords is the number of words in each seeded note.
 const bodyWords = 12
+
+// seedTenant is the workspace every seeded person acts in, for an app that
+// declares tenancy: make perf's stand-in for the gateway signs the same one.
+const seedTenant = "tenant-a"
+
+// tenant is seedTenant for an app that declares tenancy, and "" otherwise.
+var tenant string
 
 // verifySample is the number of bulk notes read back through the store.
 const verifySample = 50
@@ -63,6 +80,19 @@ func main() {
 	dir := flag.String("dir", "perf/data", "where the dataset is kept")
 	facts := flag.String("facts", "", "a make perf facts file to append the dataset's facts to")
 	flag.Parse()
+	m, err := app.Manifest()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "make seed:", err)
+		os.Exit(1)
+	}
+	if m.Tenancy != nil {
+		// The store of an app that declares tenancy opens only with the
+		// settings a server gives it. The dataset is built offline, so the
+		// command sets them for itself.
+		tenant = seedTenant
+		os.Setenv("GATEWAY_SENDS_TENANT", "true")
+		os.Setenv("GATEWAY_ASSERTION", "enforce")
+	}
 	if err := run(context.Background(), *size, *seedN, *dir, *facts); err != nil {
 		fmt.Fprintln(os.Stderr, "make seed:", err)
 		os.Exit(1)
@@ -225,12 +255,13 @@ func build(ctx context.Context, dir, dbPath, sidePath, name string, plan seed.Pl
 	return s, nil
 }
 
-// as is the context of a seeded person, who holds the user role.
+// as is the context of a seeded person, who holds the user role, in the
+// seeded workspace when the app declares tenancy.
 func as(ctx context.Context, email string) context.Context {
-	return gateway.WithIdentity(ctx, gateway.Identity{Email: email, Roles: []string{"user"}})
+	return gateway.WithIdentity(ctx, gateway.Identity{Email: email, Roles: []string{"user"}, Tenant: tenant})
 }
 
-// viaStore adds each note through the store, as the owner the plan names,
+// The notes: viaStore adds each note through the store, as the owner the plan names,
 // at the plan's time.
 func viaStore(ctx context.Context, path string, plan seed.Plan) error {
 	st, err := store.Open(ctx, path)
@@ -254,7 +285,7 @@ func viaStore(ctx context.Context, path string, plan seed.Plan) error {
 	return errors.Join(err, st.Close())
 }
 
-// bulk runs the migrations through the store, writes the notes in bulk, and
+// The notes: bulk runs the migrations through the store, writes the notes in bulk, and
 // reads a sample back through the store.
 func bulk(ctx context.Context, path string, plan seed.Plan) error {
 	st, err := store.Open(ctx, path)
@@ -299,6 +330,7 @@ func bulk(ctx context.Context, path string, plan seed.Plan) error {
 	return errors.Join(err, st.Close())
 }
 
+// The notes: checksum covers the tables the dataset fills.
 func checksum(ctx context.Context, path string) (string, error) {
 	db, err := sqlitex.Open(path)
 	if err != nil {

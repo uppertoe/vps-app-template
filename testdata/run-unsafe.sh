@@ -27,7 +27,7 @@ if [[ -z "${KITLINT:-}" ]]; then
 fi
 
 base="$work/base"
-rsync -a --exclude .git --exclude data --exclude testdata "$root/" "$base/"
+rsync -a --exclude /.git --exclude /data --exclude /testdata --exclude /bin --exclude /perf/out "$root/" "$base/"
 (cd "$base" && bash scripts/init.sh --name demo-app --title "Demo app" --subdomain demo \
   --module github.com/example-owner/demo-app --offline --data-class none \
   --contact "Demo Person" --contact-email demo@example.org --organisation "Example Organisation" --yes >/dev/null)

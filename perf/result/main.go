@@ -184,9 +184,9 @@ func Build(dir string) Record {
 		return rec
 	}
 
-	names, err := scenarioNames(dir, run["scenarios"])
-	if err != nil {
-		rec.Outcome, rec.Reason = Inconclusive, err.Error()
+	names, bad := scenarioNames(run["scenarios"])
+	if bad != "" {
+		rec.Outcome, rec.Reason = Inconclusive, bad
 		return rec
 	}
 	for _, name := range names {
@@ -197,16 +197,17 @@ func Build(dir string) Record {
 }
 
 // scenarioNames is the scenarios perf.sh meant to run, in order. Each must
-// have reported; one that never did is inconclusive in buildScenario.
-func scenarioNames(dir, list string) ([]string, error) {
+// have reported; one that never did is inconclusive in buildScenario. The
+// second result is the reason when a name is unusable.
+func scenarioNames(list string) ([]string, string) {
 	var names []string
 	for _, n := range strings.Fields(list) {
 		if !validName(n) {
-			return nil, fmt.Errorf("The scenario name %q is not one make perf can use.", n)
+			return nil, fmt.Sprintf("The scenario name %q is not one make perf can use.", n)
 		}
 		names = append(names, n)
 	}
-	return names, nil
+	return names, ""
 }
 
 func validName(n string) bool {

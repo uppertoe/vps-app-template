@@ -1,4 +1,4 @@
-.PHONY: run test lint ci perf doctor pack generate check-generated build image image-access vendor-check standalone
+.PHONY: run test lint ci perf doctor seed pack generate check-generated build image image-access vendor-check standalone
 
 KIT := github.com/uppertoe/vps-app-kit
 # The kit's version from go.mod, so the checker matches the library.
@@ -44,9 +44,16 @@ doctor:
 	scripts/doctor.sh
 
 # Load-test a local build with k6 and profile it (docs/PERFORMANCE.md).
-# SCENARIO=browse runs one scenario from perf/k6/.
+# SCENARIO=browse runs one scenario from perf/k6/; DATA=10k runs on a
+# seeded dataset (make seed).
 perf:
-	SCENARIO=$(SCENARIO) scripts/perf.sh
+	SCENARIO=$(SCENARIO) DATA=$(DATA) scripts/perf.sh
+
+# Build (or reuse) a deterministic dataset in perf/data/ for make perf
+# DATA=<size>: SIZE=100, 10k, 100k or 1m, and SEED=1 by default.
+SEED ?= 1
+seed:
+	go run -tags perf ./cmd/seed -size "$(SIZE)" -seed "$(SEED)"
 
 # Copy the brand pack that brand/brand.yaml names into brand/pack/, from the
 # release brand.yaml names, and check it against the brand pack contract.

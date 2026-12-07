@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"sync/atomic"
 	"time"
 
 	"github.com/uppertoe/vps-app-kit/declaration"
@@ -39,6 +40,13 @@ import (
 	"github.com/uppertoe/vps-app-template/internal/store"
 	"github.com/uppertoe/vps-app-template/internal/web"
 )
+
+// logSQLiteCounters is false in the perf build, whose profiler reads the
+// counters instead; a read resets the longest transaction.
+var logSQLiteCounters = true
+
+// perfCounters lets the perf build's profiler read the database's counters.
+var perfCounters atomic.Pointer[func() sqlitex.CounterSnapshot]
 
 func main() {
 	healthcheck := flag.Bool("healthcheck", false, "probe the running server and exit")
@@ -167,6 +175,14 @@ func main() {
 	}
 	defer st.Close()
 	lc.Check("database", st.Ready)
+	// The database's waits, retries, slow transactions and a large WAL, in
+	// the log once a minute when there is something to report. The perf
+	// build reads the same counters itself, so it leaves this off.
+	if logSQLiteCounters {
+		go st.LogCounters(ctx, time.Minute, log)
+	}
+	counters := st.Counters
+	perfCounters.Store(&counters)
 
 	// The hourly snapshot the backup reads. During a deploy two containers
 	// share the database, so the snapshot takes a lease and only one of

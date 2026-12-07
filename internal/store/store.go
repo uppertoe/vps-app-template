@@ -9,6 +9,7 @@ import (
 	"database/sql/driver"
 	"embed"
 	"io/fs"
+	"log/slog"
 	"time"
 
 	"github.com/uppertoe/vps-app-kit/jobs"
@@ -32,9 +33,10 @@ func Migrations() fs.FS {
 
 // Store wraps the database.
 type Store struct {
-	db   *sql.DB
-	path string
-	own  *ownership.Policy
+	db    *sql.DB
+	path  string
+	own   *ownership.Policy
+	clock func() time.Time
 }
 
 // Open opens the database at path, checks it, runs the migrations and
@@ -91,7 +93,30 @@ type Sentence string
 
 func (s Sentence) Error() string { return string(s) }
 
-func now() string { return time.Now().UTC().Format(time.RFC3339Nano) }
+// now is the time the store stamps on a record: the clock WithClock set,
+// or the real time.
+func (s *Store) now() string {
+	t := time.Now()
+	if s.clock != nil {
+		t = s.clock()
+	}
+	return t.UTC().Format(time.RFC3339Nano)
+}
+
+// WithClock makes the store stamp records with now's time instead of the
+// real time. Only cmd/seed uses it, so that a seeded dataset is the same on
+// every run.
+func (s *Store) WithClock(now func() time.Time) { s.clock = now }
+
+// Counters reports what the database has been doing (sqlitex.Counters).
+// Reading it resets the longest transaction.
+func (s *Store) Counters() sqlitex.CounterSnapshot { return sqlitex.Counters(s.db) }
+
+// LogCounters logs the database's waits, retries, slow transactions and a
+// large WAL every interval until ctx is done (sqlitex.LogEvery).
+func (s *Store) LogCounters(ctx context.Context, every time.Duration, log *slog.Logger) {
+	sqlitex.LogEvery(ctx, s.db, every, log)
+}
 
 // Ready reports whether the database answers and every migration this
 // release embeds has run, for the app's readiness check (/readyz).

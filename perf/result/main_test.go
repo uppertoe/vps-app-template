@@ -36,11 +36,13 @@ func (f fixture) build(t *testing.T) Record {
 	t.Helper()
 	dir := t.TempDir()
 	files := map[string]string{
-		"run.facts":                       f.run,
-		"scenario.browse.facts":           f.facts,
-		"scenario.browse.thresholds.json": f.thresholds,
-		"scenario.browse.summary.json":    f.summary,
-		"scenario.browse.rss":             f.rss,
+		"run.facts":                          f.run,
+		"scenario.browse.facts":              f.facts,
+		"scenario.browse.thresholds.json":    f.thresholds,
+		"scenario.browse.summary.json":       f.summary,
+		"scenario.browse.sqlite_before.json": `{"waits":0,"wait_ms":0,"busy_retries":0,"slow_tx":0,"longest_tx_ms":0,"wal_bytes":0}`,
+		"scenario.browse.sqlite_after.json":  `{"waits":1,"wait_ms":2,"busy_retries":0,"slow_tx":0,"longest_tx_ms":3,"wal_bytes":4096}`,
+		"scenario.browse.rss":                f.rss,
 	}
 	for name, body := range files {
 		if name == f.omit {

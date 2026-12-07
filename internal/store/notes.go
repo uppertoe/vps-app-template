@@ -90,6 +90,6 @@ func (s *Store) CountNotes(ctx context.Context, scope ownership.Scope) (int, err
 		return 0, err
 	}
 	var n int
-	err = s.db.QueryRowContext(ctx, `SELECT count(*) FROM notes WHERE `+cond, args...).Scan(&n)
+	err = s.db.QueryRowContext(ctx, `/* scan: the admin page shows the total number of notes */ SELECT count(*) FROM notes WHERE `+cond, args...).Scan(&n)
 	return n, err
 }

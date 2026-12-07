@@ -85,8 +85,16 @@ case "$1" in
       *) down ;;
     esac ;;
   version)
+    # Like the real CLI, docker version prints the client and then asks the
+    # engine, so a hung engine hangs it too.
     echo "${FAKE_DOCKER_CLIENT:-29.1.0}"
-    [ "${FAKE_DOCKER_DAEMON:-up}" = up ] || down ;;
+    case "${FAKE_DOCKER_DAEMON:-up}" in
+      up) ;;
+      hang) sleep 60; exit 1 ;;
+      *) down ;;
+    esac ;;
+  --version)
+    echo "Docker version ${FAKE_DOCKER_CLIENT:-29.1.0}, build fake" ;;
   context)
     echo "${FAKE_DOCKER_CONTEXT:-colima}" ;;
   *) echo "fake docker: this test does not allow: docker $*" >&2; exit 1 ;;

@@ -59,6 +59,8 @@ jobs:
         run: python3 testdata/check-recipes.py ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--mutate' || '' }}
       - name: The server bundle loads without settings and allows a slow start
         run: testdata/check-deploy-bundle.sh
+      - name: An app started from a clone of the template can be pushed
+        run: testdata/check-clone-start.sh
 
   standalone:
     name: The standalone profile works without the platform

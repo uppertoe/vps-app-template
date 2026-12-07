@@ -49,13 +49,14 @@ the browser check.
    scripts/init.sh --offline
    ```
 
-   The copy's remote points at the template, so `init.sh` removes it once
-   the copy is set up, and nothing can be pushed back to the template. A
-   copy set up with `--offline` names `example-owner` throughout, so it suits
-   a trial. When you know the app's GitHub owner, repository and approver,
+   The template's history is not the app's, so once the copy is set up,
+   `init.sh` replaces its Git history with a new, empty repository, and
+   nothing can be pushed back to the template. A copy made with **Use this
+   template** keeps its history. A copy set up with `--offline` names
+   `example-owner` throughout, so it suits a trial. When you know the app's GitHub owner, repository and approver,
    take another fresh copy and run `scripts/init.sh` without `--offline`,
-   which names them throughout, then add the repository with
-   `git remote add origin <its address>`.
+   which names them throughout. Commit the result, then add the repository
+   with `git remote add origin <its address>` and push.
 3. Run the app with `make run`, then open
    `http://127.0.0.1:8080/dev/identity` and choose who you are signed in as.
    Enter the roles that person holds in the app, separated by commas, such

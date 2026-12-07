@@ -60,11 +60,26 @@ if docker info >/dev/null 2>&1; then
   rm -f "$bin"
 
   step "Run the image locked down and probe it"
+  # An app that declares tenancy starts only with the gateway's tenant
+  # setting, in enforce, and with a key set to load: the development key
+  # set, whose private half was never kept, so nothing can sign for it.
+  tenancy=()
+  if grep -q '^tenancy:' app.yaml; then
+    keys=testdata/dev-signing-keys.pub
+    if [[ ! -f "$keys" ]]; then
+      echo "app.yaml declares tenancy, so the app starts only with a key set, and $keys is missing. Restore it from the template (uppertoe/vps-app-template, testdata/dev-signing-keys.pub)." >&2
+      exit 1
+    fi
+    tenancy=(-e GATEWAY_SENDS_TENANT=true -e GATEWAY_ASSERTION=enforce
+      -e GATEWAY_SIGNING_KEYS_FILE=/etc/vps-auth/signing-keys.pub
+      -v "$PWD/$keys:/etc/vps-auth/signing-keys.pub:ro")
+  fi
   docker rm -f app-ci >/dev/null 2>&1 || true
   docker volume create app-ci-data >/dev/null
   docker run -d --name app-ci --read-only --tmpfs /tmp --cap-drop ALL \
     --security-opt no-new-privileges:true --memory 256m --pids-limit 128 \
     -v app-ci-data:/data -e PUBLIC_URL=https://app.example.org \
+    ${tenancy[@]+"${tenancy[@]}"} \
     -p 127.0.0.1:18080:8080 app:ci >/dev/null
   for _ in $(seq 1 30); do docker exec app-ci /app -healthcheck >/dev/null 2>&1 && break; sleep 1; done
   docker exec app-ci /app -healthcheck

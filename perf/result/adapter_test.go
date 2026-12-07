@@ -76,8 +76,8 @@ func decide(t *testing.T, in runFacts) map[string]any {
 		// The /debug/sqlite readings before and after the scenario. The
 		// after reading carries a canary text field that must never reach
 		// the record.
-		before := `{"waits":10,"wait_ms":100,"busy_retries":2,"slow_tx":0,"longest_tx_ms":0,"wal_bytes":4096}`
-		after := `{"waits":13,"wait_ms":110,"busy_retries":3,"slow_tx":1,"longest_tx_ms":7,"wal_bytes":5096,"last_sql":"SELECT canary-sql"}`
+		before := `{"waits":10,"wait_ms":100,"busy_retries":2,"slow_tx":0,"longest_tx_ms":0,"wal_bytes":4096,"statements":100}`
+		after := `{"waits":13,"wait_ms":110,"busy_retries":3,"slow_tx":1,"longest_tx_ms":7,"wal_bytes":5096,"statements":1300,"last_sql":"SELECT canary-sql"}`
 		switch s.SQLite {
 		case "no-before":
 			before = ""
@@ -91,6 +91,27 @@ func decide(t *testing.T, in runFacts) map[string]any {
 		}
 		if after != "" {
 			write("scenario."+s.Name+".sqlite_after.json", after)
+		}
+		// The /debug/process readings: 600 ms of CPU over the scenario.
+		pbefore, pafter := `{"cpu_ms":1000}`, `{"cpu_ms":1600,"cmdline":"canary-process"}`
+		if s.CPUAfterMS != 0 {
+			pafter = fmt.Sprintf(`{"cpu_ms":%d}`, s.CPUAfterMS)
+		}
+		switch s.Process {
+		case "no-before":
+			pbefore = ""
+		case "no-after":
+			pafter = ""
+		case "garbage":
+			pafter = "process: <html>"
+		case "not-a-number":
+			pafter = `{"cpu_ms":"lots"}`
+		}
+		if pbefore != "" {
+			write("scenario."+s.Name+".process_before.json", pbefore)
+		}
+		if pafter != "" {
+			write("scenario."+s.Name+".process_after.json", pafter)
 		}
 		if s.Summary != nil {
 			write("scenario."+s.Name+".summary.json", string(s.Summary))

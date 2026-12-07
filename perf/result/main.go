@@ -68,9 +68,11 @@ type Record struct {
 	K6Version       string     `json:"k6_version"`
 	GoVersion       string     `json:"go_version"`
 	Machine         Machine    `json:"machine"`
+	Hardware        string     `json:"hardware"`
 	Dataset         Dataset    `json:"dataset"`
 	MemoryAtRestMiB *float64   `json:"memory_at_rest_mib"`
 	Scenarios       []Scenario `json:"scenarios"`
+	Baseline        *Baseline  `json:"baseline,omitempty"`
 }
 
 // Machine is the computer the run used.
@@ -99,6 +101,7 @@ type SQLite struct {
 	SlowTx         int64 `json:"slow_tx"`
 	LongestTxMS    int64 `json:"longest_tx_ms"`
 	WALGrowthBytes int64 `json:"wal_growth_bytes"`
+	Statements     int64 `json:"statements"`
 }
 
 // Scenario is one k6 script's run.
@@ -116,6 +119,9 @@ type Scenario struct {
 	GoroutinesBefore  *int        `json:"goroutines_before"`
 	GoroutinesAfter   *int        `json:"goroutines_after"`
 	SQLite            *SQLite     `json:"sqlite"`
+	CPUMsPerRequest   *float64    `json:"cpu_ms_per_request"`
+	QueriesPerRequest *float64    `json:"queries_per_request"`
+	processOK         bool
 }
 
 // Route is the response times of one route, in milliseconds.
@@ -137,11 +143,20 @@ type Threshold struct {
 func main() {
 	facts := flag.String("facts", "", "the directory of facts scripts/perf.sh gathered")
 	out := flag.String("out", "perf/out/result.json", "where to write the record")
+	baselines := flag.String("baselines", "", "the directory of committed baselines to compare with")
 	flag.Parse()
 	rec := Build(*facts)
+	if *baselines != "" {
+		Compare(&rec, *baselines, FlagPercent(os.Getenv("PERF_FLAG_PCT")))
+	}
 	if err := Write(*out, rec); err != nil {
 		fmt.Fprintln(os.Stderr, "perf result:", err)
 		os.Exit(exitCodes[Inconclusive])
+	}
+	if rec.Baseline != nil {
+		for _, f := range rec.Baseline.Flags {
+			fmt.Printf("Slower than the baseline: %s %s %s → %s (+%.1f%%)\n", f.Scenario, f.Metric, trim(f.Baseline), trim(f.Now), f.ChangePct)
+		}
 	}
 	fmt.Printf("make perf: %s. %s\n", rec.Outcome, rec.Reason)
 	fmt.Printf("The record is %s.\n", *out)
@@ -183,6 +198,7 @@ func Build(dir string) Record {
 		rec.Outcome, rec.Reason = Inconclusive, "The run's facts could not be read: "+err.Error()+"."
 		return rec
 	}
+	rec.Hardware = Hardware(run["mem_gib"])
 	rec.StartedAt = run["started_at"]
 	rec.FinishedAt = run["finished_at"]
 	rec.Commit = run["commit"]
@@ -320,8 +336,12 @@ func buildScenario(dir, name string) Scenario {
 			SlowTx:         after["slow_tx"] - before["slow_tx"],
 			LongestTxMS:    after["longest_tx_ms"],
 			WALGrowthBytes: after["wal_bytes"] - before["wal_bytes"],
+			Statements:     after["statements"] - before["statements"],
 		}
 	}
+	pBefore, perr1 := readCPU(filepath.Join(dir, "scenario."+name+".process_before.json"))
+	pAfter, perr2 := readCPU(filepath.Join(dir, "scenario."+name+".process_after.json"))
+	s.processOK = perr1 == nil && perr2 == nil
 
 	declared, derr := readDeclared(filepath.Join(dir, "scenario."+name+".thresholds.json"))
 	summary, serr := readSummary(filepath.Join(dir, "scenario."+name+".summary.json"))
@@ -332,6 +352,12 @@ func buildScenario(dir, name string) Scenario {
 	}
 	if derr == nil {
 		s.Thresholds = thresholds(declared, summary)
+	}
+	if s.processOK {
+		s.CPUMsPerRequest = perRequest(pAfter-pBefore, s.Requests)
+	}
+	if s.SQLite != nil {
+		s.QueriesPerRequest = perRequest(float64(s.SQLite.Statements), s.Requests)
 	}
 	s.Outcome, s.Reason = decideScenario(f, s, derr, serr)
 	return s
@@ -391,6 +417,9 @@ func decideScenario(f map[string]string, s Scenario, derr, serr error) (string, 
 	// needs them.
 	if s.SQLite == nil {
 		return Inconclusive, "The database's counters were not read before and after the scenario."
+	}
+	if !s.processOK {
+		return Inconclusive, "The app's processor time was not read before and after the scenario."
 	}
 	if len(absent) > 0 {
 		return Inconclusive, "k6's summary does not report: " + strings.Join(absent, "; ") + "."
@@ -460,7 +489,34 @@ func routes(s summary) []Route {
 
 // sqliteKeys are the numbers /debug/sqlite reports. Anything else in the
 // answer is ignored, and never reaches the record.
-var sqliteKeys = []string{"waits", "wait_ms", "busy_retries", "slow_tx", "longest_tx_ms", "wal_bytes"}
+var sqliteKeys = []string{"waits", "wait_ms", "busy_retries", "slow_tx", "longest_tx_ms", "wal_bytes", "statements"}
+
+// readCPU reads the process's CPU time in milliseconds from a
+// /debug/process reading. Anything else in the answer is ignored.
+func readCPU(path string) (float64, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return 0, errors.New("the reading is missing")
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(b, &raw); err != nil {
+		return 0, errors.New("the reading is not JSON")
+	}
+	var v float64
+	if json.Unmarshal(raw["cpu_ms"], &v) != nil || math.IsNaN(v) || math.IsInf(v, 0) || v < 0 {
+		return 0, errors.New("the reading has no number for cpu_ms")
+	}
+	return v, nil
+}
+
+// perRequest is total over requests, to two decimals.
+func perRequest(total float64, requests *float64) *float64 {
+	if requests == nil || *requests <= 0 {
+		return nil
+	}
+	v := math.Round(total / *requests * 100) / 100
+	return &v
+}
 
 func readSQLite(path string) (map[string]int64, error) {
 	b, err := os.ReadFile(path)

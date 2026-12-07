@@ -21,7 +21,7 @@ func TestSQLiteCountersInTheRecord(t *testing.T) {
 	if !ok {
 		t.Fatalf("the scenario has no sqlite object: %v", s["sqlite"])
 	}
-	want := map[string]float64{"waits": 3, "wait_ms": 10, "busy_retries": 1, "slow_tx": 1, "longest_tx_ms": 7, "wal_growth_bytes": 1000}
+	want := map[string]float64{"waits": 3, "wait_ms": 10, "busy_retries": 1, "slow_tx": 1, "longest_tx_ms": 7, "wal_growth_bytes": 1000, "statements": 1200}
 	for k, v := range want {
 		if got, ok := num(sq, k); !ok || got != v {
 			t.Errorf("sqlite.%s = %v, want %v", k, sq[k], v)

@@ -146,10 +146,31 @@ count, the dataset (`empty`, or the seeded dataset's size, seed, method and chec
 at rest, and for each scenario the requests made, the visits dropped, the
 p50, p95 and p99 response times of each route, each threshold and whether it
 was met, the peak memory from a sample every quarter of a second, and the
-app's goroutines before and after, and what the database did: queries
+app's goroutines before and after, the processor time and queries for each
+request, and what the database did: queries
 that waited for the connection, transactions retried after `SQLITE_BUSY`,
 transactions over 100 ms, the longest transaction and how much the WAL
 grew. It holds no header, identity, setting or SQL.
+
+### Baselines
+
+A baseline is the median of several `make perf DATA=10k` runs of one release
+on one kind of computer, kept in `perf/baselines/<dataset>/<hardware>.json`.
+The record names the computer's hardware class, such as
+`linux-amd64-4cpu-16gib`; set `PERF_HARDWARE` to name it yourself. After each
+run, `make perf` compares the record with the baseline for the same dataset
+and hardware class, and lists every figure more than 20% worse: the p95 of
+each route, the peak memory, the processor time per request and the queries
+per request. Set `PERF_FLAG_PCT` to change the 20%. A listed figure is for
+investigation and never changes the outcome, because the figures are not yet
+known to repeat closely enough to refuse a change on them. The record says
+why when there was nothing to compare.
+
+The `Performance baseline` workflow makes the baseline on GitHub's runners,
+when started by hand or when a `v` tag is pushed. It runs `make perf
+DATA=10k` five times, reports how much the runs vary (`go run
+./perf/baseline variance`), and uploads a baseline file, which is committed
+in a pull request.
 
 To see where the time went, run `go tool pprof -top perf/out/browse.cpu.pprof`.
 For memory, use `perf/out/browse.heap.pprof`. Add `-http=:0` in place of

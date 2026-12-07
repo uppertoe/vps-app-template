@@ -22,6 +22,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -377,11 +378,30 @@ func pinnedK6(t *testing.T, dir string) string {
 
 func copyRepo(t *testing.T, from, to string) {
 	t.Helper()
-	out, err := exec.Command("git", "-C", from, "ls-files", "-co", "--exclude-standard", "-z").Output()
-	if err != nil {
-		t.Fatalf("git ls-files: %v", err)
+	var rels []string
+	if out, err := exec.Command("git", "-C", from, "ls-files", "-co", "--exclude-standard", "-z").Output(); err == nil {
+		rels = strings.Split(strings.TrimRight(string(out), "\x00"), "\x00")
+	} else {
+		// Not a Git work tree yet, as when scripts/init.sh runs the tests
+		// before the app's first commit: copy every file but the build
+		// outputs and local data.
+		must(t, filepath.WalkDir(from, func(p string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			rel, _ := filepath.Rel(from, p)
+			if d.IsDir() {
+				switch rel {
+				case ".git", "bin", "data", "perf/out":
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			rels = append(rels, filepath.ToSlash(rel))
+			return nil
+		}))
 	}
-	for _, rel := range strings.Split(strings.TrimRight(string(out), "\x00"), "\x00") {
+	for _, rel := range rels {
 		if rel == "" || strings.HasPrefix(rel, "bin/") || rel == "doctor.json" {
 			continue
 		}

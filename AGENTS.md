@@ -180,6 +180,9 @@ address, and never for the organisation's network or a card, which name nobody.
 - Every handler that reaches a declared table has a row in
   `design-docs/access-matrix.md` and a request in `matrixActions`, added in
   the same change; `TestAccessMatrix` fails when either has no partner.
+  The row's Route cell names the route its request uses, such as
+  `` `GET /notes` ``. kitgate compares the level that route declares in
+  `Routes` with the row's cells, and fails when they disagree.
   Propose each new row's cells to the author in plain words, and record the
   answer.
 - The kit's README sets out exactly how each cell passes, under "How a cell
@@ -216,6 +219,24 @@ address, and never for the organisation's network or a card, which name nobody.
   Never edit a migration that has been merged; the app refuses to start if
   one has changed. To remove the starter's notes, follow "Removing the
   starter's notes" in `docs/RECIPES.md`.
+- `TestMigrationsKeepData` runs each migration against a database that
+  already holds rows, and fails when one deletes rows, drops a table or a
+  column, or empties a column. When a migration must destroy data, add the
+  line `-- destroys-data: <the reason>` to it, and add
+  `provisional: HARD: destroys-data: <file name>: <the reason>` to the
+  Decisions section of `design-docs/_index.md`. This is a hard-to-undo
+  decision: never deploy the app while the line is provisional, and never
+  remove `provisional: HARD: ` yourself. The one exception is the starter's
+  notes, which a new app drops before its first deployment as
+  "Removing the starter's notes" in `docs/RECIPES.md` says.
+- The server bundle declares `vps-scaffold.deploy.migration: compatible`: the
+  previous release must still work on the data a new migration leaves,
+  because a failed deploy rolls back to it. Make a schema change in two
+  releases: add what the new code needs now, and remove what the old code
+  needs in a later release. kitcompat runs the previous release's tests on
+  the new migrations. If a release cannot keep the promise, set the label to
+  `incompatible` in that release, say so in your report, and set it back in
+  the next.
 - If the app will hold information about identifiable people, including the
   names or email addresses of its own users, set `data_class` in `app.yaml`
   to `personal`, or to `health` for sensitive information such as health

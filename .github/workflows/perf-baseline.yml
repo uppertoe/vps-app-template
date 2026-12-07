@@ -1,0 +1,69 @@
+# Measures make perf on the 10k seeded dataset several times on one kind of
+# runner, reports how much the runs vary, and makes a baseline file
+# (docs/PERFORMANCE.md, "Baselines"). It writes nothing to the repository:
+# a person or an agent commits the baseline from the artifact in a pull
+# request, so each baseline is versioned in Git.
+name: Performance baseline
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: "How many times to run make perf, from 3 to 10"
+        required: false
+        default: "5"
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  baseline:
+    name: Measure the 10k dataset
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 60
+    env:
+      RUNS: ${{ inputs.runs || '5' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          # The pinned k6 builds from tools/perf, so its go.sum keys the
+          # cache too.
+          cache-dependency-path: |
+            go.sum
+            tools/perf/go.sum
+      - name: Check the number of runs (inputs.runs, 3 to 10)
+        run: |
+          case "$RUNS" in
+            3|4|5|6|7|8|9|10) ;;
+            *) echo "runs must be a whole number from 3 to 10, not $RUNS" >&2; exit 1 ;;
+          esac
+      - name: Seed the dataset
+        run: make seed SIZE=10k
+      - name: Run make perf DATA=10k
+        run: |
+          mkdir -p perf/runs
+          for i in $(seq 1 "$RUNS"); do
+            make perf DATA=10k || echo "Run $i did not pass; the baseline below will refuse it."
+            cp perf/out/result.json "perf/runs/result-$i.json"
+          done
+      - name: Report the variance
+        run: go run ./perf/baseline variance perf/runs/result-*.json
+      - name: Make the baseline
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = tag ]; then release="${GITHUB_REF_NAME}"; else release="main@${GITHUB_SHA::12}"; fi
+          go run ./perf/baseline make -out perf/runs/baseline.json -release "$release" perf/runs/result-*.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: perf-baseline
+          path: |
+            perf/runs/
+            perf/out/variance.json
+          if-no-files-found: warn

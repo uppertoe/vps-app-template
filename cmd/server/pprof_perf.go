@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/http/pprof"
 	"os"
+	"syscall"
 	"time"
 )
 
@@ -46,7 +47,20 @@ func init() {
 			"slow_tx":       c.SlowTx,
 			"longest_tx_ms": c.LongestTx.Milliseconds(),
 			"wal_bytes":     c.WALBytes,
+			"statements":    c.Statements,
 		})
+	})
+	// The app's processor time so far, user and system, for make perf to
+	// work out the time each request costs.
+	mux.HandleFunc("/debug/process", func(w http.ResponseWriter, r *http.Request) {
+		var ru syscall.Rusage
+		if err := syscall.Getrusage(syscall.RUSAGE_SELF, &ru); err != nil {
+			http.Error(w, "the processor time could not be read", http.StatusInternalServerError)
+			return
+		}
+		ms := (time.Duration(ru.Utime.Nano()) + time.Duration(ru.Stime.Nano())).Milliseconds()
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]int64{"cpu_ms": ms})
 	})
 	srv := &http.Server{Addr: "127.0.0.1:" + port, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 	go func() {

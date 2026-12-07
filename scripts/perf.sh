@@ -43,7 +43,7 @@ finish() {
   fact finished_at "$(now)" run
   if [ -x bin/perfresult ]; then
     rm -f "$RESULT"
-    bin/perfresult -facts "$FACTS" -out "$RESULT"
+    bin/perfresult -facts "$FACTS" -out "$RESULT" -baselines perf/baselines
     code=$?
     # The exit code counts only when the record exists and says the same
     # outcome. A panic also exits 2, which must never read as skipped.
@@ -75,6 +75,13 @@ skip() { fact skip "$1" run; exit; }
 inconclusive() { fact inconclusive "$1" run; exit; }
 
 fact started_at "$(now)" run
+# The computer's memory in whole GiB, for the hardware class.
+case "$(uname -s)" in
+  Darwin) mem_bytes="$(sysctl -n hw.memsize 2>/dev/null)" ;;
+  *) mem_bytes="$(awk '/^MemTotal:/ {print $2 * 1024; exit}' /proc/meminfo 2>/dev/null)" ;;
+esac
+case "$mem_bytes" in ''|*[!0-9]*) mem_bytes=0 ;; esac
+fact mem_gib "$(( mem_bytes / 1073741824 ))" run
 fact commit "$(git rev-parse HEAD 2>/dev/null || echo unknown)" run
 if [ -n "$(git status --porcelain 2>/dev/null)" ]; then fact dirty true run; else fact dirty false run; fi
 
@@ -169,6 +176,11 @@ goroutines() {
 sqlite_read() {
   curl -fsS -o "$1" "http://127.0.0.1:${PPROF_PORT}/debug/sqlite" 2>/dev/null || rm -f "$1"
 }
+# The app's processor time (/debug/process), for the time each request
+# costs; a reading that fails leaves no file.
+process_read() {
+  curl -fsS -o "$1" "http://127.0.0.1:${PPROF_PORT}/debug/process" 2>/dev/null || rm -f "$1"
+}
 fact rest_rss_kb "$(rss)" run
 
 names=()
@@ -182,6 +194,7 @@ for s in "${scenarios[@]}"; do
   bin/k6 inspect "$s" >"$FACTS/$f.thresholds.json" 2>"$OUT/$name.inspect.log" || rm -f "$FACTS/$f.thresholds.json"
   fact goroutines_before "$(goroutines)" "$f"
   sqlite_read "$FACTS/$f.sqlite_before.json"
+  process_read "$FACTS/$f.process_before.json"
 
   # The app's memory every quarter of a second, for the peak.
   ( while kill -0 "$pid" 2>/dev/null; do ps -o rss= -p "$pid" 2>/dev/null | tr -d ' '; sleep 0.25; done ) >"$FACTS/$f.rss" &
@@ -212,6 +225,7 @@ for s in "${scenarios[@]}"; do
   fi
   fact goroutines_after "$(goroutines)" "$f"
   sqlite_read "$FACTS/$f.sqlite_after.json"
+  process_read "$FACTS/$f.process_after.json"
   echo "Memory after $name: $(( $(rss) / 1024 )) MB"
 done
 

@@ -11,7 +11,9 @@
 // canary text field that must never reach the record. FAKE_SQLITE=missing
 // makes the path answer 404, and FAKE_SQLITE=garbage makes it answer text
 // that is not JSON. At start it copies the database at SQLITE_PATH, if any,
-// to $FAKE_DIR/app-at-start.db, so a test can see what the app was given.
+// to $FAKE_DIR/app-at-start.db, so a test can see what the app was given,
+// and writes LISTEN_ADDR to $FAKE_DIR/server.addr and its gateway settings
+// to $FAKE_DIR/server.env.
 //
 // /debug/process answers {"cpu_ms": 600n} on its n-th call, plus a canary
 // text field; FAKE_PROCESS=missing or garbage break it as FAKE_SQLITE does.
@@ -34,6 +36,11 @@ func main() {
 	}
 	if dir := os.Getenv("FAKE_DIR"); dir != "" {
 		_ = os.WriteFile(filepath.Join(dir, "server.pid"), []byte(fmt.Sprint(os.Getpid())), 0o644)
+		// The address and the gateway settings the app was started with,
+		// so a test can see where k6 was pointed and what the app was told.
+		_ = os.WriteFile(filepath.Join(dir, "server.addr"), []byte(os.Getenv("LISTEN_ADDR")), 0o644)
+		_ = os.WriteFile(filepath.Join(dir, "server.env"), []byte(fmt.Sprintf("GATEWAY_SENDS_TENANT=%s\nGATEWAY_ASSERTION=%s\nGATEWAY_SIGNING_KEYS_FILE=%s\n",
+			os.Getenv("GATEWAY_SENDS_TENANT"), os.Getenv("GATEWAY_ASSERTION"), os.Getenv("GATEWAY_SIGNING_KEYS_FILE"))), 0o644)
 		if b, err := os.ReadFile(os.Getenv("SQLITE_PATH")); err == nil {
 			_ = os.WriteFile(filepath.Join(dir, "app-at-start.db"), b, 0o644)
 		}

@@ -13,6 +13,10 @@ package plantest
 //   - a count without its scan: comment, a declaration with an empty
 //     reason, and a notes list without its LIMIT each make it fail.
 //
+// Every test here skips, with its reason, once app.yaml declares no notes
+// table, or keeps the notes apart for each workspace: such an app has
+// nothing here to prove.
+//
 // The tests need PERF_HARNESS=1, as the check itself does. The static check
 // on CountNotes always runs.
 
@@ -28,6 +32,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/uppertoe/vps-app-kit/manifest"
 )
 
 var repoRoot = func() string {
@@ -43,6 +49,30 @@ const harnessOff = "set PERF_HARNESS=1 to run the query-plan contract tests"
 var harnessOn = os.Getenv("PERF_HARNESS") == "1"
 
 var scanComment = regexp.MustCompile(`/\*\s*scan:\s*(.*?)\s*\*/|--\s*scan:\s*([^\n` + "`" + `]*)`)
+
+// starterNotes skips a test of the starter's notes once the app has
+// removed them. These tests prove the template's own query-plan check on
+// the notes; an app without them proves its pages with TestQueryPlans
+// itself, on its own seeded data (docs/RECIPES.md, "Removing the starter's
+// notes").
+func starterNotes(t *testing.T) {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(repoRoot, "app.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := manifest.Parse(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec, ok := m.RecordFor("notes")
+	if !ok {
+		t.Skip("app.yaml declares no notes table, so this test of the starter's notes does not apply; TestQueryPlans checks the app's own pages")
+	}
+	if rec.Tenant != "" {
+		t.Skip("app.yaml keeps the notes apart for each workspace, so their queries search the workspace's rows by index rather than scan the table, and this test of the starter's untenanted notes does not apply; TestQueryPlans checks the app's own pages")
+	}
+}
 
 // countNotesSQL returns the source of the CountNotes method.
 func countNotesSQL(t *testing.T, dir string) (file, body string) {
@@ -74,6 +104,7 @@ func countNotesSQL(t *testing.T, dir string) (file, body string) {
 // The admin count reads every note, so it carries a scan: comment with a
 // real reason. Always runs.
 func TestCountNotesDeclaresItsScan(t *testing.T) {
+	starterNotes(t)
 	_, body := countNotesSQL(t, repoRoot)
 	m := scanComment.FindStringSubmatch(body)
 	if m == nil {
@@ -203,6 +234,7 @@ func findings(m map[string]any) []map[string]any {
 }
 
 func TestStarterPassesOnSeededNotes(t *testing.T) {
+	starterNotes(t)
 	if !harnessOn {
 		t.Skip(harnessOff)
 	}
@@ -273,6 +305,7 @@ func TestStarterPassesOnSeededNotes(t *testing.T) {
 // Without PERF_HARNESS, and with TestQueryPlans not named in -run, the
 // check skips with its reason, so go test ./... pays nothing for it.
 func TestSkippedWithoutTheHarness(t *testing.T) {
+	starterNotes(t)
 	if !harnessOn {
 		t.Skip(harnessOff)
 	}
@@ -322,6 +355,7 @@ func expectFail(t *testing.T, dir, why string) {
 }
 
 func TestCountWithoutDeclarationFails(t *testing.T) {
+	starterNotes(t)
 	if !harnessOn {
 		t.Skip(harnessOff)
 	}
@@ -336,6 +370,7 @@ func TestCountWithoutDeclarationFails(t *testing.T) {
 }
 
 func TestEmptyDeclarationFails(t *testing.T) {
+	starterNotes(t)
 	if !harnessOn {
 		t.Skip(harnessOff)
 	}
@@ -355,6 +390,7 @@ func TestEmptyDeclarationFails(t *testing.T) {
 }
 
 func TestListWithoutLimitFails(t *testing.T) {
+	starterNotes(t)
 	if !harnessOn {
 		t.Skip(harnessOff)
 	}

@@ -93,6 +93,14 @@ people. It writes one record of the run to `perf/out/result.json`, with each
 scenario's k6 summary and a processor and memory profile beside it.
 `make perf SCENARIO=browse` runs one scenario.
 
+An app that keeps its records apart for each workspace accepts only
+identities the gateway has signed, so `make perf` starts `perf/gateway`, a
+stand-in for the gateway, in front of it. The stand-in signs each request
+k6 sends in the workspace `tenant-a`, or in the one its `Remote-Tenant`
+header names, and the app itself listens on a port of its own. The memory
+and processor figures are the app's alone. An app without workspaces runs
+without the stand-in, with k6 setting the identity headers itself.
+
 k6 is pinned in `tools/perf/go.mod`, and `make perf` builds that version into
 `bin/k6` with Go the first time, which takes a few minutes. A k6 installed
 elsewhere on the computer is never used. To move to a newer k6, change the
@@ -120,7 +128,9 @@ reused.
 Up to 10,000 notes are added through the store, as people add them, by
 fifty people of whom the first few own most of the notes. Larger datasets
 are written in bulk, and a sample is then read back through the store. When
-you add a record type, add it to `cmd/seed` in the same way. A dataset that
+you add a record type, add it to `cmd/seed` in the same way. In an app with
+workspaces, every seeded person acts in the workspace `tenant-a`, which the
+stand-in for the gateway signs. A dataset that
 cannot be built makes the run inconclusive; the run never falls back to an
 empty database.
 

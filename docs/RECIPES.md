@@ -154,6 +154,11 @@ the app has its own first page. Then remove them in one change:
    note count from `admin.html` and from the `admin` handler.
    Point the requests in `perf/k6/browse.js` and `perf/k6/write.js` at the
    app's own pages, or delete `write.js` until the app has a form to test.
+   Seed the app's own tables instead of the notes in the parts of
+   `cmd/seed/main.go` marked "The notes", and in `seedPlanData` in
+   `internal/web/plans_test.go`, which `TestQueryPlans` reads its plans on.
+   The template's own tests of the notes in `perf/plantest/` and
+   `perf/perftest/` skip, saying why, once `app.yaml` declares no notes.
 5. Add a migration, such as `internal/store/migrations/0002_drop_notes.sql`,
    whose first line is
    `-- destroys-data: the starter's demo notes, which this app never used`
@@ -2990,6 +2995,14 @@ never kept; the dev sign-in page is not checked against it:
 GATEWAY_SENDS_TENANT=true GATEWAY_ASSERTION=enforce \
   GATEWAY_SIGNING_KEYS_FILE=testdata/dev-signing-keys.pub make run
 ```
+
+`make perf` and `make seed` need no settings of their own. `make seed` sets
+the two above for itself and seeds every record in `tenant-a`. `make perf`
+puts a stand-in for the gateway, `perf/gateway`, in front of the app, which
+signs each k6 request in `tenant-a` unless the request's `Remote-Tenant`
+header names another workspace. In `internal/web/plans_test.go`,
+`seedPlanData` writes the app's rows in `tenant-a`, where `TestQueryPlans`'s
+administrator works.
 
 On the dev sign-in page, the Remote-Tenant field names the workspace, such
 as `tenant-a`. A person signed in with no workspace reaches only the shared

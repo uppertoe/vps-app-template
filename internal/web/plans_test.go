@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -25,6 +26,47 @@ import (
 // planNotes is the size of the dataset the query plans are read on.
 const planNotes = 10000
 
+// planTenant is the workspace the seeded data and the administrator are
+// in, for an app that declares tenancy.
+const planTenant = testkit.TenantA
+
+// seedPlanData fills the database with the seeded data. When the app
+// removes the starter's notes, this is the function it changes: it writes
+// the app's own growing tables, in planTenant when the app declares
+// tenancy, as cmd/seed does.
+// errStarterNotesGone is seedPlanData's answer when app.yaml no longer
+// declares the starter's notes, which it seeds: the app replaces it.
+var errStarterNotesGone = errors.New("app.yaml declares no notes table, but seedPlanData still seeds the starter's notes; rewrite seedPlanData to seed the app's own tables, and TestQueryPlans then checks the app's pages (docs/RECIPES.md, \"Removing the starter's notes\")")
+
+func seedPlanData(ctx context.Context, path string, plan seed.Plan) error {
+	m, err := app.Manifest()
+	if err != nil {
+		return err
+	}
+	cols := []string{"body", "created_at"}
+	// A notes table kept apart for each workspace holds its rows in
+	// planTenant, where the administrator works.
+	rec, ok := m.RecordFor("notes")
+	if !ok {
+		return errStarterNotesGone
+	}
+	if rec.Tenant != "" {
+		cols = append(cols, rec.Tenant)
+	}
+	db, err := sqlitex.Open(path)
+	if err != nil {
+		return err
+	}
+	err = seed.Bulk(ctx, db, plan, "notes", cols, func(i int) []any {
+		row := []any{plan.Text(i, 12), plan.Time(i).UTC().Format(time.RFC3339Nano)}
+		if rec.Tenant != "" {
+			row = append(row, planTenant)
+		}
+		return row
+	})
+	return errors.Join(err, db.Close())
+}
+
 // TestQueryPlans reads SQLite's plan for every query the app's pages run,
 // on 10,000 seeded notes, and fails on a page that reads every row of a
 // growing table (docs/PERFORMANCE.md, "Query plans"). It writes the
@@ -36,23 +78,24 @@ func TestQueryPlans(t *testing.T) {
 	}
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "plans.db")
+	m, err := app.Manifest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Before the store opens: SignedIdentity sets the settings that the
+	// store of an app that declares tenancy needs.
+	signer := testkit.SignedIdentity(t, m.Name)
 
-	// The schema, through the store, then the notes in bulk.
+	// The schema, through the store, then the seeded data in bulk.
 	st0, err := store.Open(ctx, path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	st0.Close()
 	plan := seed.DefaultPlan(planNotes)
-	db, err := sqlitex.Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	err = seed.Bulk(ctx, db, plan, "notes", []string{"body", "created_at"}, func(i int) []any {
-		return []any{plan.Text(i, 12), plan.Time(i).UTC().Format(time.RFC3339Nano)}
-	})
-	db.Close()
-	if err != nil {
+	if err := seedPlanData(ctx, path, plan); errors.Is(err, errStarterNotesGone) {
+		t.Skip(err)
+	} else if err != nil {
 		t.Fatal(err)
 	}
 
@@ -62,11 +105,6 @@ func TestQueryPlans(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	m, err := app.Manifest()
-	if err != nil {
-		t.Fatal(err)
-	}
-	signer := testkit.SignedIdentity(t, m.Name)
 	srv, err := New(Deps{Config: config.Config{PublicURL: origin}, Store: st,
 		Log:  slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Site: Site{Name: m.Name, Title: "Starter app", Organisation: "Org", ContactEmail: "help@example.org", DataClass: "none"}})
@@ -78,6 +116,9 @@ func TestQueryPlans(t *testing.T) {
 	// Every page a signed-in administrator can open, as the first and
 	// busiest of the seeded people.
 	who := testkit.Identity{Email: plan.Owner(0), Roles: []string{"user", AdminRole}}
+	if m.Tenancy != nil {
+		who.Tenant = planTenant
+	}
 	h := srv.Handler()
 	for _, rt := range srv.Routes().Routes() {
 		// "/{$}" is the exact path "/"; a path ending "/" is a whole

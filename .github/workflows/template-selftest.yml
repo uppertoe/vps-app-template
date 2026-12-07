@@ -50,6 +50,8 @@ jobs:
         with:
           go-version-file: go.mod
       - run: PERF_HARNESS=1 go test -count=1 ./perf/...
+      - name: make seed, the query plans and the perf tests on a tenanted copy
+        run: testdata/check-tenanted-perf.sh
 
   unsafe:
     name: Known-bad variants are caught

@@ -148,6 +148,7 @@ func TestDataNeverFallsBackToEmpty(t *testing.T) {
 }
 
 func TestDataIsTheAppsDatabase(t *testing.T) {
+	starterNotes(t)
 	t.Parallel()
 	r := newRepo(t)
 	res := r.run("SCENARIO=alpha", "DATA=100")
@@ -237,6 +238,7 @@ func modTime(t *testing.T, p string) time.Time {
 var sha = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 
 func TestMakeSeedBuildsAndRecords(t *testing.T) {
+	starterNotes(t)
 	t.Parallel()
 	r := newRepo(t)
 	res := r.seed("SIZE=100")
@@ -304,6 +306,7 @@ func noPersonalData(t *testing.T, db *sql.DB) {
 }
 
 func TestMakeSeedIsDeterministic(t *testing.T) {
+	starterNotes(t)
 	t.Parallel()
 	a, b := newRepo(t), newRepo(t)
 	for _, r := range []*repo{a, b} {
@@ -326,6 +329,7 @@ func TestMakeSeedIsDeterministic(t *testing.T) {
 }
 
 func TestMakeSeedReusesAndRefusesTheCache(t *testing.T) {
+	starterNotes(t)
 	t.Parallel()
 	r := newRepo(t)
 	db := filepath.Join(r.dir, "perf/data/100-1.db")
@@ -391,6 +395,7 @@ func TestMakeSeedReusesAndRefusesTheCache(t *testing.T) {
 }
 
 func TestMakeSeedBulkAboveTheStoreLimit(t *testing.T) {
+	starterNotes(t)
 	t.Parallel()
 	r := newRepo(t)
 	res := r.seed("SIZE=10001")
@@ -440,6 +445,37 @@ func buildServer(t *testing.T, tags string) string {
 	return out
 }
 
+// tenancyEnv is the settings an app that declares tenancy needs to start,
+// with the development key set (testdata/dev-signing-keys.pub), and none
+// for an app without tenancy. These tests send no signed-in request, so no
+// key ever signs anything.
+func tenancyEnv(t *testing.T) []string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(repoRoot, "app.yaml"))
+	must(t, err)
+	if !regexp.MustCompile(`(?m)^tenancy:`).Match(b) {
+		return nil
+	}
+	keys := filepath.Join(repoRoot, "testdata/dev-signing-keys.pub")
+	if _, err := os.Stat(keys); err != nil {
+		t.Fatalf("app.yaml declares tenancy, so the app starts only with a key set, and testdata/dev-signing-keys.pub is missing; restore it from the template: %v", err)
+	}
+	return []string{"GATEWAY_SENDS_TENANT=true", "GATEWAY_ASSERTION=enforce", "GATEWAY_SIGNING_KEYS_FILE=" + keys}
+}
+
+// starterNotes skips a test of make seed's starter dataset once the app
+// has removed the starter's notes: the app's own cmd/seed then fills its
+// own tables, and its own tests prove it (docs/RECIPES.md, "Removing the
+// starter's notes").
+func starterNotes(t *testing.T) {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(repoRoot, "app.yaml"))
+	must(t, err)
+	if !regexp.MustCompile(`(?m)^\s*-\s*table:\s*notes\s*$`).Match(b) {
+		t.Skip("app.yaml declares no notes table, so this test of the starter's seeded notes does not apply")
+	}
+}
+
 func startServer(t *testing.T, bin string) (app, pprofPort string) {
 	t.Helper()
 	app, pprofPort = freePort(t), freePort(t)
@@ -449,6 +485,7 @@ func startServer(t *testing.T, bin string) (app, pprofPort string) {
 		"LISTEN_ADDR=127.0.0.1:"+app, "PUBLIC_URL=http://127.0.0.1:"+app, "PPROF_PORT="+pprofPort,
 		"SQLITE_PATH="+filepath.Join(dir, "app.db"), "SNAPSHOT_PATH="+filepath.Join(dir, "snap/app.db"),
 		"EMAIL_BACKEND=log", "EMAIL_FROM=Perf <perf@example.org>")
+	cmd.Env = append(cmd.Env, tenancyEnv(t)...)
 	cmd.Stdout, cmd.Stderr = io.Discard, io.Discard
 	must(t, cmd.Start())
 	t.Cleanup(func() { cmd.Process.Kill(); cmd.Wait() })

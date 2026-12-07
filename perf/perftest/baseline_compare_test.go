@@ -101,6 +101,9 @@ func seeded(t *testing.T, r *repo) string {
 }
 
 func TestBaselineStatuses(t *testing.T) {
+	// The comparison runs on DATA=100, which make seed builds from the
+	// starter's notes.
+	starterNotes(t)
 	t.Parallel()
 	r := newRepo(t)
 
@@ -145,6 +148,9 @@ func TestBaselineStatuses(t *testing.T) {
 }
 
 func TestBaselineFlags(t *testing.T) {
+	// The comparison runs on DATA=100, which make seed builds from the
+	// starter's notes.
+	starterNotes(t)
 	t.Parallel()
 	r := newRepo(t)
 	checksum := seeded(t, r)

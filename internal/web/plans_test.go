@@ -80,13 +80,17 @@ func TestQueryPlans(t *testing.T) {
 	who := testkit.Identity{Email: plan.Owner(0), Roles: []string{"user", AdminRole}}
 	h := srv.Handler()
 	for _, rt := range srv.Routes().Routes() {
-		if (rt.Method != "" && rt.Method != http.MethodGet) || strings.Contains(rt.Path, "{") || strings.HasSuffix(rt.Path, "/") {
+		// "/{$}" is the exact path "/"; a path ending "/" is a whole
+		// subtree, such as static files, and a path with another "{" needs
+		// a record's id.
+		path := strings.TrimSuffix(rt.Path, "{$}")
+		if (rt.Method != "" && rt.Method != http.MethodGet) || strings.Contains(path, "{") || (strings.HasSuffix(rt.Path, "/") && rt.Path != "/") {
 			continue
 		}
 		if !rt.Level.Anonymous() && !rt.Level.Allows(who.Gateway()) {
 			continue
 		}
-		r := httptest.NewRequest(http.MethodGet, origin+rt.Path, nil)
+		r := httptest.NewRequest(http.MethodGet, origin+path, nil)
 		who.Sign(r)
 		signer.Sign(r)
 		w := httptest.NewRecorder()

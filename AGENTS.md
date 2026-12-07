@@ -268,6 +268,33 @@ arguments.
   a request's headers, body, query string or form, a secret, or a person's
   email address.
 
+## Working with several agents at once
+
+Several agents can build one app at the same time, provided no two of them
+change the same thing.
+
+- Give each agent a git worktree of its own, on its own branch from main,
+  such as `git worktree add ../myapp-bookings -b bookings main`. Never let
+  two agents work in the same folder.
+- Split the work by area of the app, such as bookings for one agent and
+  members for another, each with its own tables, pages and records. Never
+  split it by layer, with one agent on the database and another on the pages,
+  because every feature then needs both agents.
+- Almost every feature changes `app.yaml`, `Routes` in
+  `internal/web/server.go`, `design-docs/access-matrix.md` and
+  `matrixActions`. Keep each agent's changes to these files small, and keep
+  both sides when a rebase stops on them.
+- Write a design note as a file of its own in `design-docs/` rather than
+  adding to a shared one. The decisions log in `design-docs/_index.md` stays
+  in one place, so only the agent working with the author changes it.
+- Each schema change is already a file of its own. Two branches may both add
+  a `0002_` migration; both files run, in name order. Never rename a
+  migration once it has merged.
+- Never merge a generated file by hand. Take either side, run
+  `make generate`, and commit the result.
+- Merge one branch at a time. Rebase the next branch onto main, run
+  `make ci`, and merge it only when `make ci` passes.
+
 ## Before you finish
 
 Run `make generate` and commit what it changed, then run `make ci`, which

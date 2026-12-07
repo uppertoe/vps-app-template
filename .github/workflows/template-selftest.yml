@@ -79,6 +79,8 @@ jobs:
         run: python3 testdata/check-recipes.py ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--mutate' || '' }}
       - name: The server bundle loads without settings and allows a slow start
         run: testdata/check-deploy-bundle.sh
+      - name: make ci passes the tenancy settings and the dev key set to the probe
+        run: testdata/check-ci-tenancy.sh
 
   standalone:
     name: The standalone profile works without the platform

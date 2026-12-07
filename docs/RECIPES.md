@@ -3013,6 +3013,10 @@ On the dev sign-in page, the Remote-Tenant field names the workspace, such
 as `tenant-a`. A person signed in with no workspace reaches only the shared
 baseline.
 
+CI's locked-down probe, in `make ci` and in the shared workflow, starts the
+image with the same settings and `testdata/dev-signing-keys.pub`, so keep
+that file. kitgate starts the app with `GATEWAY_SENDS_TENANT=true` itself.
+
 ### The tests that change
 
 Turning tenancy on in the starter breaks tests that do not use the matrix,

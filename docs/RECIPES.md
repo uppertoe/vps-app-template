@@ -3192,6 +3192,11 @@ The traps are these:
   `MAIL_TRANSPORT` is set too. With the capture transport, the From and
   any Reply-To must be at `MAIL_CAPTURE_DOMAIN`, such as
   `Requests <requests@demo.example.invalid>`.
+- With `MAIL_TRANSPORT` unset and `EMAIL_BACKEND=off`, the Mailer wraps
+  the starter's `noMail`, and a queued message is lost after its retries.
+  Give `noMail` a method `Check(mail.Message) error` that returns the same
+  error as its `Send`, so that the Mailer refuses the message in the
+  request instead.
 - Each message has exactly one recipient. To tell several people, send each
   their own message.
 - In the demonstration, address the message to the persona's own address

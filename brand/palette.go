@@ -41,11 +41,21 @@ func (c rgb) hex() string {
 	return fmt.Sprintf("#%02x%02x%02x", int(math.Round(c[0])), int(math.Round(c[1])), int(math.Round(c[2])))
 }
 
+// The colour maths must give the same answer on every machine, so that a
+// brand.css written on an arm64 Mac matches the one CI writes on amd64. Go
+// lets arm64 fuse a multiply and an add into one instruction that rounds
+// once instead of twice, and the tiny difference can tip a channel that
+// lies exactly between two values to the other side. Each product that
+// feeds an addition is therefore converted to float64 on its own, which
+// the Go specification says prevents fusion, and luminance is snapped to a
+// fixed grid before any comparison, which absorbs the last-bit differences
+// left in the standard library's Pow.
+
 // mix moves c towards t by the fraction f.
 func (c rgb) mix(t rgb, f float64) rgb {
 	var o rgb
 	for i := range 3 {
-		o[i] = math.Round(c[i]*(1-f) + t[i]*f)
+		o[i] = math.Round(float64(c[i]*(1-f)) + float64(t[i]*f))
 	}
 	return o
 }
@@ -60,7 +70,8 @@ func (c rgb) lum() float64 {
 			l[i] = math.Pow((v+0.055)/1.055, 2.4)
 		}
 	}
-	return 0.2126*l[0] + 0.7152*l[1] + 0.0722*l[2]
+	y := float64(0.2126*l[0]) + float64(0.7152*l[1]) + float64(0.0722*l[2])
+	return math.Round(y*1e12) / 1e12
 }
 
 // Contrast is the WCAG contrast ratio of two colours.

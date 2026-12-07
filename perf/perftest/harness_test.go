@@ -43,16 +43,26 @@ var (
 	fakeServerBin string
 )
 
+// harnessOn is true when PERF_HARNESS=1. The script tests take about a
+// minute, so an ordinary go test skips them, saying so; CI and make ci set
+// the variable.
+var harnessOn = os.Getenv("PERF_HARNESS") == "1"
+
+const harnessOff = "set PERF_HARNESS=1 to run the make perf harness tests"
+
 func TestMain(m *testing.M) {
 	var err error
+	repoRoot, err = filepath.Abs("../..")
+	if err != nil {
+		panic(err)
+	}
+	if !harnessOn {
+		os.Exit(m.Run())
+	}
 	realGo, err = exec.LookPath("go")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "perftest: the script tests need Go on PATH:", err)
 		os.Exit(1)
-	}
-	repoRoot, err = filepath.Abs("../..")
-	if err != nil {
-		panic(err)
 	}
 	tmp, err := os.MkdirTemp("", "perftest-bin-")
 	if err != nil {
@@ -186,6 +196,9 @@ type repo struct {
 
 func newRepo(t *testing.T) *repo {
 	t.Helper()
+	if !harnessOn {
+		t.Skip(harnessOff)
+	}
 	pin := pinnedK6(t)
 	root := t.TempDir()
 	r := &repo{t: t, dir: filepath.Join(root, "repo"), fake: filepath.Join(root, "fake"), bin: filepath.Join(root, "fakebin"), pin: pin}

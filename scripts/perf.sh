@@ -1,33 +1,109 @@
 #!/usr/bin/env bash
 # make perf: build the app with the profiler, start it on a temporary
 # database, run each k6 scenario in perf/k6/ against it as signed-in people,
-# and write the results and profiles to perf/out/. Fails when a scenario
-# misses its thresholds. See docs/PERFORMANCE.md.
+# and write one record of the run to perf/out/result.json, with the k6
+# summaries and profiles beside it. See docs/PERFORMANCE.md.
 #
 #   make perf                      every scenario
 #   make perf SCENARIO=browse      one scenario
-set -euo pipefail
+#
+# The script exits 0 for pass, 1 for fail, 2 for skipped and 3 for
+# inconclusive, and the record says which and why. It never exits 0 unless
+# every scenario ran and met its thresholds. perf/result decides the outcome
+# from the facts gathered here; this script only gathers them.
+set -uo pipefail
 cd "$(dirname "$0")/.."
-
-if ! command -v k6 >/dev/null 2>&1; then
-  echo "make perf needs k6: https://grafana.com/docs/k6/latest/set-up/install-k6/ (on a Mac, brew install k6)." >&2
-  exit 1
-fi
 
 PORT="${PERF_PORT:-8090}"
 PPROF_PORT="${PPROF_PORT:-6061}"
 BASE="http://127.0.0.1:${PORT}"
 OUT=perf/out
-mkdir -p "$OUT" bin
+FACTS="$OUT/facts"
+RESULT="$OUT/result.json"
+rm -rf "$OUT"
+mkdir -p "$FACTS" bin
+# A result tool left by an earlier run never decides this one.
+rm -f bin/perfresult
 work="$(mktemp -d)"
 pid=""
-cleanup() {
-  if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi
-  rm -rf "$work"
-}
-trap cleanup EXIT
+sampler=""
+k6pid=""
+nogo=""
 
-CGO_ENABLED=0 go build -tags perf -trimpath -o bin/perf-server ./cmd/server
+fact() { printf '%s=%s\n' "$1" "$2" >>"$FACTS/$3.facts"; }
+now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
+
+# The record is written whatever happens, including on an interrupt.
+finish() {
+  trap - EXIT INT TERM
+  [ -n "$k6pid" ] && kill "$k6pid" 2>/dev/null
+  [ -n "$sampler" ] && kill "$sampler" 2>/dev/null
+  if [ -n "$pid" ]; then kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null; fi
+  rm -rf "$work"
+  fact finished_at "$(now)" run
+  if [ -x bin/perfresult ]; then
+    bin/perfresult -facts "$FACTS" -out "$RESULT"
+    exit $?
+  fi
+  # Without Go there is no result tool, so the script writes the record
+  # itself: skipped when Go is missing, inconclusive otherwise.
+  if [ -n "$nogo" ]; then
+    printf '{\n  "schema": "backbar.perf/1",\n  "outcome": "skipped",\n  "reason": "%s"\n}\n' "$nogo" >"$RESULT"
+    echo "make perf: skipped. $nogo" >&2
+    exit 2
+  fi
+  printf '{\n  "schema": "backbar.perf/1",\n  "outcome": "inconclusive",\n  "reason": "The result tool could not be built, so no outcome was decided."\n}\n' >"$RESULT"
+  echo "make perf: inconclusive. The result tool could not be built." >&2
+  exit 3
+}
+trap finish EXIT
+trap 'fact inconclusive "The run was interrupted." run; exit' INT TERM
+
+skip() { fact skip "$1" run; exit; }
+inconclusive() { fact inconclusive "$1" run; exit; }
+
+fact started_at "$(now)" run
+fact commit "$(git rev-parse HEAD 2>/dev/null || echo unknown)" run
+if [ -n "$(git status --porcelain 2>/dev/null)" ]; then fact dirty true run; else fact dirty false run; fi
+fact dataset empty run
+
+if ! command -v go >/dev/null 2>&1; then
+  nogo="make perf needs Go, which this computer does not have. Run make doctor, which says how to install it."
+  skip "$nogo"
+fi
+# Every Go build, k6's included, uses the toolchain the app's go.mod names.
+GOTOOLCHAIN="$(go env GOVERSION)" || skip "Go could not select the toolchain go.mod names. Run make doctor."
+export GOTOOLCHAIN
+
+go build -o bin/perfresult ./perf/result || inconclusive "The result tool did not build."
+
+# The scenarios.
+if [ -n "${SCENARIO:-}" ]; then
+  [ -f "perf/k6/${SCENARIO}.js" ] || skip "SCENARIO=${SCENARIO} names no file in perf/k6/."
+  scenarios=("perf/k6/${SCENARIO}.js")
+else
+  shopt -s nullglob
+  scenarios=(perf/k6/*.js)
+  shopt -u nullglob
+  [ "${#scenarios[@]}" -gt 0 ] || skip "perf/k6/ holds no scenario."
+fi
+
+# The pinned k6, built from tools/perf. k6 on the PATH is never used, so every
+# computer runs the version go.sum checks.
+want="$(go -C tools/perf list -m -f '{{.Version}}' go.k6.io/k6 2>/dev/null)" \
+  || skip "The pinned k6 version could not be read from tools/perf/go.mod."
+have() { bin/k6 version 2>/dev/null | awk '{print $2; exit}'; }
+if [ "$(have)" != "$want" ]; then
+  echo "Building k6 $want (the first build takes a few minutes)."
+  rm -f bin/k6
+  go -C tools/perf build -o "$PWD/bin/k6" go.k6.io/k6 \
+    || skip "k6 $want could not be built. Go may not be able to reach the module proxy; run make doctor."
+fi
+[ "$(have)" = "$want" ] || skip "bin/k6 reports $(have), not the pinned $want."
+fact k6_version "$want" run
+
+CGO_ENABLED=0 go build -tags perf -trimpath -o bin/perf-server ./cmd/server \
+  || inconclusive "The app did not build with the profiler."
 
 LISTEN_ADDR="127.0.0.1:${PORT}" PUBLIC_URL="$BASE" PPROF_PORT="$PPROF_PORT" \
   SQLITE_PATH="$work/app.db" SNAPSHOT_PATH="$work/snapshot/app.db" \
@@ -39,29 +115,56 @@ for _ in $(seq 1 100); do
   curl -fsS "$BASE/healthz" >/dev/null 2>&1 && break
   sleep 0.1
 done
-curl -fsS "$BASE/healthz" >/dev/null || { echo "The app did not start; see $OUT/server.log." >&2; exit 1; }
+curl -fsS "$BASE/healthz" >/dev/null 2>&1 || inconclusive "The app did not start; see $OUT/server.log."
 
-rss() { ps -o rss= -p "$pid" | tr -d ' '; }
-echo "Memory at rest: $(( $(rss) / 1024 )) MB"
+alive() { kill -0 "$pid" 2>/dev/null; }
+rss() { ps -o rss= -p "$pid" 2>/dev/null | tr -d ' '; }
+goroutines() {
+  curl -fsS "http://127.0.0.1:${PPROF_PORT}/debug/pprof/goroutine?debug=1" 2>/dev/null \
+    | awk 'NR==1 && /total/ {print $NF; exit}'
+}
+fact rest_rss_kb "$(rss)" run
 
-if [ -n "${SCENARIO:-}" ]; then
-  scenarios=("perf/k6/${SCENARIO}.js")
-else
-  scenarios=(perf/k6/*.js)
-fi
+names=()
+for s in "${scenarios[@]}"; do names+=("$(basename "$s" .js)"); done
+fact scenarios "${names[*]}" run
 
-status=0
 for s in "${scenarios[@]}"; do
   name="$(basename "$s" .js)"
+  f="scenario.$name"
   echo "Scenario $name"
+  bin/k6 inspect "$s" >"$FACTS/$f.thresholds.json" 2>"$OUT/$name.inspect.log" || rm -f "$FACTS/$f.thresholds.json"
+  fact goroutines_before "$(goroutines)" "$f"
+
+  # The app's memory every quarter of a second, for the peak.
+  ( while kill -0 "$pid" 2>/dev/null; do ps -o rss= -p "$pid" 2>/dev/null | tr -d ' '; sleep 0.25; done ) >"$FACTS/$f.rss" &
+  sampler=$!
   # A CPU profile of the middle of the run.
   ( sleep 5; curl -fsS -o "$OUT/$name.cpu.pprof" "http://127.0.0.1:${PPROF_PORT}/debug/pprof/profile?seconds=20" ) &
   prof=$!
-  k6 run --quiet -e BASE="$BASE" -e ORIGIN="$BASE" --summary-export "$OUT/$name.json" "$s" || status=$?
-  wait "$prof" || true
-  curl -fsS -o "$OUT/$name.heap.pprof" "http://127.0.0.1:${PPROF_PORT}/debug/pprof/heap"
+
+  # k6 runs in the background so that an interrupt reaches the trap at once
+  # rather than after the scenario.
+  bin/k6 run --quiet -e BASE="$BASE" -e ORIGIN="$BASE" \
+    --summary-trend-stats 'med,p(95),p(99),max' \
+    --summary-export "$FACTS/$f.summary.json" "$s" &
+  k6pid=$!
+  wait "$k6pid"
+  fact k6_exit "$?" "$f"
+  k6pid=""
+
+  kill "$sampler" 2>/dev/null; wait "$sampler" 2>/dev/null; sampler=""
+  wait "$prof"; prof_status=$?
+  if ! alive; then
+    fact inconclusive "The app stopped during the scenario; see $OUT/server.log." "$f"
+    break
+  fi
+  if [ "$prof_status" -eq 0 ] && [ -s "$OUT/$name.cpu.pprof" ] \
+    && curl -fsS -o "$OUT/$name.heap.pprof" "http://127.0.0.1:${PPROF_PORT}/debug/pprof/heap"; then
+    fact profile ok "$f"
+  fi
+  fact goroutines_after "$(goroutines)" "$f"
   echo "Memory after $name: $(( $(rss) / 1024 )) MB"
 done
 
-echo "Results and profiles are in $OUT/. Read a profile with: go tool pprof -top $OUT/<scenario>.cpu.pprof"
-exit "$status"
+echo "Profiles are in $OUT/. Read one with: go tool pprof -top $OUT/<scenario>.cpu.pprof"

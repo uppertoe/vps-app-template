@@ -3,17 +3,32 @@
 // Copy this file for each page that lists records or does heavy work, and
 // keep the thresholds.
 import http from 'k6/http';
-import { check, sleep } from 'k6';
+import { check } from 'k6';
 
 const BASE = __ENV.BASE || 'http://127.0.0.1:8090';
 
 export const options = {
   scenarios: {
-    browse: { executor: 'constant-vus', vus: 20, duration: '30s' },
+    // An open workload: k6 starts a new visit at a fixed rate whether or not
+    // the last one has finished, so a slow app shows as slow answers and
+    // dropped visits rather than as fewer requests.
+    browse: {
+      executor: 'constant-arrival-rate',
+      rate: 20,
+      timeUnit: '1s',
+      duration: '30s',
+      preAllocatedVUs: 20,
+      maxVUs: 100,
+    },
   },
+  // Each route has its own thresholds, named by the route tag on its
+  // requests. make perf reports every route that has one.
   thresholds: {
+    'http_req_duration{route:home}': ['p(95)<200', 'p(99)<500'],
+    'http_req_duration{route:notes}': ['p(95)<200', 'p(99)<500'],
     http_req_failed: ['rate<0.01'],
-    http_req_duration: ['p(95)<200'],
+    checks: ['rate>0.99'],
+    dropped_iterations: ['count<1'],
   },
 };
 
@@ -30,9 +45,8 @@ function person() {
 
 export default function () {
   const headers = person();
-  const home = http.get(`${BASE}/`, { headers });
+  const home = http.get(`${BASE}/`, { headers, tags: { route: 'home' } });
   check(home, { 'home 200': (r) => r.status === 200 });
-  const notes = http.get(`${BASE}/notes`, { headers });
+  const notes = http.get(`${BASE}/notes`, { headers, tags: { route: 'notes' } });
   check(notes, { 'notes 200': (r) => r.status === 200 });
-  sleep(1);
 }

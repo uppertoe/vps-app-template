@@ -3,6 +3,14 @@
 // every page with 200, serves the real net/http/pprof handlers, and writes
 // its process ID to $FAKE_DIR/server.pid so that a fake k6 can kill it.
 // FAKE_SERVER=nostart makes it exit at once, as an app that cannot start.
+//
+// It also serves /debug/sqlite on the profiler's port, as the perf build
+// does. Its n-th answer (from 0) reports waits 3n, wait_ms 10n,
+// busy_retries n, slow_tx n, longest_tx_ms 7 and wal_bytes 1000n, plus a
+// canary text field that must never reach the record. FAKE_SQLITE=missing
+// makes the path answer 404, and FAKE_SQLITE=garbage makes it answer text
+// that is not JSON. At start it copies the database at SQLITE_PATH, if any,
+// to $FAKE_DIR/app-at-start.db, so a test can see what the app was given.
 package main
 
 import (
@@ -11,6 +19,7 @@ import (
 	"net/http/pprof"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"time"
 )
 
@@ -21,6 +30,9 @@ func main() {
 	}
 	if dir := os.Getenv("FAKE_DIR"); dir != "" {
 		_ = os.WriteFile(filepath.Join(dir, "server.pid"), []byte(fmt.Sprint(os.Getpid())), 0o644)
+		if b, err := os.ReadFile(os.Getenv("SQLITE_PATH")); err == nil {
+			_ = os.WriteFile(filepath.Join(dir, "app-at-start.db"), b, 0o644)
+		}
 	}
 	port := os.Getenv("PPROF_PORT")
 	if port == "" {
@@ -35,6 +47,21 @@ func main() {
 		q.Set("seconds", "1")
 		r.URL.RawQuery = q.Encode()
 		pprof.Profile(w, r)
+	})
+	var calls atomic.Int64
+	mux.HandleFunc("/debug/sqlite", func(w http.ResponseWriter, r *http.Request) {
+		switch os.Getenv("FAKE_SQLITE") {
+		case "missing":
+			http.NotFound(w, r)
+			return
+		case "garbage":
+			fmt.Fprintln(w, "sqlite: <html>")
+			return
+		}
+		n := calls.Add(1) - 1
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprintf(w, `{"waits":%d,"wait_ms":%d,"busy_retries":%d,"slow_tx":%d,"longest_tx_ms":7,"wal_bytes":%d,"last_sql":"SELECT canary-sql FROM notes WHERE owner = 'canary-person@example.invalid'"}`,
+			3*n, 10*n, n, n, 1000*n)
 	})
 	go func() {
 		srv := &http.Server{Addr: "127.0.0.1:" + port, Handler: mux, ReadHeaderTimeout: 5 * time.Second}

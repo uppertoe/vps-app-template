@@ -55,6 +55,7 @@ func decide(t *testing.T, in runFacts) map[string]any {
 	if in.K6Available && !in.AppStarted {
 		run = append(run, "inconclusive=the app did not start")
 	}
+	run = append(run, in.Extra...)
 	write("run.facts", strings.Join(run, "\n")+"\n")
 
 	for _, s := range in.Scenarios {
@@ -72,6 +73,25 @@ func decide(t *testing.T, in runFacts) map[string]any {
 		write("scenario."+s.Name+".facts", strings.Join(facts, "\n")+"\n")
 		th, _ := json.Marshal(map[string]any{"thresholds": s.Declared})
 		write("scenario."+s.Name+".thresholds.json", string(th))
+		// The /debug/sqlite readings before and after the scenario. The
+		// after reading carries a canary text field that must never reach
+		// the record.
+		before := `{"waits":10,"wait_ms":100,"busy_retries":2,"slow_tx":0,"longest_tx_ms":0,"wal_bytes":4096}`
+		after := `{"waits":13,"wait_ms":110,"busy_retries":3,"slow_tx":1,"longest_tx_ms":7,"wal_bytes":5096,"last_sql":"SELECT canary-sql"}`
+		switch s.SQLite {
+		case "no-before":
+			before = ""
+		case "no-after":
+			after = ""
+		case "garbage":
+			after = "sqlite: <html>"
+		}
+		if before != "" {
+			write("scenario."+s.Name+".sqlite_before.json", before)
+		}
+		if after != "" {
+			write("scenario."+s.Name+".sqlite_after.json", after)
+		}
 		if s.Summary != nil {
 			write("scenario."+s.Name+".summary.json", string(s.Summary))
 		}

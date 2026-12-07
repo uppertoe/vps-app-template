@@ -180,6 +180,15 @@ if [ "$sub" = build ] || [ "$sub" = install ]; then
     exit $?
   fi
 fi
+# FAKE_GO_SEED=fail makes any go command naming cmd/seed fail, as a seed
+# that cannot be built or run.
+case "$*" in
+  *cmd/seed*)
+    if [ "${FAKE_GO_SEED:-}" = fail ]; then
+      echo "fake go: cmd/seed refused, as the test asked" >&2
+      exit 1
+    fi ;;
+esac
 exec "$REAL_GO" "$@"
 `
 
@@ -330,6 +339,12 @@ func (r *repo) withoutGo(dir string) string {
 func (r *repo) run(extra ...string) runResult {
 	r.t.Helper()
 	return r.exec(exec.Command(filepath.Join(r.dir, "scripts/perf.sh")), extra...)
+}
+
+// makeTarget runs make with the given arguments, such as "seed SIZE=100".
+func (r *repo) makeTarget(args []string, extra ...string) runResult {
+	r.t.Helper()
+	return r.exec(exec.Command("make", args...), extra...)
 }
 
 func (r *repo) make(extra ...string) runResult {

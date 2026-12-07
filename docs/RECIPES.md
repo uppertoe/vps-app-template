@@ -264,7 +264,7 @@ func (s *Store) AddDraft(ctx context.Context, g ownership.Grant, body string) (i
 	if body = strings.TrimSpace(body); body == "" {
 		return 0, ErrDraftEmpty
 	}
-	res, err := s.db.ExecContext(ctx, `INSERT INTO drafts(owner_email, body, created_at) VALUES (?, ?, ?)`, owner, body, now())
+	res, err := s.db.ExecContext(ctx, `INSERT INTO drafts(owner_email, body, created_at) VALUES (?, ?, ?)`, owner, body, s.now())
 	if err != nil {
 		return 0, err
 	}
@@ -525,7 +525,7 @@ func (s *Store) AddArticle(ctx context.Context, g ownership.Grant, body string) 
 		return 0, err
 	}
 	res, err := s.db.ExecContext(ctx, `INSERT INTO articles(author_email, body, created_at) VALUES (?, ?, ?)`,
-		author, strings.TrimSpace(body), now())
+		author, strings.TrimSpace(body), s.now())
 	if err != nil {
 		return 0, err
 	}
@@ -724,7 +724,7 @@ func (s *Store) AddSuggestion(ctx context.Context, g ownership.Grant, body strin
 		return 0, err
 	}
 	res, err := s.db.ExecContext(ctx, `INSERT INTO suggestions(body, created_at) VALUES (?, ?)`,
-		strings.TrimSpace(body), now())
+		strings.TrimSpace(body), s.now())
 	if err != nil {
 		return 0, err
 	}
@@ -956,7 +956,7 @@ func (s *Store) AddRequest(ctx context.Context, g ownership.Grant, title string)
 	if err != nil {
 		return 0, err
 	}
-	res, err := s.db.ExecContext(ctx, `INSERT INTO requests(requester_email, title, created_at) VALUES (?, ?, ?)`, owner, strings.TrimSpace(title), now())
+	res, err := s.db.ExecContext(ctx, `INSERT INTO requests(requester_email, title, created_at) VALUES (?, ?, ?)`, owner, strings.TrimSpace(title), s.now())
 	if err != nil {
 		return 0, err
 	}
@@ -1006,7 +1006,7 @@ func (s *Store) AddComment(ctx context.Context, g ownership.Grant, author, body 
 		return 0, ErrCommentEmpty
 	}
 	res, err := s.db.ExecContext(ctx, `INSERT INTO comments(request_id, author_name, body, created_at)
-		SELECT requests.id, ?, ?, ? FROM requests WHERE `+under, append([]any{author, body, now()}, args...)...)
+		SELECT requests.id, ?, ?, ? FROM requests WHERE `+under, append([]any{author, body, s.now()}, args...)...)
 	if err := ownership.Changed(res, err); err != nil {
 		return 0, err
 	}
@@ -1445,7 +1445,7 @@ func (s *Store) Lend(ctx context.Context, g ownership.Grant, item string) (int64
 		return 0, err
 	}
 	res, err := s.db.ExecContext(ctx, `INSERT INTO loans(borrower_email, lent_by, item, lent_at) VALUES (?, ?, ?, ?)`,
-		borrower, lentBy, strings.TrimSpace(item), now())
+		borrower, lentBy, strings.TrimSpace(item), s.now())
 	if err != nil {
 		return 0, err
 	}

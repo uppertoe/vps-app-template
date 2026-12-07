@@ -213,7 +213,16 @@ func build(ctx context.Context, dir, dbPath, sidePath, name string, plan seed.Pl
 	if err := os.WriteFile(sidePath+".tmp", append(b, '\n'), 0o644); err != nil {
 		return sidecar{}, err
 	}
-	return s, os.Rename(sidePath+".tmp", sidePath)
+	if err := os.Rename(sidePath+".tmp", sidePath); err != nil {
+		return sidecar{}, err
+	}
+	// The cache must pass the same check a later run makes, or it is not
+	// complete (for example, a WAL that was not checkpointed into the file).
+	if _, ok := reusable(ctx, dbPath, sidePath, name, plan, migr); !ok {
+		_ = os.Remove(sidePath)
+		return sidecar{}, errors.New("the dataset does not match its own checksum after it was built")
+	}
+	return s, nil
 }
 
 // as is the context of a seeded person, who holds the user role.

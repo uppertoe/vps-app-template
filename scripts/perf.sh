@@ -92,7 +92,15 @@ go build -o bin/perfresult ./perf/result || inconclusive "The result tool did no
 # anything is built or run.
 data="${DATA:-}"
 if [ -n "$data" ]; then
-  if ! printf '%s' "$data" | grep -Eq '^[1-9][0-9]{0,7}[kKmM]?$'; then
+  records=""
+  if printf '%s' "$data" | grep -Eq '^[1-9][0-9]{0,7}[kKmM]?$'; then
+    case "$data" in
+      *[kK]) records=$(( ${data%?} * 1000 )) ;;
+      *[mM]) records=$(( ${data%?} * 1000000 )) ;;
+      *) records=$data ;;
+    esac
+  fi
+  if [ -z "$records" ] || [ "$records" -gt 10000000 ]; then
     skip "DATA=$data is not a dataset size such as 100, 10k, 100k or 1m."
   fi
 else

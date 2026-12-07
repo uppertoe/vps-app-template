@@ -13,6 +13,10 @@
 # user, no capabilities beyond the one each needs, no new privileges, a
 # read-only root file system, and memory and process limits. Every image
 # except the app's is pinned by digest, and Renovate proposes new digests.
+#
+# This profile cannot run an app with workspaces (tenancy in app.yaml). Such
+# an app needs Interlock, which signs the workspace each person works in,
+# and Authelia signs no workspace, so the app refuses to start here.
 name: starterapp
 
 services:

@@ -32,7 +32,16 @@ def run(cmd, cwd, env=None):
 def main():
     work = tempfile.mkdtemp(prefix="recipes-")
     app = os.path.join(work, "app")
-    shutil.copytree(ROOT, app, ignore=shutil.ignore_patterns(".git", "data", "testdata"))
+    # Only the top-level data/ and testdata/ are left out: brand/testdata
+    # and internal/web/testdata hold the version 1 goldens that the
+    # packages' own tests read.
+    top = os.path.abspath(ROOT)
+    def ignore(d, names):
+        skip = {".git"}
+        if os.path.abspath(d) == top:
+            skip |= {"data", "testdata"}
+        return [n for n in names if n in skip]
+    shutil.copytree(ROOT, app, ignore=ignore)
     md = open(os.path.join(app, "docs", "RECIPES.md")).read()
     blocks = re.findall(r"```(\w+)\n(.*?)```", md, re.S)
     # The empty-record errors read exactly as the owner approved them.

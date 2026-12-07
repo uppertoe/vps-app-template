@@ -79,9 +79,9 @@ the app running.
   directory, as a deploy does. `go test -short` skips it.
 - `e2e/browser_check.py` opens every page in a real browser and fails on
   anything the CSP blocks. Add each new page to its `PAGES` list.
-- A `scan:` comment is for a query that must read the whole table, and its
-  reason must say why; the query-plan check lists every declared scan for
-  review, and never as a way to make a failing check pass.
+- A `scan:` comment marks a query that must read the whole table, and its
+  reason must say why. The query-plan check lists every declared scan for
+  review. Never add one to make a failing check pass.
 
 ## Layout
 

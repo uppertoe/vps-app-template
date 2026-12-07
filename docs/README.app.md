@@ -51,6 +51,7 @@ to the update bot.
 | `make check-generated` | Fails when `make generate` would change a committed file, as CI does; if it fails, check the diff it prints and commit it |
 | `make pack` | Copies the brand pack that `brand/brand.yaml` names into `brand/pack/`; run `make generate` after it |
 | `make image` | Builds the container image |
+| `make handover` | Writes `bin/handover.json`, the file the platform owner needs to add the app to a server (`docs/DEPLOYING.md`) |
 
 ## Deploying
 

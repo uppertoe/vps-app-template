@@ -265,7 +265,12 @@ func (r *repo) environ(extra ...string) []string {
 	}
 	for _, p := range filepath.SplitList(os.Getenv("PATH")) {
 		if fi, err := os.Stat(filepath.Join(p, "go")); err == nil && !fi.IsDir() {
-			continue // the real Go is reached only through the fake (go test adds GOROOT/bin too)
+			// The real Go is reached only through the fake (go test adds
+			// GOROOT/bin too). Where Go shares a directory with bash and the
+			// other tools, as /usr/bin does on some Linux systems, the
+			// directory is replaced by links to everything in it but Go.
+			path = append(path, r.withoutGo(p))
+			continue
 		}
 		path = append(path, p)
 	}
@@ -290,6 +295,21 @@ func (r *repo) environ(extra ...string) []string {
 	)
 	env = append(env, r.env...)
 	return append(env, extra...)
+}
+
+// withoutGo returns a directory of links to every entry in dir except go.
+func (r *repo) withoutGo(dir string) string {
+	shadow, err := os.MkdirTemp(r.fake, "path-")
+	must(r.t, err)
+	entries, err := os.ReadDir(dir)
+	must(r.t, err)
+	for _, e := range entries {
+		if e.Name() == "go" {
+			continue
+		}
+		must(r.t, os.Symlink(filepath.Join(dir, e.Name()), filepath.Join(shadow, e.Name())))
+	}
+	return shadow
 }
 
 // run runs scripts/perf.sh and reads perf/out/result.json.

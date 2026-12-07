@@ -114,6 +114,7 @@ improvements to the template do not reach an existing app.
 | `make test` | Vets and tests the code |
 | `make lint` | Runs formatting, staticcheck, govulncheck and the platform's checks |
 | `make ci` | Runs everything CI runs: lint, the race tests and `make check-generated`, then gitleaks, the image, the locked-down probe, kitgate and the standalone profile when Docker is running, and kitmutate; it lists anything it skipped |
+| `make doctor` | Checks that this computer has the tools the project pins in `mise.toml`, and Docker, says how to fix anything missing, and writes `doctor.json` |
 | `make perf` | Load-tests a local build with k6 and profiles it (`docs/PERFORMANCE.md`) |
 | `make generate` | Regenerates the stylesheet, the Caddy snippet, the connections page and the records page |
 | `make check-generated` | Fails when `make generate` would change a committed file, as CI does; if it fails, check the diff it prints and commit it |

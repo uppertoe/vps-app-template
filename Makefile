@@ -1,4 +1,4 @@
-.PHONY: run test lint ci perf pack generate check-generated build image image-access vendor-check standalone
+.PHONY: run test lint ci perf doctor pack generate check-generated build image image-access vendor-check standalone
 
 KIT := github.com/uppertoe/vps-app-kit
 # The kit's version from go.mod, so the checker matches the library.
@@ -37,6 +37,11 @@ lint:
 # Docker is running, and kitmutate. scripts/ci.sh says what it skipped.
 ci:
 	scripts/ci.sh
+
+# Check that this computer has the tools the project pins (mise.toml) and
+# Docker, and say how to fix anything missing. Writes doctor.json.
+doctor:
+	scripts/doctor.sh
 
 # Load-test a local build with k6 and profile it (docs/PERFORMANCE.md).
 # SCENARIO=browse runs one scenario from perf/k6/.

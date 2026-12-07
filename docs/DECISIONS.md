@@ -11,7 +11,8 @@ If the assistant works while you are away, it records a guess for each
 decision as `provisional:` in the log. For the three that are hard to undo,
 it chooses the most restrictive option, marks the line
 `provisional: HARD:`, and does not deploy the app until you have confirmed
-them. It marks its guesses about who may read and change each kind of
+them. CI does not publish the app while such a line remains, and a server
+refuses an image that was built with one. It marks its guesses about who may read and change each kind of
 record in the same way, in `app.yaml` and under the access matrix in
 `design-docs/access-matrix.md`. Confirm or change each line, then remove the
 marker. CI counts the lines that remain in each place.

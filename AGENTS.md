@@ -57,8 +57,10 @@ cannot be asked, take the unattended path:
 - Mark the line in the log `provisional: HARD:`, followed by the choice and
   the reason, such as
   `provisional: HARD: personal, because the app keeps each member's name`.
-  CI warns about these lines more loudly than any other, under the rule
-  `provisional-hard`.
+  kitlint warns about these lines more loudly than any other, under the
+  rule `provisional-hard`. CI's publish job refuses to publish the image
+  while such a line remains, and the declaration lists each one, so a
+  server refuses an image built while one remained.
 - Never deploy the app, and never ask for it to be added to a server, while
   a `provisional: HARD:` line remains. Say so plainly in your report to the
   person who will read it.

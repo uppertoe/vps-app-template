@@ -23,13 +23,19 @@ type runFacts struct {
 	Inconclusive string
 	Interrupted  bool
 	Extra        []string
+	// InterlockNotStarted: the gateway's container did not start.
+	InterlockNotStarted bool
 }
 
 type phaseFacts struct {
 	Name          string
 	K6Exit        int
 	BoxCurrentMiB float64 // idle; -1 for a missing reading
-	BoxPeakMiB    float64 // mixed and noisy; -1 for a missing reading
+	BoxPeakMiB    float64 // mixed and noisy, the lifetime peak; -1 for a missing reading
+	WSMiB         float64 // idle working set; -1 for a missing reading
+	WSPeakMiB     float64 // mixed and noisy, the phase's working-set peak; -1 for missing
+	WSSamples     int     // samples behind WSPeakMiB; -1 for missing
+	BoxOOMKill    int     // the phase's rise in the box's own oom_kill
 	ContainerMiB  map[string]float64
 	OOMKills      map[string]int
 	BoxOOM        bool
@@ -68,17 +74,17 @@ func noisyLoad() phaseLoad {
 }
 
 func idle() phaseFacts {
-	return phaseFacts{Name: "idle", BoxCurrentMiB: 210, BoxPeakMiB: -1,
+	return phaseFacts{Name: "idle", BoxCurrentMiB: 210, BoxPeakMiB: -1, WSMiB: 180, WSPeakMiB: -1, WSSamples: -1,
 		ContainerMiB: map[string]float64{"caddy": 11, "interlock": 12, "app-1": 9, "app-2": 9}}
 }
 
 func mixed() phaseFacts {
-	return phaseFacts{Name: "mixed", BoxCurrentMiB: -1, BoxPeakMiB: 330, Summary: summaryJSON(mixedLoad()),
+	return phaseFacts{Name: "mixed", BoxCurrentMiB: -1, BoxPeakMiB: 510, WSMiB: -1, WSPeakMiB: 330, WSSamples: 240, Summary: summaryJSON(mixedLoad()),
 		OOMKills: map[string]int{"caddy": 0, "app-1": 0}}
 }
 
 func noisy() phaseFacts {
-	return phaseFacts{Name: "noisy", BoxCurrentMiB: -1, BoxPeakMiB: 360, Summary: summaryJSON(noisyLoad()),
+	return phaseFacts{Name: "noisy", BoxCurrentMiB: -1, BoxPeakMiB: 511, WSMiB: -1, WSPeakMiB: 360, WSSamples: 240, Summary: summaryJSON(noisyLoad()),
 		OOMKills: map[string]int{"caddy": 0, "app-1": 0}}
 }
 
@@ -176,8 +182,17 @@ func TestEstatePass(t *testing.T) {
 	if by, _ := mx[key["p95_by_app"]].(map[string]any); len(by) != 6 || by["app-3"] != 72.0 {
 		t.Errorf("mixed p95 by app %v", mx[key["p95_by_app"]])
 	}
-	if v, _ := num(mx, key["peak"]); v != 330 {
-		t.Errorf("mixed peak %v", mx[key["peak"]])
+	if v, _ := num(mx, key["ws_peak"]); v != 330 {
+		t.Errorf("mixed working-set peak %v, want 330", mx[key["ws_peak"]])
+	}
+	if v, _ := num(mx, key["peak"]); v != 510 {
+		t.Errorf("mixed lifetime peak %v, want 510, kept for information", mx[key["peak"]])
+	}
+	if v, ok := num(mx, key["box_oom"]); !ok || v != 0 {
+		t.Errorf("mixed box_oom_kills %v", mx[key["box_oom"]])
+	}
+	if v, _ := num(id, key["ws"]); v != 180 {
+		t.Errorf("idle working set %v, want 180", id[key["ws"]])
 	}
 	if v, ok := num(mx, key["oom"]); !ok || v != 0 {
 		t.Errorf("mixed oom_kills %v", mx[key["oom"]])
@@ -212,8 +227,12 @@ func TestMixedPassRule(t *testing.T) {
 		{"errors at 1%", load(func(l *phaseLoad) { l.ErrorRate = 0.01 }), "fail"},
 		{"one dropped iteration", load(func(l *phaseLoad) { l.Dropped = 1 }), "fail"},
 		{"an app OOM-killed", withPhase(goodRun(), "mixed", func(p *phaseFacts) { p.OOMKills = map[string]int{"app-4": 1} }), "fail"},
-		{"peak just under the limit", withPhase(goodRun(), "mixed", func(p *phaseFacts) { p.BoxPeakMiB = 511.9 }), "pass"},
-		{"peak at the limit", withPhase(goodRun(), "mixed", func(p *phaseFacts) { p.BoxPeakMiB = 512 }), "fail"},
+		{"working set just under the limit", withPhase(goodRun(), "mixed", func(p *phaseFacts) { p.WSPeakMiB = 511.9 }), "pass"},
+		{"working set at the limit", withPhase(goodRun(), "mixed", func(p *phaseFacts) { p.WSPeakMiB = 512 }), "fail"},
+		{"lifetime peak at the limit, working set well under", withPhase(goodRun(), "mixed", func(p *phaseFacts) { p.BoxPeakMiB = 512; p.WSPeakMiB = 300 }), "pass"},
+		{"an OOM kill inside the box", withPhase(goodRun(), "mixed", func(p *phaseFacts) { p.BoxOOMKill = 1 }), "fail"},
+		{"Caddy OOM-killed", withPhase(goodRun(), "mixed", func(p *phaseFacts) { p.OOMKills = map[string]int{"caddy": 1} }), "fail"},
+		{"the gateway OOM-killed", withPhase(goodRun(), "mixed", func(p *phaseFacts) { p.OOMKills = map[string]int{"interlock": 1} }), "fail"},
 		{"k6 reports a missed threshold (99)", withPhase(goodRun(), "mixed", func(p *phaseFacts) {
 			p.K6Exit = 99
 			p.Summary = summaryJSON(func() phaseLoad { l := mixedLoad(); l.P95 = 250; return l }())
@@ -255,8 +274,11 @@ func TestNoisyPassRule(t *testing.T) {
 func TestInconclusive(t *testing.T) {
 	cases := map[string]runFacts{
 		"idle memory reading missing":   withPhase(goodRun(), "idle", func(p *phaseFacts) { p.BoxCurrentMiB = -1 }),
-		"mixed peak reading missing":    withPhase(goodRun(), "mixed", func(p *phaseFacts) { p.BoxPeakMiB = -1 }),
-		"noisy peak reading missing":    withPhase(goodRun(), "noisy", func(p *phaseFacts) { p.BoxPeakMiB = -1 }),
+		"mixed working set missing":     withPhase(goodRun(), "mixed", func(p *phaseFacts) { p.WSPeakMiB = -1 }),
+		"noisy working set missing":     withPhase(goodRun(), "noisy", func(p *phaseFacts) { p.WSPeakMiB = -1 }),
+		"no working-set samples":        withPhase(goodRun(), "mixed", func(p *phaseFacts) { p.WSSamples = 0 }),
+		"working-set samples missing":   withPhase(goodRun(), "noisy", func(p *phaseFacts) { p.WSSamples = -1 }),
+		"the gateway did not start":     func() runFacts { r := goodRun(); r.InterlockNotStarted = true; return r }(),
 		"mixed summary missing":         withPhase(goodRun(), "mixed", func(p *phaseFacts) { p.Summary = nil }),
 		"mixed summary garbled":         withPhase(goodRun(), "mixed", func(p *phaseFacts) { p.Summary = []byte("not json") }),
 		"k6 stopped early (107)":        withPhase(goodRun(), "mixed", func(p *phaseFacts) { p.K6Exit = 107 }),
@@ -341,7 +363,8 @@ func fitRun(box string, boxMiB int, peaks map[int]float64, failAt int) runFacts 
 			break
 		}
 		r.Fit = append(r.Fit, n)
-		ph := phaseFacts{Name: fmt.Sprintf("mixed.%d", n), BoxCurrentMiB: -1, BoxPeakMiB: p, Summary: summaryJSON(mixedLoad())}
+		// The lifetime peak sits at the limit; fit reads the working set.
+		ph := phaseFacts{Name: fmt.Sprintf("mixed.%d", n), BoxCurrentMiB: -1, BoxPeakMiB: float64(boxMiB), WSMiB: -1, WSPeakMiB: p, WSSamples: 240, Summary: summaryJSON(mixedLoad())}
 		if n == failAt {
 			l := mixedLoad()
 			l.P95 = 450

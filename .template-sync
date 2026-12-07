@@ -1,0 +1,17 @@
+# make template-sync reads this file (scripts/template-sync.sh). Each managed
+# file follows the template: make template-sync brings the template's later
+# changes to it, and never touches a file this list leaves out. Remove a
+# managed line to stop a file following the template, or add one to start.
+# scripts/init.sh writes the rename lines and each file's starting version.
+template https://github.com/uppertoe/vps-app-template.git
+managed AGENTS.md
+managed CLAUDE.md
+managed docs/CONVENTIONS.md
+managed docs/COPY.md
+managed docs/DECISIONS.md
+managed docs/DEPLOYING.md
+managed docs/DESIGN.md
+managed docs/PERFORMANCE.md
+managed docs/RECIPES.md
+managed docs/SECURITY.md
+managed scripts/template-sync.sh

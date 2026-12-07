@@ -101,9 +101,22 @@ If such a pull request fails because a generated file changed, run
   (github.com/apps/renovate) on the repository. The repository's
   `renovate.json` already holds the right settings.
 
-Files copied from the template when the repository was created, such as
-`AGENTS.md`, the docs and the starter code, are never updated: later
-improvements to the template do not reach an existing app.
+The rules and guides an app shares with the template, such as `AGENTS.md`
+and the docs, are listed as managed in `.template-sync`, and `init.sh`
+records the version of each one that the app starts from. Run
+`make template-sync` to bring the template's later changes to them. A file
+the app has not changed is updated. A file the app has changed is left
+alone, and the template's change is shown; `make template-sync MERGE=1`
+merges it in, with conflict markers where both changed. The command never
+touches a file outside the list and never commits. A weekly workflow, and
+`make ci`, warn when a managed file is behind the template.
+
+An app made before `.template-sync` existed can start following the
+template too. Copy `.template-sync` and `scripts/template-sync.sh` from the
+template, add the `template-sync` target from the template's `Makefile`, then
+run `make template-sync ADOPT=<commit>`, naming the template commit the app
+was made from or the nearest one before it. The starter code is not managed:
+it becomes the app's own code once the app is made.
 
 ## Everyday commands
 
@@ -118,6 +131,7 @@ improvements to the template do not reach an existing app.
 | `make check-generated` | Fails when `make generate` would change a committed file, as CI does; if it fails, check the diff it prints and commit it |
 | `make pack` | Copies the brand pack that `brand/brand.yaml` names into `brand/pack/`; run `make generate` after it |
 | `make image` | Builds the container image |
+| `make template-sync` | Brings the template's later changes to the files listed in `.template-sync`, such as `AGENTS.md` and the docs; a file the app has changed is left alone and the template's change is shown |
 
 ## Deploying
 

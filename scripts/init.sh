@@ -180,6 +180,14 @@ fi
 # Files that belong to the template, not to an app.
 rm -rf docs/design-note.md testdata template-docs .github/workflows/template-selftest.yml
 
+# The version of each managed file the app starts from, taken before the
+# names change, so that make template-sync can later tell the app's own
+# changes from the template's (.template-sync, scripts/template-sync.sh).
+managed_base=()
+while read -r path; do
+  if [[ -f "$path" ]]; then managed_base+=("managed $path $(git hash-object -- "$path")"); fi
+done < <(sed -n 's/^managed \([^ ]*\).*/\1/p' .template-sync)
+
 # Every text file, excluding vendored code and images.
 files=()
 while IFS= read -r -d '' f; do files+=("$f"); done < <(
@@ -214,6 +222,16 @@ if [[ "$codeowner" == TODO ]]; then
 else
   CODEOWNER="$codeowner" perl -pi -e 's{\@uppertoe\b}{\@$ENV{CODEOWNER}}g' .github/CODEOWNERS
 fi
+
+# The record make template-sync reads: the template's address, the names
+# this script gave the app, and the starting version of each managed file.
+{
+  grep '^#' .template-sync
+  grep '^template ' .template-sync
+  printf 'rename %s %s\n' name "$name" prefix "$prefix" title "$title" module "$module" image "$IMAGE"
+  printf '%s\n' "${managed_base[@]}"
+} >.template-sync.new
+mv .template-sync.new .template-sync
 
 mv deploy/apps/starterapp "deploy/apps/$name"
 mv "deploy/apps/$name/starterapp.caddy" "deploy/apps/$name/$name.caddy"

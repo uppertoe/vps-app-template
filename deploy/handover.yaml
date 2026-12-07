@@ -1,0 +1,21 @@
+# Your answers for the platform owner, which make handover adds to the
+# handover file (docs/DEPLOYING.md). Never put a secret's value here.
+
+# Who should hold each of the app's roles, in plain words, such as
+# "everyone at example.org" or "Jo Citizen (jo@example.org)". The user role
+# is every app's; the others are the roles in app.yaml. Write TODO for a role
+# the platform owner should decide.
+roles:
+  user: TODO
+  admin: TODO
+
+# The outside accounts the app uses, such as an API it calls with a key.
+# Name each setting that holds the account's credential; each must be listed
+# in the server bundle's .env.example. The platform owner records who owns
+# and pays for each account. For example:
+#
+# accounts:
+#   - provider: Anthropic
+#     purpose: Drafts a summary of each note
+#     settings: [ANTHROPIC_API_KEY]
+accounts: []

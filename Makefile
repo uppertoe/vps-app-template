@@ -1,4 +1,4 @@
-.PHONY: run test lint ci perf pack generate check-generated build image image-access vendor-check
+.PHONY: run test lint ci perf pack generate check-generated build image image-access vendor-check handover
 
 KIT := github.com/uppertoe/vps-app-kit
 # The kit's version from go.mod, so the checker matches the library.
@@ -71,6 +71,13 @@ build:
 
 image:
 	docker build -t starterapp .
+
+# Write bin/handover.json, which the platform owner gives to the server
+# repo's register-app (docs/DEPLOYING.md). It needs CI on main to have
+# published the image, and Docker to read its digest; DIGEST=sha256:...
+# names the digest instead.
+handover:
+	DIGEST=$(DIGEST) scripts/handover.sh
 
 # Whether a server can pull the published image without signing in to GHCR.
 # A private image needs the server signed in first (docs/DEPLOYING.md).

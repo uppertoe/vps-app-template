@@ -24,11 +24,21 @@ page sets out what each of you does.
    access to the package (on GitHub: Packages, then the image, then Package
    settings) so that the server's update bot can see new builds. An image
    in the same organisation as the server's token needs no extra access.
-5. **Send the platform owner a short note** with the repository's address,
-   the address the app should be served at, any settings it needs in its
-   `.env` (the names from `deploy/apps/<name>/.env.example`, never the
-   values), and who should hold each of its roles, such as "the user role
-   for everyone at example.org, and the admin role for me".
+5. **Write the handover.** In `deploy/handover.yaml`, say who should hold
+   each of the app's roles, such as "everyone at example.org" for the user
+   role, and list any outside account the app uses with the settings that
+   hold its credential. Then run `make handover`, which writes
+   `bin/handover.json` and sends nothing anywhere. The file holds the
+   published image's digest, the app's declaration and its server bundle
+   exactly as they are, the setting names from
+   `deploy/apps/<name>/.env.example` (never the values), the address and
+   your answers. `make handover` refuses while a `provisional: HARD:`
+   decision remains, and when the published image's declaration differs
+   from `deploy/declaration.json`, which means CI has not yet published the
+   commit you are on. Without Docker, give the digest from the CI run as
+   `make handover DIGEST=sha256:...`.
+6. **Send `bin/handover.json` to the platform owner** with the repository's
+   address. The file holds no secret.
 
 Never send a secret by email or chat. Settings such as API keys are entered
 on the server by the platform owner, or handed over in person.
@@ -40,7 +50,11 @@ These steps run in the server repo, as the scaffold's
 `docs/16-working-on-a-server.md` covers settings and one-off commands on the
 server in detail (https://github.com/uppertoe/vps-base-template/blob/main/docs/16-working-on-a-server.md).
 
-1. **Add the app.** Copy `deploy/apps/<name>/` from the app's repository to
+1. **Add the app.** With the author's `handover.json`, run
+   `python3 scaffold/scripts/server/register-app.py handover.json`, which
+   checks the file, writes `apps/<name>/` with the image pinned by digest,
+   and lists the remaining steps; review what it wrote before committing.
+   Without a handover, copy `deploy/apps/<name>/` from the app's repository to
    `apps/<name>/`. Pin the image by digest:
    `image: ghcr.io/<owner>/<repo>:main@sha256:<digest>`, where
    `docker buildx imagetools inspect ghcr.io/<owner>/<repo>:main` shows the

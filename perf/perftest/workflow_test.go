@@ -15,6 +15,8 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+// Guards the CI workflow's trigger, token and pinning rules. A workflow runs
+// only on GitHub, so reading the file is the only way to check it here.
 func TestPerfBaselineWorkflow(t *testing.T) {
 	path := filepath.Join(repoRoot, ".github/workflows/perf-baseline.yml")
 	b, err := os.ReadFile(path)

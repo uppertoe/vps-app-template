@@ -68,18 +68,35 @@ func exempt(rel string) bool {
 }
 
 func TestMakeTargets(t *testing.T) {
-	mk := read(t, "Makefile")
+	if _, err := exec.LookPath("make"); err != nil {
+		t.Skip("make is not installed")
+	}
+	// make's own dry run: a missing target fails, and a target that is not
+	// phony reads as up to date when a file of the same name exists.
+	dir := t.TempDir()
 	for _, target := range []string{"estate", "estate-fit"} {
-		if !regexp.MustCompile(`(?m)^` + target + `:`).MatchString(mk) {
-			t.Errorf("the Makefile has no %s target", target)
+		if err := os.WriteFile(filepath.Join(dir, target), nil, 0o644); err != nil {
+			t.Fatal(err)
 		}
-		if !regexp.MustCompile(`(?m)^\.PHONY:.*\b` + regexp.QuoteMeta(target) + `\b`).MatchString(mk) {
-			t.Errorf("%s is not phony", target)
+	}
+	for _, target := range []string{"estate", "estate-fit"} {
+		cmd := exec.Command("make", "-n", "-C", repoRoot, "-f", filepath.Join(repoRoot, "Makefile"), target)
+		cmd.Dir = dir
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Errorf("make -n %s fails, so the Makefile has no such target: %v\n%s", target, err, out)
+			continue
+		}
+		if regexp.MustCompile(`up to date|Nothing to be done`).Match(out) {
+			t.Errorf("make treats %s as a file, so it is not phony:\n%s", target, out)
 		}
 	}
 	if _, err := os.Stat(filepath.Join(repoRoot, "scripts/estate.sh")); err != nil {
 		t.Errorf("no scripts/estate.sh")
 	}
+	// Guards against CI configuration, which cannot be run here: reading the
+	// workflows for a call to the estate is the only way to know that none
+	// of them starts the privileged benchmark.
 	for _, f := range tracked(t) {
 		if !strings.HasPrefix(f, ".github/") {
 			continue
@@ -91,6 +108,8 @@ func TestMakeTargets(t *testing.T) {
 	}
 }
 
+// Guards against a privileged container anywhere but scripts/estate.sh.
+// Nothing here can start a container, so every tracked file is read.
 func TestPrivilegedOnlyInTheEstateScript(t *testing.T) {
 	for _, f := range tracked(t) {
 		if f == "scripts/estate.sh" || exempt(f) {
@@ -104,6 +123,9 @@ func TestPrivilegedOnlyInTheEstateScript(t *testing.T) {
 
 var assertionOff = regexp.MustCompile(`(?i)GATEWAY_ASSERTION["']?\s*[:=]\s*["']?(off|false|0|no|disabled|none)\b`)
 
+// Guards the placement of the test-only switch that turns the gateway
+// assertion off; the switch is spelt differently in shell, YAML and env
+// files, so every tracked file is read for it.
 func TestAssertionOffOnlyUnderEstate(t *testing.T) {
 	found := false
 	for _, f := range tracked(t) {
@@ -137,6 +159,8 @@ var imageRef = regexp.MustCompile(`(?m)(?:^|[\s"'=(])((?:[a-z0-9.-]+\.[a-z]{2,}/
 // digest is unpinned.
 var imageNames = regexp.MustCompile(`^(?:(?:docker\.io|ghcr\.io|quay\.io)/.+|docker|library/docker|caddy|library/caddy|golang|alpine|busybox|debian|ubuntu|grafana/k6|[a-z0-9-]+/interlock|interlock|.+/vps-[a-z-]+)$`)
 
+// Guards the digest pin on every image the estate names. The images are
+// pulled only on a privileged Docker box, so the references are read as text.
 func TestEstateImagesPinned(t *testing.T) {
 	files := []string{"scripts/estate.sh"}
 	for _, f := range tracked(t) {

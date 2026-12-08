@@ -1,20 +1,10 @@
 // Command fetch copies the brand pack that brand/brand.yaml names into
-// brand/pack/, from the release of the module that brand.yaml names, and
-// checks it against the brand pack contract. Run it from the repository
-// root with make pack, then run make generate.
+// brand/pack/ and checks it against the brand pack contract. Usage is in
+// docs/DESIGN.md, "An organisation's pack".
 //
-// make pack runs it twice: "fetch ref" prints module@version from
-// brand.yaml, make pack downloads that release with go mod download -json,
-// and "fetch copy" reads the download's JSON on standard input, checks the
-// pack and copies it. The app itself never runs another program.
-//
-// It needs Go and the network. A pack in a private repository also needs
-// Go to know the module is private and Git to sign in to GitHub:
-//
-//	go env -w GOPRIVATE=github.com/your-org
-//	gh auth setup-git
-//
-// The app's builds read only the copy, so they need neither.
+// make pack runs it twice, "fetch ref" and "fetch copy", so that the
+// download is made by go mod download and the app itself never runs another
+// program.
 package main
 
 import (

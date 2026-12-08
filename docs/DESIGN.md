@@ -82,7 +82,16 @@ holds it, and the release to copy as `version`. An organisation keeps its
 pack in a repository of its own, and its static sites name the same pack.
 `make pack` copies that release into `brand/pack/` and checks it against
 the brand pack contract, and `make generate` then writes the stylesheet
-from the copy. The pack sets the five colours, the heading font and the
+from the copy. `make pack` needs Go and the network. A pack in a private
+repository also needs Go to know the module is private and Git to sign in
+to GitHub: run `go env -w GOPRIVATE=github.com/your-org` and `gh auth
+setup-git` first. The app's builds read only the copy, so they need neither.
+`make generate` also runs `cmd/cssbundle`, which joins `app.css` and
+`native.css` into `internal/web/static/native.min.css` with comments and
+spare whitespace removed. An app on a version 2 pack loads that one file in
+place of `app.css`, which keeps its pages inside the weight budget; an app
+on its own palette or a version 1 pack still loads `app.css`. CI fails when
+the committed file is stale. The pack sets the five colours, the heading font and the
 masthead, which becomes the pack's header band with its one motif and the
 line beneath it, so that the app looks like the organisation's sites. The
 generator copies the heading font into `brand/fonts/pack/`, whether the

@@ -1,14 +1,5 @@
 // Command baseline turns make perf records into a versioned baseline, or
-// reports how much they vary (docs/PERFORMANCE.md, "Baselines").
-//
-//	go run ./perf/baseline make -out FILE [-release R] result1.json result2.json result3.json …
-//	go run ./perf/baseline variance result1.json result2.json result3.json …
-//
-// Both need at least three records that passed on the same seeded dataset,
-// hardware class, commit, scenarios and routes. make writes the baseline
-// file; variance prints each metric's median, minimum, maximum and
-// coefficient of variation and writes perf/out/variance.json. Nothing is
-// written when the records cannot be combined.
+// reports how much they vary. Usage is in docs/PERFORMANCE.md, "Baselines".
 package main
 
 import (

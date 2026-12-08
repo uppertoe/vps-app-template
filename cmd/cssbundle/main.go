@@ -1,9 +1,5 @@
-// Command cssbundle writes internal/web/static/native.min.css: app.css and
-// native.css joined and with comments and spare whitespace removed. An app
-// on a version 2 brand pack loads this one file instead of app.css, which
-// keeps its pages inside the weight budget (docs/DESIGN.md). An app on its
-// own palette or a version 1 pack still loads app.css exactly as before.
-// make generate runs it; CI fails when the committed file is stale.
+// Command cssbundle writes internal/web/static/native.min.css from app.css
+// and native.css. Usage is in docs/DESIGN.md, "An organisation's pack".
 package main
 
 import (

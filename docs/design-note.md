@@ -1,7 +1,8 @@
 # Go app template: design note
 
-Approved 2026-11-03, after an independent security review. Nothing described
-here has been built yet.
+Approved 2026-11-03, after an independent security review. The template has
+since been built, and this note remains as the record of that approval, so
+the template and its documents describe what exists today.
 
 ## Purpose
 

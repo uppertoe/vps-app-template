@@ -1,8 +1,5 @@
-// The estate's load: every app at RATE_PER_APP visits a second, as signed-in
-// people browsing the notes list and, one visit in five, adding a note. With
-// NOISY_FACTOR above 1, app-1 alone is driven that many times harder.
-// scripts/estate.sh runs it in its own container; see docs/PERFORMANCE.md.
-//
+// The estate's load, run by scripts/estate.sh; the settings and what the
+// load does are in docs/PERFORMANCE.md, "The estate on one small server".
 // The thresholds never fail: they exist so that k6 reports each app's
 // figures, and estate/result applies the pass rules.
 import http from 'k6/http';

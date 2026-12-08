@@ -182,6 +182,15 @@ DATA=10k` five times, reports how much the runs vary (`go run
 ./perf/baseline variance`), and uploads a baseline file, which is committed
 in a pull request.
 
+To make a baseline by hand, run `go run ./perf/baseline make -out FILE
+[-release R] result1.json result2.json result3.json …`. To see how much the
+runs vary, run `go run ./perf/baseline variance result1.json result2.json
+result3.json …`, which prints each metric's median, minimum, maximum and
+coefficient of variation and writes `perf/out/variance.json`. Both need at
+least three records that passed on the same seeded dataset, hardware class,
+commit, scenarios and routes, and write nothing when the records cannot be
+combined.
+
 The first baseline, `perf/baselines/10k/linux-amd64-4cpu-15gib.json`, was
 measured at `main@2571152ec125` on GitHub's standard Linux runner (workflow
 run 47880866438). Across its five runs, no figure varied by more than 3.2%
@@ -203,6 +212,13 @@ container of its own. The run measures the footprint at rest, a mixed load
 of reading and adding notes, and a noisy neighbour, in which one app is
 driven ten times harder while the others keep their pace, and writes
 `estate/out/result.json` with the same outcomes as `make perf`.
+
+The estate's load (`estate/k6/estate.js`) has each app visited `RATE_PER_APP`
+times a second (5 by default) by signed-in people browsing the notes list
+and, one visit in five, adding a note. With `NOISY_FACTOR` above 1, app-1
+alone is driven that many times harder. The script's thresholds never fail;
+they exist so that k6 reports each app's figures, and `estate/result` applies
+the pass rules. `scripts/estate.sh` runs it in a container of its own.
 
 `make estate-fit` tries 2, 4, 6, 8, 10 and 12 apps until one fails, and
 reports three answers: how many fit in the box, how many would fit on a

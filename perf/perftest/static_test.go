@@ -22,6 +22,9 @@ var (
 	commentRe   = regexp.MustCompile(`(?m)(^|\s)//.*$|(?s)/\*.*?\*/`)
 )
 
+// Guards the k6 scenarios' open-loop executor, route tags and thresholds.
+// Running them needs k6 and a live app, which this suite does not have, so
+// the scripts are read as text with their comments removed.
 func TestScenariosAreOpenLoopAndTagged(t *testing.T) {
 	files, _ := filepath.Glob(filepath.Join(repoRoot, "perf/k6/*.js"))
 	if len(files) == 0 {

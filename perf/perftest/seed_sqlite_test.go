@@ -26,33 +26,37 @@ import (
 // --- Static checks: always run. ---
 
 // The seed command and the /debug/sqlite path exist only in the perf build.
+// The files that make up the ordinary build are the ones go itself selects
+// with no tags, so a build constraint that is wrong, misspelt or missing
+// shows up here as the file being included.
 func TestPerfOnlyCodeIsTagged(t *testing.T) {
-	check := func(dir string, needle string, all bool) {
-		files, _ := filepath.Glob(filepath.Join(repoRoot, dir, "*.go"))
-		for _, f := range files {
-			if strings.HasSuffix(f, "_test.go") {
-				continue
-			}
-			b, err := os.ReadFile(f)
-			must(t, err)
-			src := string(b)
-			if !all && !strings.Contains(src, needle) {
-				continue
-			}
-			if !regexp.MustCompile(`(?m)^//go:build perf\s*$`).MatchString(src) {
-				t.Errorf("%s must be built only with -tags perf (//go:build perf)", strings.TrimPrefix(f, repoRoot+"/"))
+	goFiles := func(pkg string) []string {
+		t.Helper()
+		cmd := exec.Command("go", "list", "-e", "-f", `{{range .GoFiles}}{{.}}{{"\n"}}{{end}}`, pkg)
+		cmd.Dir = repoRoot
+		out, err := cmd.Output()
+		if err != nil {
+			t.Fatalf("go list %s: %v", pkg, err)
+		}
+		return strings.Fields(string(out))
+	}
+	if _, err := os.Stat(filepath.Join(repoRoot, "cmd/seed")); err != nil {
+		t.Errorf("cmd/seed does not exist")
+	} else if files := goFiles("./cmd/seed"); len(files) != 0 {
+		t.Errorf("the ordinary build includes cmd/seed (%v); it must be built only with -tags perf", files)
+	}
+	for _, f := range goFiles("./cmd/server") {
+		b, err := os.ReadFile(filepath.Join(repoRoot, "cmd/server", f))
+		must(t, err)
+		for _, needle := range []string{"/debug/sqlite", "/debug/process"} {
+			if strings.Contains(string(b), needle) {
+				t.Errorf("cmd/server/%s names %s but is part of the ordinary build; it must be built only with -tags perf", f, needle)
 			}
 		}
 	}
-	check("cmd/server", "/debug/sqlite", false)
-	check("cmd/server", "/debug/process", false)
-	if _, err := os.Stat(filepath.Join(repoRoot, "cmd/seed")); err != nil {
-		t.Errorf("cmd/seed does not exist")
-	} else {
-		check("cmd/seed", "", true)
-	}
-	gi, _ := os.ReadFile(filepath.Join(repoRoot, ".gitignore"))
-	if !regexp.MustCompile(`(?m)^/?perf/data/?\s*$`).Match(gi) {
+	// git's own answer on whether the seeded data would be committed.
+	err := exec.Command("git", "-C", repoRoot, "check-ignore", "-q", "perf/data/seed.db").Run()
+	if ee, ok := err.(*exec.ExitError); ok && ee.ExitCode() == 1 {
 		t.Errorf(".gitignore does not ignore perf/data/")
 	}
 }

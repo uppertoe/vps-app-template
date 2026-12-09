@@ -269,7 +269,9 @@ if [[ "$pack" != own ]]; then
 fi
 
 echo "Regenerating the Caddy snippet, the connections page, the records page and the declaration."
-go run ./cmd/server -caddy > "deploy/apps/$name/$name.caddy"
+if ! grep -Eq '^site:[[:space:]]*false' app.yaml; then
+  go run ./cmd/server -caddy > "deploy/apps/$name/$name.caddy"
+fi
 go run ./cmd/server -connections > design-docs/connections.md
 go run ./cmd/server -records > design-docs/records.md
 go run ./cmd/server -declaration > deploy/declaration.json

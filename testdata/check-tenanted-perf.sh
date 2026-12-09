@@ -68,13 +68,13 @@ rm -rf cmd/zz-count
 [[ "$ina" == 100 ]] || fail "make seed put $ina of 100 notes in tenant-a, the workspace make perf signs for"
 
 echo "TestQueryPlans on the tenanted copy"
-PERF_HARNESS=1 go test -count=1 -run '^TestQueryPlans$' ./internal/web >"$work/plans.log" 2>&1 \
+PERF_HARNESS=1 go test -tags kittest -count=1 -run '^TestQueryPlans$' ./internal/web >"$work/plans.log" 2>&1 \
   || { tail -40 "$work/plans.log" >&2; fail "TestQueryPlans failed on an app that declares tenancy"; }
 grep -q -- '--- SKIP' "$work/plans.log" && fail "TestQueryPlans skipped on an app with notes"
 
 echo "The perf contract tests on the tenanted copy"
 git init -q && git add -A && git -c user.name=check -c user.email=check@example.invalid -c commit.gpgsign=false commit -q -m tenanted
-PERF_HARNESS=1 go test -count=1 ./perf/... >"$work/perf.log" 2>&1 \
+PERF_HARNESS=1 go test -tags kittest -count=1 ./perf/... >"$work/perf.log" 2>&1 \
   || { grep -E -- '--- FAIL|FAIL|Error' "$work/perf.log" | head -40 >&2; fail "the perf contract tests failed on an app that declares tenancy"; }
 
 # --- A copy with no notes record.
@@ -86,9 +86,9 @@ perl -0pi -e 's{  - table: notes\n(?:    .*\n)+}{}' app.yaml
 grep -q 'table: notes' app.yaml && fail "could not drop the notes record from the copy's app.yaml"
 git init -q && git add -A && git -c user.name=check -c user.email=check@example.invalid -c commit.gpgsign=false commit -q -m bare
 echo "The notes-specific tests on a copy with no notes record"
-PERF_HARNESS=1 go test -count=1 -v ./perf/... >"$work/bare.log" 2>&1 \
+PERF_HARNESS=1 go test -tags kittest -count=1 -v ./perf/... >"$work/bare.log" 2>&1 \
   || { grep -E -- '--- FAIL|^FAIL' "$work/bare.log" | head -40 >&2; fail "the perf tests failed on an app with no notes record, rather than skipping"; }
-PERF_HARNESS=1 go test -count=1 -v -run '^TestQueryPlans$' ./internal/web >>"$work/bare.log" 2>&1 \
+PERF_HARNESS=1 go test -tags kittest -count=1 -v -run '^TestQueryPlans$' ./internal/web >>"$work/bare.log" 2>&1 \
   || { tail -30 "$work/bare.log" >&2; fail "TestQueryPlans failed on an app with no notes record, rather than skipping"; }
 # Each skip says why: the app has no notes record.
 skips="$(grep -A1 -- '--- SKIP' "$work/bare.log" | grep -v -- '--- SKIP' | grep -v '^--$' || true)"

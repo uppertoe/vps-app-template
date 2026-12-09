@@ -4,7 +4,7 @@ Replace this paragraph with one sentence on what the app helps people do.
 
 The app was started from
 [vps-app-template](https://github.com/uppertoe/vps-app-template) and runs on
-the vps-scaffold platform behind its sign-in service. The shared parts come
+Backbar behind its sign-in service. The shared parts come
 from [vps-app-kit](https://github.com/uppertoe/vps-app-kit), which Renovate
 keeps up to date.
 

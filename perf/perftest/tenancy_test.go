@@ -48,9 +48,29 @@ func (r *repo) tenanted() {
 	git(r.t, r.dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "teams")
 }
 
-// declaresTenancy reports whether app.yaml's text declares tenancy.
+var teamsDeclaration = regexp.MustCompile(`(?m)^(teams|tenancy):`)
+
+// declaresTenancy accepts the same declaration spellings as scripts/perf.sh.
 func declaresTenancy(appYAML string) bool {
-	return regexp.MustCompile(`(?m)^teams:`).MatchString(appYAML)
+	return teamsDeclaration.MatchString(appYAML)
+}
+
+func TestDeclaresTenancy(t *testing.T) {
+	for _, tc := range []struct {
+		name, yaml string
+		want       bool
+	}{
+		{"teams", "name: app\nteams:\n  label: Team\n", true},
+		{"legacy", "name: app\ntenancy:\n  label: Team\n", true},
+		{"comment", "name: app\n# teams:\n", false},
+		{"none", "name: app\n", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := declaresTenancy(tc.yaml); got != tc.want {
+				t.Errorf("declaresTenancy(%q) = %t, want %t", tc.yaml, got, tc.want)
+			}
+		})
+	}
 }
 
 func (r *repo) fakeFile(name string) string {

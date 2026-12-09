@@ -457,7 +457,7 @@ func tenancyEnv(t *testing.T) []string {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join(repoRoot, "app.yaml"))
 	must(t, err)
-	if !regexp.MustCompile(`(?m)^teams:`).Match(b) {
+	if !declaresTenancy(string(b)) {
 		return nil
 	}
 	keys := filepath.Join(repoRoot, "testdata/dev-signing-keys.pub")

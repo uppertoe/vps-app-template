@@ -24,16 +24,33 @@ import (
 // .env.example names each one, commented out, so that the platform owner can
 // see it exists, and nothing sets any of them by default.
 var offByDefault = []string{
-	"GATEWAY_SENDS_TEAM", // teams: the gateway signs a team claim
-	"KIT_TEAM_TOKEN",     // the coordinator's usage and expire calls
-	"KIT_INTERNAL_ADDR",    // the coordinator's listener, :8081 by default
-	"MAIL_TRANSPORT",       // ses, capture or log, through the job queue
-	"MAIL_CAPTURE_ADDR",    // the demonstration's inbox
-	"MAIL_CAPTURE_DOMAIN",  // the domain every captured address is at
-	"EVENTS_URL",           // the noticeboard's endpoint
-	"EVENTS_TOKEN",         // the noticeboard's credential
-	"FRAME_ANCESTOR",       // the Front desk's origin, which may frame the app
-	"BUILT_URL",            // the "How this was built" page
+	"GATEWAY_SENDS_TEAM",  // teams: the gateway signs a team claim
+	"KIT_TEAM_TOKEN",      // the coordinator's usage and expire calls
+	"KIT_INTERNAL_ADDR",   // the coordinator's listener, :8081 by default
+	"MAIL_TRANSPORT",      // ses, capture or log, through the job queue
+	"MAIL_CAPTURE_ADDR",   // the demonstration's inbox
+	"MAIL_CAPTURE_DOMAIN", // the domain every captured address is at
+	"EVENTS_URL",          // the noticeboard's endpoint
+	"EVENTS_TOKEN",        // the noticeboard's credential
+	"FRAME_ANCESTOR",      // the Front desk's origin, which may frame the app
+	"BUILT_URL",           // the "How this was built" page
+}
+
+// Circuit still accepts these earlier setting names.
+var legacyCapabilitySettings = map[string]string{
+	"GATEWAY_SENDS_TEAM": "GATEWAY_SENDS_TENANT",
+	"KIT_TEAM_TOKEN":     "KIT_TENANT_TOKEN",
+}
+
+func disabledCapabilitySettings() []string {
+	names := make([]string, 0, len(offByDefault)+len(legacyCapabilitySettings))
+	for _, name := range offByDefault {
+		names = append(names, name)
+		if legacy := legacyCapabilitySettings[name]; legacy != "" {
+			names = append(names, legacy)
+		}
+	}
+	return names
 }
 
 const (
@@ -51,14 +68,15 @@ func TestCapabilitySettingsCommentedOut(t *testing.T) {
 	}
 	defer f.Close()
 	commented := map[string]bool{}
+	disabled := disabledCapabilitySettings()
 	sc := bufio.NewScanner(f)
 	for n := 1; sc.Scan(); n++ {
 		line := strings.TrimSpace(sc.Text())
 		line = strings.TrimSpace(strings.TrimPrefix(line, "export "))
-		for _, name := range offByDefault {
+		for _, name := range disabled {
 			switch {
 			case strings.HasPrefix(line, name+"="):
-				t.Errorf("%s:%d sets %s; the setting must stay commented out (#%s=) so that the capability is off", envExample, n, name, name)
+				t.Errorf("%s:%d sets %s; remove the assignment to keep the capability off", envExample, n, name)
 			case strings.HasPrefix(line, "#"):
 				rest := strings.TrimSpace(strings.TrimLeft(line, "#"))
 				if strings.HasPrefix(rest, name+"=") {
@@ -100,6 +118,7 @@ func TestComposePublishesNothing(t *testing.T) {
 	if doc.Networks != nil {
 		t.Errorf("%s declares networks; the server generates every network the app joins", composeFile)
 	}
+	disabled := disabledCapabilitySettings()
 	for name, svc := range doc.Services {
 		for _, key := range []string{"ports", "networks", "network_mode", "extra_hosts"} {
 			if _, ok := svc[key]; ok {
@@ -107,7 +126,7 @@ func TestComposePublishesNothing(t *testing.T) {
 			}
 		}
 		for _, k := range environmentNames(svc["environment"]) {
-			for _, off := range offByDefault {
+			for _, off := range disabled {
 				if k == off {
 					t.Errorf("%s: service %s sets %s in environment; capability settings belong in .env, and are off by default", composeFile, name, k)
 				}
@@ -119,7 +138,7 @@ func TestComposePublishesNothing(t *testing.T) {
 	}
 	// The same names must not reach the file in any other form, such as a
 	// command line or a label.
-	for _, off := range offByDefault {
+	for _, off := range disabled {
 		if regexp.MustCompile(`(?m)^[^#]*\b` + off + `\b`).Match(b) {
 			t.Errorf("%s names %s outside a comment", composeFile, off)
 		}
@@ -178,11 +197,11 @@ func TestAppYAMLDeclaresNoCapability(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.Tenancy != nil {
+	if m.Teams != nil {
 		t.Error("app.yaml declares teams")
 	}
 	for _, r := range m.Records {
-		if r.Tenant != "" || r.Baseline {
+		if r.Team != "" || r.Baseline {
 			t.Errorf("app.yaml: records %s names a team column or a baseline", r.Table)
 		}
 	}

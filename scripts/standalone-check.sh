@@ -39,8 +39,8 @@ pass() { echo "standalone-check: ok: $*"; }
 # signs each person's team, and Authelia signs nothing, so this profile
 # cannot run it. The check says so and exits 2, as make perf does for a
 # skip, so the skip never reads as a pass.
-if grep -q '^teams:' app.yaml; then
-  echo "standalone-check: skipped: app.yaml declares teams (teams), and an app with teams needs Interlock, which signs the team each person works in. Authelia signs no team, so the standalone profile cannot run this app; docs/STANDALONE.md explains."
+if grep -qE '^(teams|tenancy):' app.yaml; then
+  echo "standalone-check: skipped: app.yaml declares teams, which need Interlock to sign the team each person works in. The standalone profile cannot run this app; see docs/STANDALONE.md."
   exit 2
 fi
 

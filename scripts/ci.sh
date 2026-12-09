@@ -64,7 +64,7 @@ if docker info >/dev/null 2>&1; then
   # setting, in enforce, and with a key set to load: the development key
   # set, whose private half was never kept, so nothing can sign for it.
   tenancy=()
-  if grep -q '^teams:' app.yaml; then
+  if grep -qE '^(teams|tenancy):' app.yaml; then
     keys=testdata/dev-signing-keys.pub
     if [[ ! -f "$keys" ]]; then
       echo "app.yaml declares teams, so the app starts only with a key set, and $keys is missing. Restore it from the template (uppertoe/vps-app-template, testdata/dev-signing-keys.pub)." >&2
@@ -97,7 +97,7 @@ if docker info >/dev/null 2>&1; then
   step "Access rules through the real gateway (kitgate)"
   go run "$KIT/cmd/kitgate@$KIT_VERSION" -image app:ci
 
-  if grep -q '^teams:' app.yaml; then
+  if grep -qE '^(teams|tenancy):' app.yaml; then
     skip "the standalone profile (app.yaml declares teams, which need Interlock; Authelia signs no team)"
   else
     step "The standalone profile, behind Caddy and Authelia without the platform"

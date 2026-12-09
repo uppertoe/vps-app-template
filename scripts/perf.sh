@@ -29,7 +29,7 @@ BASE="http://127.0.0.1:${PORT}"
 if [ "$PORT" -gt 55535 ]; then APP_PORT=$((PORT - 10000)); else APP_PORT=$((PORT + 10000)); fi
 APP_PORT="${PERF_APP_PORT:-$APP_PORT}"
 tenancy=""
-grep -q '^teams:' app.yaml 2>/dev/null && tenancy=1
+grep -qE '^(teams|tenancy):' app.yaml 2>/dev/null && tenancy=1
 OUT=perf/out
 FACTS="$OUT/facts"
 RESULT="$OUT/result.json"

@@ -41,8 +41,8 @@ type app struct {
 }
 
 // newApp opens the database and builds the policy. The caller has already
-// called testkit.SignedIdentity, which sets GATEWAY_SENDS_TENANT and
-// GATEWAY_ASSERTION, without which ownership.New refuses a tenancy app.
+// called testkit.SignedIdentity, which sets GATEWAY_SENDS_TEAM and
+// GATEWAY_ASSERTION, without which ownership.New refuses an app with teams.
 func newApp(t *testing.T) *app {
 	t.Helper()
 	db, err := sqlitex.Open(filepath.Join(t.TempDir(), "t.db"))
@@ -64,18 +64,18 @@ func newApp(t *testing.T) *app {
 	return &app{db: db, own: own, m: m}
 }
 
-// addEnquiry stores the tenant from the grant, beside the owner, in the
+// addEnquiry stores the team from the grant, beside the owner, in the
 // same INSERT. Neither ever comes from the form.
 func (a *app) addEnquiry(ctx context.Context, g ownership.Grant, body string) (int64, error) {
 	owner, err := g.Owner("enquiries")
 	if err != nil {
 		return 0, err
 	}
-	tenant, err := g.Tenant("enquiries")
+	team, err := g.Team("enquiries")
 	if err != nil {
 		return 0, err
 	}
-	res, err := a.db.ExecContext(ctx, `INSERT INTO enquiries(author_email, workspace, body) VALUES (?, ?, ?)`, owner, tenant, body)
+	res, err := a.db.ExecContext(ctx, `INSERT INTO enquiries(author_email, workspace, body) VALUES (?, ?, ?)`, owner, team, body)
 	if err != nil {
 		return 0, err
 	}
@@ -173,6 +173,7 @@ func TestWorkspaceLifecycle(t *testing.T) {
 
 // Without the two settings, the app refuses to start.
 func TestWorkspaceRefusesWithoutSettings(t *testing.T) {
+	t.Setenv("GATEWAY_SENDS_TEAM", "")
 	t.Setenv("GATEWAY_SENDS_TENANT", "")
 	t.Setenv("GATEWAY_ASSERTION", "enforce")
 	db, err := sqlitex.Open(filepath.Join(t.TempDir(), "t.db"))
@@ -188,6 +189,6 @@ func TestWorkspaceRefusesWithoutSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := ownership.New(context.Background(), db, m); err == nil {
-		t.Fatal("ownership.New accepted a tenancy app without GATEWAY_SENDS_TENANT=true")
+		t.Fatal("ownership.New accepted an app with teams without GATEWAY_SENDS_TEAM=true")
 	}
 }

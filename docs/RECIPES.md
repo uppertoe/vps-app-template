@@ -2886,21 +2886,25 @@ query string.
 
 Use this recipe when the brief says that several groups, such as the
 workspaces of a demonstration, share the app and must never see one
-another's records. The kit calls each group a tenant. The tenant comes only
-from the `tenant` claim of the gateway's signed assertion; the app never
-reads it from a header, a form or a query string.
+another's records. The kit calls each group a team. The team comes from
+the gateway's signed assertion. The app reads it through `gateway.From`.
 
-Declare tenancy in `app.yaml`, and name a tenant column on every table that
+This recipe uses the default, `storage: rows`, with a team column on the
+tables that hold each workspace's records. For a separate SQLite file per
+team, set `storage: files` under `teams:` and start the app through
+`ownership.NewWithStore`. Follow [Where each team's records live](https://github.com/uppertoe/vps-app-kit#where-each-teams-records-live).
+
+Declare teams in `app.yaml`, and name a team column on every table that
 holds a workspace's records:
 
 ```yaml
-tenancy:
+teams:
   label: Workspace
 records:
   - table: enquiries
     label: Enquiries
     owner: author_email
-    tenant: workspace
+    team: workspace
     read: managed:admin
     change: managed:admin
   - table: enquiry_notes
@@ -2908,16 +2912,16 @@ records:
     child_of: enquiries
     parent: enquiry_id
     owner: author_email
-    tenant: workspace       # a child keeps a tenant column of its own
+    team: workspace       # a child keeps a team column of its own
     read: managed:admin
     change: managed:admin
 ```
 
-A table with `baseline: true` also holds shared rows whose tenant is NULL,
+A table with `baseline: true` also holds shared rows whose team is NULL,
 such as the resources every workspace may book. Those rows come only from
 migrations and seed data, and no request may change them.
 
-The tenant column is `TEXT`, with the default collation and not generated.
+The team column is `TEXT`, with the default collation and not generated.
 `internal/store/migrations/0002_enquiries.sql`:
 
 ```text
@@ -2936,7 +2940,7 @@ baseline table those rows become shared with every workspace, and on any
 other table nobody can reach them, so fill or delete them in the same
 migration.
 
-Store the tenant from the grant in the same INSERT as the owner:
+Store the team from the grant in the same INSERT as the owner:
 
 ```go
 // AddEnquiry saves an enquiry in the workspace of the person the grant names.
@@ -2945,12 +2949,12 @@ func (s *Store) AddEnquiry(ctx context.Context, g ownership.Grant, body string) 
 	if err != nil {
 		return 0, err
 	}
-	tenant, err := g.Tenant("enquiries")
+	team, err := g.Team("enquiries")
 	if err != nil {
 		return 0, err
 	}
 	res, err := s.db.ExecContext(ctx, `INSERT INTO enquiries(author_email, workspace, body, created_at) VALUES (?, ?, ?, ?)`,
-		owner, tenant, body, s.now())
+		owner, team, body, s.now())
 	if err != nil {
 		return 0, err
 	}
@@ -2962,15 +2966,15 @@ Everything else is written as in "Records that belong to one person".
 `Visible`, `Check`, `Create`, `CreateUnder` and `Grant.Where` already confine
 each statement to the person's workspace, and a record of another workspace
 answers `ownership.ErrNotFound`, as a missing record does. A child added
-with `CreateUnder` takes its parent's tenant from the grant's `Tenant`.
+with `CreateUnder` takes its parent's team from the grant's `Team`.
 
-The access matrix gains a column headed Another tenant, after
+The access matrix gains a column headed Another team, after
 Administrator, and every cell in it reads `no`. A visitor, the network and
-a break-glass card have no tenant, so on a workspace's records their cells
+a break-glass card have no team, so on a workspace's records their cells
 read `no` as well:
 
 ```text
-| Action | Owner | Another person | Administrator | Another tenant | Not signed in | Network | Break-glass card |
+| Action | Owner | Another person | Administrator | Another team | Not signed in | Network | Break-glass card |
 |---|---|---|---|---|---|---|---|
 | See the enquiries `enquiry.list` | own | own | yes | no | no | no | no |
 | Add an enquiry `enquiry.add` | yes | yes | yes | no | no | no | no |
@@ -2988,21 +2992,21 @@ the profile cannot run the app, and `make ci` and `make standalone` skip it
 and say why (docs/STANDALONE.md).
 
 The server's `.env` needs both of these, which the platform owner sets once
-the gateway signs a tenant claim for the app. The starter's `.env.example`
+the gateway signs a team claim for the app. The starter's `.env.example`
 has `GATEWAY_ASSERTION=warn`, so change it to `enforce`:
 
 ```sh
-GATEWAY_SENDS_TENANT=true
+GATEWAY_SENDS_TEAM=true
 GATEWAY_ASSERTION=enforce
 ```
 
-An app that declares tenancy refuses to start without both. In enforce the
+An app that declares teams refuses to start without both. In enforce the
 app also needs a key set to load, so `make run` needs a third setting.
 `testdata/dev-signing-keys.pub` is a public key whose private half was
 never kept; the dev sign-in page is not checked against it:
 
 ```sh
-GATEWAY_SENDS_TENANT=true GATEWAY_ASSERTION=enforce \
+GATEWAY_SENDS_TEAM=true GATEWAY_ASSERTION=enforce \
   GATEWAY_SIGNING_KEYS_FILE=testdata/dev-signing-keys.pub make run
 ```
 
@@ -3020,11 +3024,11 @@ baseline.
 
 CI's locked-down probe, in `make ci` and in the shared workflow, starts the
 image with the same settings and `testdata/dev-signing-keys.pub`, so keep
-that file. kitgate starts the app with `GATEWAY_SENDS_TENANT=true` itself.
+that file. kitgate starts the app with `GATEWAY_SENDS_TEAM=true` itself.
 
 ### The tests that change
 
-Turning tenancy on in the starter breaks tests that do not use the matrix,
+Turning teams on in the starter breaks tests that do not use the matrix,
 because every test now runs in enforce and every signed-in request must be
 signed and name a workspace. Change these in the same commit:
 
@@ -3053,9 +3057,9 @@ signed and name a workspace. Change these in the same commit:
   The assertion names one address for both `Remote-User` and
   `Remote-Email`, so `TestSignedInAs` sets `Remote-User` to the email
   address rather than a display name.
-- `internal/store/store_test.go`: give each test identity a `Tenant`, such
-  as `tenant-a`, or `Create` answers that there is no such record. Set
-  `GATEWAY_SENDS_TENANT=true` and `GATEWAY_ASSERTION=enforce` with
+- `internal/store/store_test.go`: set `Team` on each `testkit.Identity`, such
+  as `tenant-a`, and use its `Context` when calling the store. Set
+  `GATEWAY_SENDS_TEAM=true` and `GATEWAY_ASSERTION=enforce` with
   `t.Setenv` before `store.Open`.
 - `cmd/server/twoinstance_test.go`: call `testkit.SignedIdentity` first,
   since its settings pass to the two processes it starts, and sign each
@@ -3071,15 +3075,15 @@ signed and name a workspace. Change these in the same commit:
 - Outside a request, such as in a job or a webhook, `CreateFor` and
   `CreateUnderFor` allow nothing on a tenanted table. Declare a
   package-level `ownership.Unrestricted(table, reason)` value and use its
-  `CreateForTenant`, `CreateUnderForTenant`, `ScopeIn` and `GrantIn`, with
-  a tenant from the app's own data, such as `j.Tenant` in a job handler.
-- A cache is keyed with `id.TenantKey(parts...)`, which refuses an identity
-  with no tenant. Answer such a request without the cache.
+  `CreateForTeam`, `CreateUnderForTeam`, `ScopeIn` and `GrantIn`, with
+  a team from the app's own data, such as `j.Team` in a job handler.
+- A cache is keyed with `id.TeamKey(parts...)`, which refuses an identity
+  with no team. Answer such a request without the cache.
 - `testkit.Keys` lists seven identities, including `testkit.Outsider`, the
   administrator in another workspace. A test that loops over it sees the
   outsider too.
-- kitmutate's `-ops`, which `make ci` already passes, adds a `tenant` run
-  that switches off only the tenant condition. The matrix must catch it.
+- kitmutate's `-ops`, which `make ci` already passes, adds a `team` run
+  that switches off only the team condition. The matrix must catch it.
 
 ## Counting and clearing a workspace
 
@@ -3093,13 +3097,13 @@ workspace's records.
 
 The coordinator reaches them on a second listener that Caddy does not
 proxy. Build it in `main` in `cmd/server/main.go`, after `store.Open`, and
-pass it to `serve.RunWith`. The name `lc` is already the app's lifecycle,
-so call the handler `tenants`:
+pass it to `serve.RunWith`. Import `github.com/uppertoe/vps-app-kit/teams`
+and call the handler `teamLifecycle`:
 
 ```go
 	// The coordinator's usage and expire calls, on the internal listener.
-	// Nil, with no listener, while KIT_TENANT_TOKEN is unset.
-	tenants, err := tenancy.FromEnv(st.Records(), log)
+	// Nil, with no listener, while KIT_TEAM_TOKEN is unset.
+	teamLifecycle, err := teams.FromEnv(st.Records(), log)
 	if err != nil {
 		fatal(err)
 	}
@@ -3109,7 +3113,7 @@ so call the handler `tenants`:
 	if err := serve.RunWith(ctx, serve.Options{
 		Addr:          cfg.ListenAddr,
 		Handler:       lc.Track(srv.Handler()),
-		Internal:      tenants,
+		Internal:      teamLifecycle,
 		Log:           log,
 		Ready:         lc.Ready,
 		OnDrain:       lc.Drain,
@@ -3119,11 +3123,14 @@ so call the handler `tenants`:
 	}
 ```
 
-The server's `.env` carries `KIT_TENANT_TOKEN`, at least 32 characters with
+The server's `.env` carries `KIT_TEAM_TOKEN`, at least 32 characters with
 no white space, which the platform owner shares with the coordinator. The
 listener's address is `KIT_INTERNAL_ADDR`, `:8081` unless it is set. The
 compose file never publishes that port; the server puts the app and the
 coordinator on an internal network of their own.
+
+When you set `KIT_TEAM_TOKEN` for `make run`, also set
+`KIT_INTERNAL_ADDR=127.0.0.1:8081` to keep that listener on loopback.
 
 Add the lifecycle check after the matrix in
 `internal/web/access_matrix_test.go`, with the same options as
@@ -3141,12 +3148,12 @@ The traps are these:
 - `Expire` refuses, deleting nothing, when a foreign key would cascade into
   a row of another workspace or of none (`ownership.ErrChildElsewhere`).
   Declare every table that holds a workspace's records under `records`,
-  with its tenant column; `testkit.Lifecycle` names an undeclared table
+  with its team column; `testkit.Lifecycle` names an undeclared table
   that has one.
 - Records kept outside the declared tables, such as a cache, are cleared
-  by a hook: `st.Records().OnExpire(func(ctx context.Context, tenant string) error { ... })`.
-- `tenancy.FromEnv` refuses to start an app without tenancy when
-  `KIT_TENANT_TOKEN` is set, and refuses a token shorter than 32
+  by a hook: `st.Records().OnExpire(func(ctx context.Context, team string) error { ... })`.
+- `teams.FromEnv` refuses to start an app without teams when
+  `KIT_TEAM_TOKEN` is set, and refuses a token shorter than 32
   characters.
 
 ## Email through the job queue

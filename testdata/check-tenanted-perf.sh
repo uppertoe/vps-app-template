@@ -68,9 +68,9 @@ rm -rf cmd/zz-count
 [[ "$ina" == 100 ]] || fail "make seed put $ina of 100 notes in tenant-a, the team make perf signs for"
 
 echo "TestQueryPlans on the tenanted copy"
-PERF_HARNESS=1 go test -tags kittest -count=1 -run '^TestQueryPlans$' ./internal/web >"$work/plans.log" 2>&1 \
+PERF_HARNESS=1 go test -tags kittest -count=1 -v -run '^TestQueryPlans$' ./internal/web >"$work/plans.log" 2>&1 \
   || { tail -40 "$work/plans.log" >&2; fail "TestQueryPlans failed on an app that declares teams"; }
-grep -q -- '--- SKIP' "$work/plans.log" && fail "TestQueryPlans skipped on an app with notes"
+grep -q '^--- PASS: TestQueryPlans ' "$work/plans.log" || { tail -40 "$work/plans.log" >&2; fail "TestQueryPlans did not pass on an app with notes"; }
 
 echo "The perf contract tests on the tenanted copy"
 git init -q && git add -A && git -c user.name=check -c user.email=check@example.invalid -c commit.gpgsign=false commit -q -m tenanted

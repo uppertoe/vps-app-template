@@ -116,7 +116,7 @@ func TestQueryPlans(t *testing.T) {
 	// Every page a signed-in administrator can open, as the first and
 	// busiest of the seeded people.
 	who := testkit.Identity{Email: plan.Owner(0), Roles: []string{"user", AdminRole}}
-	if m.Tenancy != nil {
+	if m.Teams != nil {
 		who.Team = planTeam
 	}
 	h := srv.Handler()

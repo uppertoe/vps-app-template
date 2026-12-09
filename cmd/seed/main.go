@@ -1,7 +1,7 @@
-//go:build perf
+//go:build perf && (kitseed || kittest)
 
 // Command seed builds a deterministic dataset for make perf (make seed;
-// docs/PERFORMANCE.md, "Seeded data"). It exists only in the perf build.
+// docs/PERFORMANCE.md, "Seeded data"). Build it with the perf and kitseed tags.
 //
 //	go run -tags perf,kitseed ./cmd/seed -size 10k [-seed 1] [-dir perf/data] [-facts FILE]
 //
@@ -85,7 +85,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "make seed:", err)
 		os.Exit(1)
 	}
-	if m.Tenancy != nil {
+	if m.Teams != nil {
 		// The store of an app that declares teams opens only with the
 		// settings a server gives it. The dataset is built offline, so the
 		// command sets them for itself.
@@ -256,7 +256,7 @@ func build(ctx context.Context, dir, dbPath, sidePath, name string, plan seed.Pl
 }
 
 // as is the context of a seeded person, who holds the user role, in the
-// seeded team when the app declares tenancy.
+// seeded team when the app declares teams.
 func as(ctx context.Context, email string) context.Context {
 	return seed.As(ctx, gateway.Identity{Email: email, Roles: []string{"user"}, Team: team})
 }

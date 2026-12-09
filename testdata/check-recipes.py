@@ -144,7 +144,7 @@ def main():
     env = dict(os.environ, GITHUB_WEBHOOK_SECRET="x" * 40)
     run(["gofmt", "-w", "."], app)
     run(["go", "vet", "./..."], app, env)
-    run(["go", "test", "./..."], app, env)
+    run(["go", "test", "-tags", "kittest", "./..."], app, env)
     routes = run(["go", "run", "./cmd/server", "-routes"], app, env)
     run(["go", "run", "./cmd/server", "-caddy"], app, env)
     records = run(["go", "run", "./cmd/server", "-records"], app, env)
@@ -184,7 +184,7 @@ def mutate_reservations(app, env):
     sql, go = open(mig_path).read(), open(store_path).read()
 
     def must_fail(what, pkg, test):
-        r = subprocess.run(["go", "test", "-count=1", "-run", f"^{test}$", pkg], cwd=app, env=env, capture_output=True, text=True)
+        r = subprocess.run(["go", "test", "-tags", "kittest", "-count=1", "-run", f"^{test}$", pkg], cwd=app, env=env, capture_output=True, text=True)
         if r.returncode == 0:
             print(f"FAIL with {what}, {test} still passed")
             sys.exit(1)

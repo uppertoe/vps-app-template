@@ -72,7 +72,7 @@ seed:
 pack:
 	@ref="$$(go run ./brand/fetch ref)" || exit 1; \
 	if [ -z "$$ref" ]; then go run ./brand/fetch copy < /dev/null; exit $$?; fi; \
-	(cd "$${TMPDIR:-/tmp}" && GOFLAGS=-mod=mod go mod download -json "$$ref") | go run ./brand/fetch copy
+	GOTOOLCHAIN=$$(go env GOVERSION) GOWORK=off go -C "$${TMPDIR:-/tmp}" mod download -json "$$ref" | go run ./brand/fetch copy
 
 # Regenerate the files built from the code, the manifest and the palette or
 # pack in brand/brand.yaml. Commit the result; CI fails if these files differ from a

@@ -98,7 +98,9 @@ The [Backbar charter](https://github.com/uppertoe/vps-base-template/blob/main/do
   own prefix (see `docs/RECIPES.md`).
 - After changing routes, run `make generate`. It rewrites
   `deploy/apps/starterapp/starterapp.caddy` from the route list. Never edit
-  that file by hand; CI fails if it differs from a fresh generation.
+  that file by hand; CI fails if it differs from a fresh generation. An app
+  with `site: false` in `app.yaml` has no website, so `make generate` writes
+  no snippet and deletes the one the template ships.
 - Read who the person is with `gateway.From(r.Context())`. Never read the
   `Remote-*` headers or any cookie directly, and never trust a name, email or
   role sent in a form or query string.

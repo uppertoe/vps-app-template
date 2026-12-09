@@ -244,7 +244,8 @@ else
 fi
 
 mv deploy/apps/starterapp "deploy/apps/$name"
-mv "deploy/apps/$name/starterapp.caddy" "deploy/apps/$name/$name.caddy"
+# An app with no website (site: false in app.yaml) has no snippet.
+[[ -f deploy/apps/$name/starterapp.caddy ]] && mv "deploy/apps/$name/starterapp.caddy" "deploy/apps/$name/$name.caddy"
 # The example sender names the app, not the template.
 perl -pi -e 's{^#EMAIL_FROM=.* <starter\@example\.org>$}{#EMAIL_FROM=$ENV{TITLE} <$ENV{SUBDOMAIN}\@example.org>}' "deploy/apps/$name/.env.example"
 # The standalone profile names the app's address by its subdomain.

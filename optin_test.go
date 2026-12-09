@@ -199,6 +199,9 @@ func TestAppYAMLDeclaresNoCapability(t *testing.T) {
 // listener stays off the proxy.
 func TestCaddyReachesNoInternalPath(t *testing.T) {
 	b, err := os.ReadFile(caddyFile)
+	if os.IsNotExist(err) {
+		t.Skip("the app has no website, so it has no snippet")
+	}
 	if err != nil {
 		t.Fatal(err)
 	}

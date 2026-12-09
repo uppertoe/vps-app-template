@@ -8,7 +8,8 @@ weight: 5
 lastmod: 2026-12-05
 ---
 
-The app template, `vps-app-template`, is a GitHub template repository from
+The app template, `vps-app-template`, is Gas, the component of Backbar that gives
+an author the starting point for an app. It is a GitHub template repository from
 which a new web app for the platform is started. It is meant for makers who
 are not developers by trade and who build their app with an AI assistant
 such as Claude Code. A new app starts with sign-in through the gateway, a

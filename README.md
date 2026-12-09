@@ -1,6 +1,11 @@
 # vps-app-template
 
-A starting point for a small web app on the vps-scaffold platform: Go, htmx
+vps-app-template is Gas, the component of Backbar that gives an author the
+starting point for an app. Backbar is a platform that lets small organisations run small, secure and inexpensive apps built largely with AI help;
+[How it fits together](https://github.com/uppertoe/vps-base-template/blob/main/design-docs/how-it-fits-together.md) describes the whole platform. An app made from Gas
+belongs to the Backbar instance that runs it.
+
+Gas is a starting point for a small web app on Backbar: Go, htmx
 and Alpine, SQLite, sign-in through the platform's gateway, design docs, and
 the platform's checks already passing. The shared parts come from
 [vps-app-kit](https://github.com/uppertoe/vps-app-kit), which Renovate keeps

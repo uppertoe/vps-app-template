@@ -1,0 +1,41 @@
+# The headless demonstration's server bundle: copy it to apps/readings/ in
+# the server repo. This one has an api, so it keeps a site (readings.caddy,
+# from `headless -caddy`). A service with the schedule capability alone has
+# no listener, no site and no caddy file: delete `ports`-free `expose`, the
+# caddy file and LISTEN_ADDR, and the healthcheck reads the heartbeat file.
+services:
+  readings:
+    image: ghcr.io/OWNER/REPO-headless:main
+    restart: unless-stopped
+    labels:
+      vps-scaffold.deploy.migration: compatible
+      # The service has a scheduler, so two copies must not run side by
+      # side for longer than the lease allows. A service with no site cannot
+      # be relayed anyway; this says so rather than leaving the engine to
+      # find out.
+      vps-scaffold.deploy.strategy: recreate
+    user: "65532:65532"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    env_file:
+      - path: ./.env
+        required: false
+    volumes:
+      - readings_data:/data
+    mem_limit: 48m
+    pids_limit: 64
+    # Not a person-facing app, so it may use swap.
+    healthcheck:
+      test: ["CMD", "/app", "-healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+
+volumes:
+  readings_data:

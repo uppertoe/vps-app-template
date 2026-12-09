@@ -1,0 +1,23 @@
+# What this service does, and nothing else. The service starts only the
+# parts listed under capabilities; a part that is not listed is not started,
+# and a service with no api has no listener and no route.
+#
+#   api       an HTTP listener with the routes in api.go
+#   schedule  the recurring work under schedules
+capabilities: [api, schedule]
+
+schedules:
+  - name: digest
+    # Every day at 02:30 Melbourne time. On the night the clocks go forward
+    # the occurrence is due at 03:30; on the night they go back it is due
+    # once, at the first 02:30. See internal/sched/rule.go.
+    at: "02:30"
+    zone: Australia/Melbourne
+    # If the box was down at 02:30, run the newest missed occurrence once,
+    # when the service starts, provided it is less than 36 hours old.
+    missed: coalesce
+    max_catch_up: 36h
+    # An occurrence that falls due while the previous one is still running
+    # is recorded as skipped.
+    overlap: skip
+    attempts: 3

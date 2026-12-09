@@ -10,7 +10,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// The kit's demonstration capabilities (workspaces, the coordinator's
+// The kit's demonstration capabilities (teams, the coordinator's
 // internal listener, email to a captured inbox, noticeboard events and being
 // shown inside the Front desk) are each off until an app opts in. These
 // tests hold the template to that: an app made from it that uses none of
@@ -24,8 +24,8 @@ import (
 // .env.example names each one, commented out, so that the platform owner can
 // see it exists, and nothing sets any of them by default.
 var offByDefault = []string{
-	"GATEWAY_SENDS_TENANT", // workspaces: the gateway signs a tenant claim
-	"KIT_TENANT_TOKEN",     // the coordinator's usage and expire calls
+	"GATEWAY_SENDS_TEAM", // teams: the gateway signs a team claim
+	"KIT_TEAM_TOKEN",     // the coordinator's usage and expire calls
 	"KIT_INTERNAL_ADDR",    // the coordinator's listener, :8081 by default
 	"MAIL_TRANSPORT",       // ses, capture or log, through the job queue
 	"MAIL_CAPTURE_ADDR",    // the demonstration's inbox
@@ -168,10 +168,10 @@ func envFiles(v any) []string {
 	return out
 }
 
-// TestAppYAMLDeclaresNoCapability checks that app.yaml declares no tenancy,
-// no tenant column, no shared baseline, no noticeboard events and no
-// resources. Each would change what the app requires at start-up: tenancy
-// refuses to start without GATEWAY_SENDS_TENANT=true and
+// TestAppYAMLDeclaresNoCapability checks that app.yaml declares no teams,
+// no team column, no shared baseline, no noticeboard events and no
+// resources. Each would change what the app requires at start-up: teams
+// refuses to start without GATEWAY_SENDS_TEAM=true and
 // GATEWAY_ASSERTION=enforce.
 func TestAppYAMLDeclaresNoCapability(t *testing.T) {
 	m, err := Manifest()
@@ -179,11 +179,11 @@ func TestAppYAMLDeclaresNoCapability(t *testing.T) {
 		t.Fatal(err)
 	}
 	if m.Tenancy != nil {
-		t.Error("app.yaml declares tenancy")
+		t.Error("app.yaml declares teams")
 	}
 	for _, r := range m.Records {
 		if r.Tenant != "" || r.Baseline {
-			t.Errorf("app.yaml: records %s names a tenant column or a baseline", r.Table)
+			t.Errorf("app.yaml: records %s names a team column or a baseline", r.Table)
 		}
 	}
 	if len(m.Events) != 0 {

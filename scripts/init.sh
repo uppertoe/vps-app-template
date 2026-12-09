@@ -197,7 +197,7 @@ fi
 # Files that belong to the template, not to an app.
 # testdata/ holds the template's own checks, except the development key set,
 # which the workspaces recipe's make run and CI's locked-down probe of an app
-# with workspaces read (docs/RECIPES.md, "Records kept apart for each
+# with teams read (docs/RECIPES.md, "Records kept apart for each
 # workspace").
 # A copy without testdata/, such as run-unsafe.sh's, has nothing to remove.
 if [[ -d testdata ]]; then

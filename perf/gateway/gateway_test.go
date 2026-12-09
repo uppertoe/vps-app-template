@@ -1,5 +1,5 @@
 // Package gateway stands in for the sign-in gateway during make perf, for
-// an app that keeps its records apart for each workspace (tenancy in
+// an app that keeps its records apart for each team (teams in
 // app.yaml). Such an app runs only in enforce and refuses any identity the
 // gateway has not signed, so k6 cannot reach it with bare identity headers.
 //
@@ -7,7 +7,7 @@
 // the app. It makes a throwaway signing key, writes the public half to
 // PERF_GATEWAY_KEYS for the app to load, and passes every request on to
 // PERF_GATEWAY_APP. A request that names a person in Remote-Email is signed
-// for the app named in app.yaml, in the workspace its Remote-Tenant names,
+// for the app named in app.yaml, in the team its Remote-Tenant names,
 // or tenant-a when it names none, as the gateway and Caddy do on a server.
 // Any assertion the request carried is replaced. A request that names
 // nobody goes on unsigned, as a visitor's does.
@@ -58,7 +58,7 @@ func standIn(signer *testkit.Signer, next http.Handler) http.Handler {
 			r.Header.Set(gateway.HeaderUser, email)
 		}
 		if r.Header.Get(gateway.HeaderTenant) == "" {
-			r.Header.Set(gateway.HeaderTenant, testkit.TenantA)
+			r.Header.Set(gateway.HeaderTenant, testkit.TeamA)
 		}
 		signer.Sign(r)
 		next.ServeHTTP(w, r)
@@ -96,7 +96,7 @@ func TestStandInHeaders(t *testing.T) {
 	if a := got.Get(gateway.HeaderAssertion); a == "" || a == "forged" {
 		t.Errorf("a named request was not signed afresh: %q", a)
 	}
-	if got.Get(gateway.HeaderUser) != "person1@example.org" || got.Get(gateway.HeaderTenant) != testkit.TenantA {
+	if got.Get(gateway.HeaderUser) != "person1@example.org" || got.Get(gateway.HeaderTenant) != testkit.TeamA {
 		t.Errorf("a named request reached the app as %q in %q", got.Get(gateway.HeaderUser), got.Get(gateway.HeaderTenant))
 	}
 }

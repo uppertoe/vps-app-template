@@ -159,7 +159,7 @@ fact k6_version "$want" run
 # the run never falls back to an empty database.
 if [ -n "$data" ]; then
   name="$(printf '%s' "$data" | tr 'KM' 'km')"
-  go run -tags perf ./cmd/seed -size "$data" -seed 1 -facts "$FACTS/run.facts" >"$OUT/seed.log" 2>&1 \
+  go run -tags perf,kitseed ./cmd/seed -size "$data" -seed 1 -facts "$FACTS/run.facts" >"$OUT/seed.log" 2>&1 \
     || inconclusive "The dataset DATA=$data could not be built; see $OUT/seed.log."
   cp "perf/data/$name-1.db" "$work/app.db" \
     || inconclusive "The dataset DATA=$data could not be copied for the run."

@@ -63,7 +63,7 @@ estate-fit:
 # DATA=<size>: SIZE=100, 10k, 100k or 1m, and SEED=1 by default.
 SEED ?= 1
 seed:
-	go run -tags perf ./cmd/seed -size "$(SIZE)" -seed "$(SEED)"
+	go run -tags perf,kitseed ./cmd/seed -size "$(SIZE)" -seed "$(SEED)"
 
 # Copy the brand pack that brand/brand.yaml names into brand/pack/, from the
 # release brand.yaml names, and check it against the brand pack contract.

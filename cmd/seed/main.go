@@ -3,7 +3,7 @@
 // Command seed builds a deterministic dataset for make perf (make seed;
 // docs/PERFORMANCE.md, "Seeded data"). It exists only in the perf build.
 //
-//	go run -tags perf ./cmd/seed -size 10k [-seed 1] [-dir perf/data] [-facts FILE]
+//	go run -tags perf,kitseed ./cmd/seed -size 10k [-seed 1] [-dir perf/data] [-facts FILE]
 //
 // It writes perf/data/<size>-<seed>.db and a sidecar <size>-<seed>.json
 // naming the plan, the method, the dataset's checksum and a hash of the
@@ -258,7 +258,7 @@ func build(ctx context.Context, dir, dbPath, sidePath, name string, plan seed.Pl
 // as is the context of a seeded person, who holds the user role, in the
 // seeded team when the app declares tenancy.
 func as(ctx context.Context, email string) context.Context {
-	return gateway.WithIdentity(ctx, gateway.Identity{Email: email, Roles: []string{"user"}, Team: team})
+	return seed.As(ctx, gateway.Identity{Email: email, Roles: []string{"user"}, Team: team})
 }
 
 // The notes: viaStore adds each note through the store, as the owner the plan names,

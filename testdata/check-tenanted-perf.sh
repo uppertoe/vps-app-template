@@ -33,7 +33,7 @@ grep -q 'team) VALUES' internal/store/notes.go || fail "could not store the team
 go build ./... || fail "the tenanted copy does not build"
 
 echo "make seed on the tenanted copy"
-go run -tags perf ./cmd/seed -size 100 -seed 1 -dir "$work/data" >"$work/seed.log" 2>&1 \
+go run -tags perf,kitseed ./cmd/seed -size 100 -seed 1 -dir "$work/data" >"$work/seed.log" 2>&1 \
   || { cat "$work/seed.log" >&2; fail "make seed failed on an app that declares teams"; }
 # The seeded notes sit in the team make perf signs for (tenant-a), so
 # the scenarios read them rather than an empty list.

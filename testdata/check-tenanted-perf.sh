@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # check-tenanted-perf.sh: make seed, TestQueryPlans and the perf contract
-# tests work on an app that declares tenancy, and the template's
+# tests work on an app that declares teams, and the template's
 # notes-specific tests skip, with their reason, on an app with no notes
 # record (Gas #57).
 #
 # It makes two copies of this checkout. The tenanted copy follows the
-# workspaces recipe for the starter's notes: tenancy in app.yaml, a tenant
-# column added by a migration, and the tenant stored from the Create grant.
+# teams recipe for the starter's notes: teams in app.yaml, a tenant
+# column added by a migration, and the team stored from the Create grant.
 # The second copy drops the notes record from app.yaml.
 # The make perf script itself is covered by perf/perftest/tenancy_test.go.
 set -euo pipefail
@@ -20,22 +20,22 @@ copy() { mkdir "$1"; (cd "$root" && git ls-files -z | xargs -0 tar -cf -) | tar 
 app="$work/tenanted"
 copy "$app"
 cd "$app"
-perl -0pi -e 's{\nrecords:\n}{\ntenancy:\n  label: Workspace\nrecords:\n}; s{(  - table: notes\n)}{$1    tenant: workspace\n}' app.yaml
-grep -q '^tenancy:' app.yaml && grep -q '^    tenant: workspace$' app.yaml || fail "could not declare tenancy in the copy's app.yaml"
+perl -0pi -e 's{\nrecords:\n}{\nteams:\n  label: Team\nrecords:\n}; s{(  - table: notes\n)}{$1    team: team\n}' app.yaml
+grep -q '^teams:' app.yaml && grep -q '^    team: team$' app.yaml || fail "could not declare teams in the copy's app.yaml"
 last="$(ls internal/store/migrations | sort | tail -1)"
 next="$(printf '%04d' $(( 10#${last%%_*} + 1 )))"
-cat >"internal/store/migrations/${next}_workspace.sql" <<'SQL'
-ALTER TABLE notes ADD COLUMN workspace TEXT;
-CREATE INDEX notes_workspace ON notes(workspace, id);
+cat >"internal/store/migrations/${next}_team.sql" <<'SQL'
+ALTER TABLE notes ADD COLUMN team TEXT;
+CREATE INDEX notes_team ON notes(team, id);
 SQL
-perl -0pi -e 's{(\tif _, err := g\.Owner\("notes"\); err != nil \{\n\t\treturn Note\{\}, err\n\t\})}{$1\n\ttenant, err := g.Tenant("notes")\n\tif err != nil {\n\t\treturn Note{}, err\n\t}}; s{INSERT INTO notes\(body, created_at\) VALUES \(\?, \?\) RETURNING id`, body, at\)}{INSERT INTO notes(body, created_at, workspace) VALUES (?, ?, ?) RETURNING id`, body, at, tenant)}' internal/store/notes.go
-grep -q 'workspace) VALUES' internal/store/notes.go || fail "could not store the tenant in the copy's AddNote"
+perl -0pi -e 's{(\tif _, err := g\.Owner\("notes"\); err != nil \{\n\t\treturn Note\{\}, err\n\t\})}{$1\n\tteam, err := g.Team("notes")\n\tif err != nil {\n\t\treturn Note{}, err\n\t}}; s{INSERT INTO notes\(body, created_at\) VALUES \(\?, \?\) RETURNING id`, body, at\)}{INSERT INTO notes(body, created_at, team) VALUES (?, ?, ?) RETURNING id`, body, at, team)}' internal/store/notes.go
+grep -q 'team) VALUES' internal/store/notes.go || fail "could not store the team in the copy's AddNote"
 go build ./... || fail "the tenanted copy does not build"
 
 echo "make seed on the tenanted copy"
 go run -tags perf ./cmd/seed -size 100 -seed 1 -dir "$work/data" >"$work/seed.log" 2>&1 \
-  || { cat "$work/seed.log" >&2; fail "make seed failed on an app that declares tenancy"; }
-# The seeded notes sit in the workspace make perf signs for (tenant-a), so
+  || { cat "$work/seed.log" >&2; fail "make seed failed on an app that declares teams"; }
+# The seeded notes sit in the team make perf signs for (tenant-a), so
 # the scenarios read them rather than an empty list.
 cat >"$work/count.go" <<'GO'
 package main
@@ -54,7 +54,7 @@ func main() {
 		os.Exit(1)
 	}
 	var all, a int
-	if err := db.QueryRow(`SELECT count(*), count(CASE WHEN workspace = 'tenant-a' THEN 1 END) FROM notes`).Scan(&all, &a); err != nil {
+	if err := db.QueryRow(`SELECT count(*), count(CASE WHEN team = 'tenant-a' THEN 1 END) FROM notes`).Scan(&all, &a); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
@@ -65,17 +65,17 @@ mkdir -p cmd/zz-count && cp "$work/count.go" cmd/zz-count/main.go
 read -r all ina < <(go run ./cmd/zz-count "$work/data/100-1.db")
 rm -rf cmd/zz-count
 [[ "$all" == 100 ]] || fail "make seed wrote $all notes, not 100"
-[[ "$ina" == 100 ]] || fail "make seed put $ina of 100 notes in tenant-a, the workspace make perf signs for"
+[[ "$ina" == 100 ]] || fail "make seed put $ina of 100 notes in tenant-a, the team make perf signs for"
 
 echo "TestQueryPlans on the tenanted copy"
 PERF_HARNESS=1 go test -tags kittest -count=1 -run '^TestQueryPlans$' ./internal/web >"$work/plans.log" 2>&1 \
-  || { tail -40 "$work/plans.log" >&2; fail "TestQueryPlans failed on an app that declares tenancy"; }
+  || { tail -40 "$work/plans.log" >&2; fail "TestQueryPlans failed on an app that declares teams"; }
 grep -q -- '--- SKIP' "$work/plans.log" && fail "TestQueryPlans skipped on an app with notes"
 
 echo "The perf contract tests on the tenanted copy"
 git init -q && git add -A && git -c user.name=check -c user.email=check@example.invalid -c commit.gpgsign=false commit -q -m tenanted
 PERF_HARNESS=1 go test -tags kittest -count=1 ./perf/... >"$work/perf.log" 2>&1 \
-  || { grep -E -- '--- FAIL|FAIL|Error' "$work/perf.log" | head -40 >&2; fail "the perf contract tests failed on an app that declares tenancy"; }
+  || { grep -E -- '--- FAIL|FAIL|Error' "$work/perf.log" | head -40 >&2; fail "the perf contract tests failed on an app that declares teams"; }
 
 # --- A copy with no notes record.
 cd "$root"

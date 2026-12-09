@@ -60,17 +60,17 @@ if docker info >/dev/null 2>&1; then
   rm -f "$bin"
 
   step "Run the image locked down and probe it"
-  # An app that declares tenancy starts only with the gateway's tenant
+  # An app that declares teams starts only with the gateway's team
   # setting, in enforce, and with a key set to load: the development key
   # set, whose private half was never kept, so nothing can sign for it.
   tenancy=()
-  if grep -q '^tenancy:' app.yaml; then
+  if grep -q '^teams:' app.yaml; then
     keys=testdata/dev-signing-keys.pub
     if [[ ! -f "$keys" ]]; then
-      echo "app.yaml declares tenancy, so the app starts only with a key set, and $keys is missing. Restore it from the template (uppertoe/vps-app-template, testdata/dev-signing-keys.pub)." >&2
+      echo "app.yaml declares teams, so the app starts only with a key set, and $keys is missing. Restore it from the template (uppertoe/vps-app-template, testdata/dev-signing-keys.pub)." >&2
       exit 1
     fi
-    tenancy=(-e GATEWAY_SENDS_TENANT=true -e GATEWAY_ASSERTION=enforce
+    tenancy=(-e GATEWAY_SENDS_TEAM=true -e GATEWAY_ASSERTION=enforce
       -e GATEWAY_SIGNING_KEYS_FILE=/etc/vps-auth/signing-keys.pub
       -v "$PWD/$keys:/etc/vps-auth/signing-keys.pub:ro")
   fi
@@ -97,8 +97,8 @@ if docker info >/dev/null 2>&1; then
   step "Access rules through the real gateway (kitgate)"
   go run "$KIT/cmd/kitgate@$KIT_VERSION" -image app:ci
 
-  if grep -q '^tenancy:' app.yaml; then
-    skip "the standalone profile (app.yaml declares workspaces, which need Interlock; Authelia signs no workspace)"
+  if grep -q '^teams:' app.yaml; then
+    skip "the standalone profile (app.yaml declares teams, which need Interlock; Authelia signs no team)"
   else
     step "The standalone profile, behind Caddy and Authelia without the platform"
     scripts/standalone-check.sh app:ci

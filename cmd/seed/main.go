@@ -12,8 +12,8 @@
 // through the store, as people add them; above that they are written in
 // bulk and a sample is read back through the store.
 //
-// For an app that keeps its records apart for each workspace (tenancy in
-// app.yaml), every seeded person acts in the workspace seedTenant, which is
+// For an app that keeps its records apart for each team (teams in
+// app.yaml), every seeded person acts in the team seedTeam, which is
 // the one make perf's stand-in for the gateway signs, and the command gives
 // itself the settings the store needs to open.
 //
@@ -53,12 +53,12 @@ const schema = "backbar.dataset/1"
 // bodyWords is the number of words in each seeded note.
 const bodyWords = 12
 
-// seedTenant is the workspace every seeded person acts in, for an app that
-// declares tenancy: make perf's stand-in for the gateway signs the same one.
-const seedTenant = "tenant-a"
+// seedTeam is the team every seeded person acts in, for an app that
+// declares teams: make perf's stand-in for the gateway signs the same one.
+const seedTeam = "tenant-a"
 
-// tenant is seedTenant for an app that declares tenancy, and "" otherwise.
-var tenant string
+// team is seedTeam for an app that declares teams, and "" otherwise.
+var team string
 
 // verifySample is the number of bulk notes read back through the store.
 const verifySample = 50
@@ -86,11 +86,11 @@ func main() {
 		os.Exit(1)
 	}
 	if m.Tenancy != nil {
-		// The store of an app that declares tenancy opens only with the
+		// The store of an app that declares teams opens only with the
 		// settings a server gives it. The dataset is built offline, so the
 		// command sets them for itself.
-		tenant = seedTenant
-		os.Setenv("GATEWAY_SENDS_TENANT", "true")
+		team = seedTeam
+		os.Setenv("GATEWAY_SENDS_TEAM", "true")
 		os.Setenv("GATEWAY_ASSERTION", "enforce")
 	}
 	if err := run(context.Background(), *size, *seedN, *dir, *facts); err != nil {
@@ -256,9 +256,9 @@ func build(ctx context.Context, dir, dbPath, sidePath, name string, plan seed.Pl
 }
 
 // as is the context of a seeded person, who holds the user role, in the
-// seeded workspace when the app declares tenancy.
+// seeded team when the app declares tenancy.
 func as(ctx context.Context, email string) context.Context {
-	return gateway.WithIdentity(ctx, gateway.Identity{Email: email, Roles: []string{"user"}, Tenant: tenant})
+	return gateway.WithIdentity(ctx, gateway.Identity{Email: email, Roles: []string{"user"}, Team: team})
 }
 
 // The notes: viaStore adds each note through the store, as the owner the plan names,
@@ -300,21 +300,21 @@ func bulk(ctx context.Context, path string, plan seed.Plan) error {
 		return err
 	}
 	cols := []string{"body", "created_at"}
-	// A notes table kept apart for each workspace holds its rows in the
-	// seeded workspace, as the store would store them.
-	tenantCol := ""
+	// A notes table kept apart for each team holds its rows in the
+	// seeded team, as the store would store them.
+	teamCol := ""
 	if m, err := app.Manifest(); err == nil {
 		if rec, ok := m.RecordFor("notes"); ok {
-			tenantCol = rec.Tenant
+			teamCol = rec.Team
 		}
 	}
-	if tenantCol != "" {
-		cols = append(cols, tenantCol)
+	if teamCol != "" {
+		cols = append(cols, teamCol)
 	}
 	err = seed.Bulk(ctx, db, plan, "notes", cols, func(i int) []any {
 		row := []any{plan.Text(i, bodyWords), plan.Time(i).UTC().Format(time.RFC3339Nano)}
-		if tenantCol != "" {
-			row = append(row, tenant)
+		if teamCol != "" {
+			row = append(row, team)
 		}
 		return row
 	})

@@ -39,8 +39,8 @@ func main() {
 		// The address and the gateway settings the app was started with,
 		// so a test can see where k6 was pointed and what the app was told.
 		_ = os.WriteFile(filepath.Join(dir, "server.addr"), []byte(os.Getenv("LISTEN_ADDR")), 0o644)
-		_ = os.WriteFile(filepath.Join(dir, "server.env"), []byte(fmt.Sprintf("GATEWAY_SENDS_TENANT=%s\nGATEWAY_ASSERTION=%s\nGATEWAY_SIGNING_KEYS_FILE=%s\n",
-			os.Getenv("GATEWAY_SENDS_TENANT"), os.Getenv("GATEWAY_ASSERTION"), os.Getenv("GATEWAY_SIGNING_KEYS_FILE"))), 0o644)
+		_ = os.WriteFile(filepath.Join(dir, "server.env"), []byte(fmt.Sprintf("GATEWAY_SENDS_TEAM=%s\nGATEWAY_ASSERTION=%s\nGATEWAY_SIGNING_KEYS_FILE=%s\n",
+			os.Getenv("GATEWAY_SENDS_TEAM"), os.Getenv("GATEWAY_ASSERTION"), os.Getenv("GATEWAY_SIGNING_KEYS_FILE"))), 0o644)
 		if b, err := os.ReadFile(os.Getenv("SQLITE_PATH")); err == nil {
 			_ = os.WriteFile(filepath.Join(dir, "app-at-start.db"), b, 0o644)
 		}

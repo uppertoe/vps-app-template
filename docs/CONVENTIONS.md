@@ -76,7 +76,7 @@ the app running.
   the `Remote-*` headers set, as `web_test.go` does. Test each route as
   someone who should be admitted and as someone who should not.
 - `cmd/server/twoinstance_test.go` starts the app twice on one data
-  directory, as a deploy does. `go test -short` skips it.
+  directory, as a deploy does. `go test -tags kittest -short` skips it.
 - `e2e/browser_check.py` opens every page in a real browser and fails on
   anything the CSP blocks. Add each new page to its `PAGES` list.
 - A `scan:` comment marks a query that must read the whole table, and its

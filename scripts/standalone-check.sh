@@ -111,6 +111,11 @@ users:
     groups: [visitors]
 EOF
 
+# The non-root services need to read these bind mounts even under a
+# restrictive umask. The fixtures stay inside the private work directory.
+chmod 0644 "$s/Caddyfile" "$work/deploy/apps/$NAME/$NAME.caddy" \
+  "$s/authelia/configuration.yml" "$s/authelia/users.yml"
+
 # Every container carries the platform's hardening, and every image but the
 # app's is pinned by digest.
 compose config --format json | python3 -c '

@@ -10,7 +10,7 @@ jobs:
   ci:
     # The platform's checks, container probe and image publishing. Renovate
     # proposes updates to this pin; a person merges them.
-    uses: uppertoe/vps-app-kit/.github/workflows/app-ci.yml@f0c55c81ec6b068ac319e8fd2a967ca38e84c0c9 # v0.28.0
+    uses: uppertoe/vps-app-kit/.github/workflows/app-ci.yml@4b9f0e5ad3591cd68e68575712697f358d80a1e8 # v0.29.0
     permissions:
       contents: read
       packages: write

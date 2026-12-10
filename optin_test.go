@@ -36,7 +36,8 @@ var offByDefault = []string{
 	"BUILT_URL",           // the "How this was built" page
 }
 
-// Circuit still accepts these earlier setting names.
+// Circuit refuses nonempty values for these retired settings. Keep them out
+// of the starter bundle.
 var legacyCapabilitySettings = map[string]string{
 	"GATEWAY_SENDS_TEAM": "GATEWAY_SENDS_TENANT",
 	"KIT_TEAM_TOKEN":     "KIT_TENANT_TOKEN",

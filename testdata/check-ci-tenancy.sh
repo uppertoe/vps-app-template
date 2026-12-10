@@ -15,6 +15,7 @@ work="$(mktemp -d)"
 trap 'chmod -R u+w "$work" 2>/dev/null; rm -rf "$work"' EXIT
 fail() { echo "check-ci-tenancy: $*" >&2; exit 1; }
 
+unset CI_SMOKE_HTTP_PORT
 fakes="$work/bin"
 mkdir -p "$fakes"
 cat >"$fakes/go" <<'SH'
@@ -48,6 +49,7 @@ SH
 cat >"$fakes/curl" <<'SH'
 #!/bin/sh
 for a in "$@"; do last="$a"; done
+printf '%s\n' "$last" >> "$FAKE_DIR/curl.log"
 case "$last" in */dev/identity) printf 404 ;; *) printf 401 ;; esac
 SH
 printf '#!/bin/sh\nexit 0\n' >"$fakes/sleep"
@@ -78,10 +80,18 @@ envval() { # envval <args file> <NAME>
   awk -v n="$2" 'p {split($0, kv, "="); if (kv[1] == n) {sub(/^[^=]*=/, ""); print; exit}; p=0} $0 == "-e" || $0 == "--env" {p=1} index($0, "--env=" n "=") == 1 {sub(/^--env=[^=]*=/, ""); print; exit}' "$1"
 }
 
+assert_probe_port() {
+  local dir=$1 port=$2
+  [[ "$(arg_after "$dir/fake/run.args" -p)" == "127.0.0.1:$port:8080" ]] || fail "wrong probe port mapping"
+  printf 'http://127.0.0.1:%s/dev/identity\nhttp://127.0.0.1:%s/notes\n' "$port" "$port" > "$dir/want.urls"
+  cmp "$dir/want.urls" "$dir/fake/curl.log" || fail "probe URLs do not match the published port"
+}
+
 # --- A tenanted app with the dev key set.
 runci tenanted teams 1
 d="$work/tenanted"
 [[ "$(cat "$d/code")" == 0 ]] || { tail -30 "$d/out" >&2; fail "ci.sh failed on a tenanted app with the dev key set"; }
+assert_probe_port "$d" 18080
 args="$d/fake/run.args"
 [[ -f "$args" ]] || fail "the locked-down probe never started the image"
 [[ "$(envval "$args" GATEWAY_SENDS_TEAM)" == true ]] || fail "the probe did not pass GATEWAY_SENDS_TEAM=true: $(tr '\n' ' ' <"$args")"
@@ -108,9 +118,10 @@ grep -q 'dev-signing-keys.pub' "$d/out" || { tail -20 "$d/out" >&2; fail "the fa
 [[ ! -f "$d/fake/run.args" ]] || fail "the probe started the image before checking the key set"
 
 # --- An app without tenancy.
-runci plain none 0
+CI_SMOKE_HTTP_PORT=0043210 runci plain none 0
 d="$work/plain"
 [[ "$(cat "$d/code")" == 0 ]] || { tail -30 "$d/out" >&2; fail "ci.sh failed on an app without teams and without testdata/"; }
+assert_probe_port "$d" 43210
 args="$d/fake/run.args"
 for k in GATEWAY_SENDS_TEAM GATEWAY_ASSERTION GATEWAY_SIGNING_KEYS_FILE; do
   [[ -z "$(envval "$args" "$k")" ]] || fail "an app without teams was given $k"
@@ -124,5 +135,15 @@ d="$work/legacy"
 [[ "$(cat "$d/code")" == 0 ]] || { tail -30 "$d/out" >&2; fail "ci.sh failed on an app declaring legacy tenancy"; }
 [[ "$(envval "$d/fake/run.args" GATEWAY_SENDS_TEAM)" == true ]] || fail "the probe missed the legacy tenancy declaration"
 grep -q '^skipped: the standalone profile (app.yaml declares teams' "$d/out" || fail "ci.sh did not skip standalone for the legacy tenancy declaration"
+
+# Invalid input stops before the Go tool, make or Docker can write or clean up.
+mkdir "$work/invalid"
+for value in '' 0 65536 -1 1e2 '80:80' 999999999999999999; do
+  if (cd "$d/app" && CI_SMOKE_HTTP_PORT="$value" PATH="$fakes:$PATH" FAKE_DIR="$work/invalid" scripts/ci.sh) > "$work/invalid.out" 2>&1; then
+    fail "ci.sh accepted an invalid smoke port"
+  fi
+  grep -q 'CI_SMOKE_HTTP_PORT must be a decimal port' "$work/invalid.out" || fail "missing port diagnostic"
+  [[ -z "$(ls -A "$work/invalid")" ]] || fail "ci.sh ran tools before validating the port"
+done
 
 echo "check-ci-tenancy: ok"

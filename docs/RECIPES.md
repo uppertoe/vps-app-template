@@ -2894,6 +2894,17 @@ tables that hold each workspace's records. For a separate SQLite file per
 team, set `storage: files` under `teams:` and start the app through
 `ownership.NewWithStore`. Follow [Where each team's records live](https://github.com/uppertoe/vps-app-kit#where-each-teams-records-live).
 
+The starter's `OpenWith` wrapper records queries in its single row store.
+When switching to `storage: files`, have the app's ordinary store opener open
+the shared database once with `sqlitex.Open` and pass it to
+`ownership.NewWithStore`. Move the plan instrumentation into a test built with
+`-tags kittest`. Open an isolated store through that opener and seed the fixture
+teams. Pass its ownership policy and the fixture identities to
+`testkit.ObserveQueries(t, policy, fixtureTeams, testkit.PlanOptions{}, run)`.
+Have `run` exercise the signed requests and finish their work before returning.
+Check the returned error, execution counts and plan findings for the app and
+each requested team. Circuit has a [worked team-file test](https://github.com/uppertoe/vps-app-kit/blob/v0.30.0/testkit/filesexample/observation_test.go).
+
 Declare teams in `app.yaml`, and name a team column on every table that
 holds a workspace's records:
 

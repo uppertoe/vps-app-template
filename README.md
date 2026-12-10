@@ -116,7 +116,7 @@ improvements to the template do not reach an existing app.
 | Command | Does |
 |---|---|
 | `make run` | Runs the app locally with the dev sign-in stand-in |
-| `make test` | Vets and tests the code |
+| `make test` | Vets and tests the code, with `go test -tags kittest ./...` |
 | `make lint` | Runs formatting, staticcheck, govulncheck and the platform's checks |
 | `make ci` | Runs everything CI runs: lint, the race tests and `make check-generated`, then gitleaks, the image, the locked-down probe, kitgate and the standalone profile when Docker is running, and kitmutate; it lists anything it skipped |
 | `make doctor` | Checks that this computer has the tools the project pins in `mise.toml`, and Docker, says how to fix anything missing, and writes `doctor.json` |

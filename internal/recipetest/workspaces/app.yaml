@@ -8,12 +8,12 @@ data_class: personal
 roles:
   - name: admin
     label: Administrator
-tenancy:
+teams:
   label: Workspace
 records:
   - table: enquiries
     label: Enquiries
     owner: author_email
-    tenant: workspace
+    team: workspace
     read: managed:admin
     change: managed:admin

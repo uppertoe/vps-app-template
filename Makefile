@@ -17,7 +17,7 @@ run:
 
 test:
 	go vet ./...
-	go test ./...
+	go test -tags kittest ./...
 
 # The same checks CI runs, so that a push which passes here passes there:
 # formatting, staticcheck, known vulnerabilities, and the platform's checks
@@ -63,7 +63,7 @@ estate-fit:
 # DATA=<size>: SIZE=100, 10k, 100k or 1m, and SEED=1 by default.
 SEED ?= 1
 seed:
-	go run -tags perf ./cmd/seed -size "$(SIZE)" -seed "$(SEED)"
+	go run -tags perf,kitseed ./cmd/seed -size "$(SIZE)" -seed "$(SEED)"
 
 # Copy the brand pack that brand/brand.yaml names into brand/pack/, from the
 # release brand.yaml names, and check it against the brand pack contract.
@@ -72,7 +72,7 @@ seed:
 pack:
 	@ref="$$(go run ./brand/fetch ref)" || exit 1; \
 	if [ -z "$$ref" ]; then go run ./brand/fetch copy < /dev/null; exit $$?; fi; \
-	(cd "$${TMPDIR:-/tmp}" && GOFLAGS=-mod=mod go mod download -json "$$ref") | go run ./brand/fetch copy
+	GOTOOLCHAIN=$$(go env GOVERSION) GOWORK=off go -C "$${TMPDIR:-/tmp}" mod download -json "$$ref" | go run ./brand/fetch copy
 
 # Regenerate the files built from the code, the manifest and the palette or
 # pack in brand/brand.yaml. Commit the result; CI fails if these files differ from a

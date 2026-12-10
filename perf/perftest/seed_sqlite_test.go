@@ -449,7 +449,7 @@ func buildServer(t *testing.T, tags string) string {
 	return out
 }
 
-// tenancyEnv is the settings an app that declares tenancy needs to start,
+// tenancyEnv is the settings an app that declares teams needs to start,
 // with the development key set (testdata/dev-signing-keys.pub), and none
 // for an app without tenancy. These tests send no signed-in request, so no
 // key ever signs anything.
@@ -457,14 +457,14 @@ func tenancyEnv(t *testing.T) []string {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join(repoRoot, "app.yaml"))
 	must(t, err)
-	if !regexp.MustCompile(`(?m)^tenancy:`).Match(b) {
+	if !declaresTenancy(string(b)) {
 		return nil
 	}
 	keys := filepath.Join(repoRoot, "testdata/dev-signing-keys.pub")
 	if _, err := os.Stat(keys); err != nil {
-		t.Fatalf("app.yaml declares tenancy, so the app starts only with a key set, and testdata/dev-signing-keys.pub is missing; restore it from the template: %v", err)
+		t.Fatalf("app.yaml declares teams, so the app starts only with a key set, and testdata/dev-signing-keys.pub is missing; restore it from the template: %v", err)
 	}
-	return []string{"GATEWAY_SENDS_TENANT=true", "GATEWAY_ASSERTION=enforce", "GATEWAY_SIGNING_KEYS_FILE=" + keys}
+	return []string{"GATEWAY_SENDS_TEAM=true", "GATEWAY_ASSERTION=enforce", "GATEWAY_SIGNING_KEYS_FILE=" + keys}
 }
 
 // starterNotes skips a test of make seed's starter dataset once the app

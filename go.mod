@@ -5,7 +5,7 @@ go 1.26.0
 toolchain go1.27.4
 
 require (
-	github.com/uppertoe/vps-app-kit v0.28.0
+	github.com/uppertoe/vps-app-kit v0.29.1
 	github.com/uppertoe/vps-site-brands v0.3.1
 	gopkg.in/yaml.v3 v3.0.1
 )
@@ -22,5 +22,5 @@ require (
 	modernc.org/libc v1.80.1 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.12.1 // indirect
-	modernc.org/sqlite v1.63.0 // indirect
+	modernc.org/sqlite v1.64.0 // indirect
 )

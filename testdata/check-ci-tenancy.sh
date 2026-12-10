@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # check-ci-tenancy.sh: make ci (scripts/ci.sh) on an app that declares
-# tenancy (Gas #59). The locked-down probe starts the image with
-# GATEWAY_SENDS_TENANT=true, GATEWAY_ASSERTION=enforce and
+# teams (Gas #59). The locked-down probe starts the image with
+# GATEWAY_SENDS_TEAM=true, GATEWAY_ASSERTION=enforce and
 # GATEWAY_SIGNING_KEYS_FILE naming the dev key set, which it mounts; without
 # testdata/dev-signing-keys.pub it fails, naming the file, before starting
 # the image; and kitgate runs on the image CI built, with the app's own
-# matrix. An app without tenancy runs exactly as before.
+# matrix. An app without teams runs exactly as before.
 #
 # ci.sh runs in copies of this checkout with stand-ins for go, make, docker
 # and curl, which record what they are asked to do and succeed.
@@ -53,15 +53,18 @@ SH
 printf '#!/bin/sh\nexit 0\n' >"$fakes/sleep"
 chmod +x "$fakes"/*
 
-# runci <name> <tenanted 0|1> <keys 0|1>: a copy, ci.sh, and its logs in
+# runci <name> <teams|tenancy|none> <keys 0|1>: a copy, ci.sh, and its logs in
 # $work/<name>.
 runci() {
-  local name=$1 tenanted=$2 keys=$3 app="$work/$1/app"
+  local name=$1 declaration=$2 keys=$3 app="$work/$1/app"
   mkdir -p "$work/$name/fake" "$app"
   (cd "$root" && git ls-files -z | xargs -0 tar -cf -) | tar -xf - -C "$app"
-  if [[ $tenanted == 1 ]]; then
-    perl -0pi -e 's{\nrecords:\n}{\ntenancy:\n  label: Workspace\nrecords:\n}; s{(  - table: notes\n)}{$1    tenant: workspace\n}' "$app/app.yaml"
-    grep -q '^tenancy:' "$app/app.yaml" || fail "could not declare tenancy in the copy"
+  case "$declaration" in
+    teams) perl -0pi -e 's{\nrecords:\n}{\nteams:\n  label: Team\nrecords:\n}; s{(  - table: notes\n)}{$1    team: team\n}' "$app/app.yaml" ;;
+    tenancy) perl -0pi -e 's{\nrecords:\n}{\ntenancy:\n  label: Team\nrecords:\n}; s{(  - table: notes\n)}{$1    tenant: team\n}' "$app/app.yaml" ;;
+  esac
+  if [[ $declaration != none ]]; then
+    grep -q "^$declaration:" "$app/app.yaml" || fail "could not declare teams in the copy"
   fi
   [[ $keys == 1 ]] || rm -f "$app/testdata/dev-signing-keys.pub"
   printf '#!/bin/sh\nexit 0\n' >"$app/scripts/standalone-check.sh"
@@ -76,12 +79,12 @@ envval() { # envval <args file> <NAME>
 }
 
 # --- A tenanted app with the dev key set.
-runci tenanted 1 1
+runci tenanted teams 1
 d="$work/tenanted"
 [[ "$(cat "$d/code")" == 0 ]] || { tail -30 "$d/out" >&2; fail "ci.sh failed on a tenanted app with the dev key set"; }
 args="$d/fake/run.args"
 [[ -f "$args" ]] || fail "the locked-down probe never started the image"
-[[ "$(envval "$args" GATEWAY_SENDS_TENANT)" == true ]] || fail "the probe did not pass GATEWAY_SENDS_TENANT=true: $(tr '\n' ' ' <"$args")"
+[[ "$(envval "$args" GATEWAY_SENDS_TEAM)" == true ]] || fail "the probe did not pass GATEWAY_SENDS_TEAM=true: $(tr '\n' ' ' <"$args")"
 [[ "$(envval "$args" GATEWAY_ASSERTION)" == enforce ]] || fail "the probe did not pass GATEWAY_ASSERTION=enforce: $(tr '\n' ' ' <"$args")"
 keys="$(envval "$args" GATEWAY_SIGNING_KEYS_FILE)"
 mount="$(grep -E 'dev-signing-keys\.pub' "$args" | head -1 || true)"
@@ -93,26 +96,33 @@ esac
 grep -E 'cmd/kitgate@' "$d/fake/go.log" >"$d/kitgate" || fail "kitgate did not run on a tenanted app"
 grep -q -- '-image app:ci' "$d/kitgate" || fail "kitgate did not run on the image CI built: $(cat "$d/kitgate")"
 grep -q -- '-matrix' "$d/kitgate" && fail "kitgate was given a matrix other than the app's own: $(cat "$d/kitgate")"
-grep -q '^skipped: the standalone profile (app.yaml declares workspaces' "$d/out" || fail "ci.sh did not skip the standalone profile, with its reason, for an app with workspaces"
+grep -q '^skipped: the standalone profile (app.yaml declares teams' "$d/out" || fail "ci.sh did not skip the standalone profile, with its reason, for an app with teams"
 [[ "$(grep -c '^build ' "$d/fake/docker.log")" == 1 ]] || fail "ci.sh built more than one image for a tenanted app:
 $(grep '^build ' "$d/fake/docker.log")"
 
 # --- A tenanted app without the dev key set.
-runci nokeys 1 0
+runci nokeys teams 0
 d="$work/nokeys"
 [[ "$(cat "$d/code")" != 0 ]] || fail "ci.sh passed a tenanted app with no testdata/dev-signing-keys.pub"
 grep -q 'dev-signing-keys.pub' "$d/out" || { tail -20 "$d/out" >&2; fail "the failure does not name testdata/dev-signing-keys.pub"; }
 [[ ! -f "$d/fake/run.args" ]] || fail "the probe started the image before checking the key set"
 
 # --- An app without tenancy.
-runci plain 0 0
+runci plain none 0
 d="$work/plain"
-[[ "$(cat "$d/code")" == 0 ]] || { tail -30 "$d/out" >&2; fail "ci.sh failed on an app without tenancy and without testdata/"; }
+[[ "$(cat "$d/code")" == 0 ]] || { tail -30 "$d/out" >&2; fail "ci.sh failed on an app without teams and without testdata/"; }
 args="$d/fake/run.args"
-for k in GATEWAY_SENDS_TENANT GATEWAY_ASSERTION GATEWAY_SIGNING_KEYS_FILE; do
-  [[ -z "$(envval "$args" "$k")" ]] || fail "an app without tenancy was given $k"
+for k in GATEWAY_SENDS_TEAM GATEWAY_ASSERTION GATEWAY_SIGNING_KEYS_FILE; do
+  [[ -z "$(envval "$args" "$k")" ]] || fail "an app without teams was given $k"
 done
-grep -q 'signing-keys' "$args" && fail "an app without tenancy had a key set mounted"
-grep -E 'cmd/kitgate@' "$d/fake/go.log" | grep -q -- '-image app:ci' || fail "kitgate did not run on an app without tenancy"
+grep -q 'signing-keys' "$args" && fail "an app without teams had a key set mounted"
+grep -E 'cmd/kitgate@' "$d/fake/go.log" | grep -q -- '-image app:ci' || fail "kitgate did not run on an app without teams"
+
+# The preceding template taught the old declaration spelling.
+runci legacy tenancy 1
+d="$work/legacy"
+[[ "$(cat "$d/code")" == 0 ]] || { tail -30 "$d/out" >&2; fail "ci.sh failed on an app declaring legacy tenancy"; }
+[[ "$(envval "$d/fake/run.args" GATEWAY_SENDS_TEAM)" == true ]] || fail "the probe missed the legacy tenancy declaration"
+grep -q '^skipped: the standalone profile (app.yaml declares teams' "$d/out" || fail "ci.sh did not skip standalone for the legacy tenancy declaration"
 
 echo "check-ci-tenancy: ok"

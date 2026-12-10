@@ -7,7 +7,7 @@
 #   scripts/standalone-check.sh [image]     default image: app:ci
 #
 # It exits 0 when every check passes, 1 when one fails, and 2 when it skips
-# an app with workspaces, which this profile cannot run.
+# an app with teams, which this profile cannot run.
 #
 # KEEP=1 leaves the stack and its files in place afterwards, and prints
 # where they are.
@@ -35,12 +35,12 @@ PROJECT="standalone-check-$$"
 fail() { echo "standalone-check: FAIL: $*" >&2; exit 1; }
 pass() { echo "standalone-check: ok: $*"; }
 
-# An app with workspaces (tenancy in app.yaml) starts only when the gateway
-# signs each person's workspace, and Authelia signs nothing, so this profile
+# An app with teams (teams in app.yaml) starts only when the gateway
+# signs each person's team, and Authelia signs nothing, so this profile
 # cannot run it. The check says so and exits 2, as make perf does for a
 # skip, so the skip never reads as a pass.
-if grep -q '^tenancy:' app.yaml; then
-  echo "standalone-check: skipped: app.yaml declares workspaces (tenancy), and an app with workspaces needs Interlock, which signs the workspace each person works in. Authelia signs no workspace, so the standalone profile cannot run this app; docs/STANDALONE.md explains."
+if grep -qE '^(teams|tenancy):' app.yaml; then
+  echo "standalone-check: skipped: app.yaml declares teams, which need Interlock to sign the team each person works in. The standalone profile cannot run this app; see docs/STANDALONE.md."
   exit 2
 fi
 
@@ -110,6 +110,11 @@ users:
     password: "$hash"
     groups: [visitors]
 EOF
+
+# The non-root services need to read these bind mounts even under a
+# restrictive umask. The fixtures stay inside the private work directory.
+chmod 0644 "$s/Caddyfile" "$work/deploy/apps/$NAME/$NAME.caddy" \
+  "$s/authelia/configuration.yml" "$s/authelia/users.yml"
 
 # Every container carries the platform's hardening, and every image but the
 # app's is pinned by digest.

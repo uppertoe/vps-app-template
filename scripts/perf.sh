@@ -7,11 +7,11 @@
 #   make perf                      every scenario
 #   make perf SCENARIO=browse      one scenario
 #
-# An app that keeps its records apart for each workspace (tenancy in
+# An app that keeps its records apart for each team (teams in
 # app.yaml) accepts only identities the gateway has signed. For such an app
 # k6 reaches it through perf/gateway, a stand-in for the gateway on PERF_PORT
-# that signs each request in the workspace tenant-a, and the app itself
-# listens on a port of its own. An app without tenancy runs as before, with
+# that signs each request in the team tenant-a, and the app itself
+# listens on a port of its own. An app without teams runs as before, with
 # k6 setting the identity headers itself.
 #
 # The script exits 0 for pass, 1 for fail, 2 for skipped and 3 for
@@ -29,7 +29,7 @@ BASE="http://127.0.0.1:${PORT}"
 if [ "$PORT" -gt 55535 ]; then APP_PORT=$((PORT - 10000)); else APP_PORT=$((PORT + 10000)); fi
 APP_PORT="${PERF_APP_PORT:-$APP_PORT}"
 tenancy=""
-grep -q '^tenancy:' app.yaml 2>/dev/null && tenancy=1
+grep -qE '^(teams|tenancy):' app.yaml 2>/dev/null && tenancy=1
 OUT=perf/out
 FACTS="$OUT/facts"
 RESULT="$OUT/result.json"
@@ -159,7 +159,7 @@ fact k6_version "$want" run
 # the run never falls back to an empty database.
 if [ -n "$data" ]; then
   name="$(printf '%s' "$data" | tr 'KM' 'km')"
-  go run -tags perf ./cmd/seed -size "$data" -seed 1 -facts "$FACTS/run.facts" >"$OUT/seed.log" 2>&1 \
+  go run -tags perf,kitseed ./cmd/seed -size "$data" -seed 1 -facts "$FACTS/run.facts" >"$OUT/seed.log" 2>&1 \
     || inconclusive "The dataset DATA=$data could not be built; see $OUT/seed.log."
   cp "perf/data/$name-1.db" "$work/app.db" \
     || inconclusive "The dataset DATA=$data could not be copied for the run."
@@ -183,7 +183,7 @@ if [ -n "$tenancy" ]; then
   done
   [ -s "$work/signing-keys.pub" ] || inconclusive "The stand-in for the gateway did not start; see $OUT/gateway.log."
   listen="127.0.0.1:${APP_PORT}"
-  tenancy_env=(GATEWAY_SENDS_TENANT=true GATEWAY_ASSERTION=enforce GATEWAY_SIGNING_KEYS_FILE="$work/signing-keys.pub")
+  tenancy_env=(GATEWAY_SENDS_TEAM=true GATEWAY_ASSERTION=enforce GATEWAY_SIGNING_KEYS_FILE="$work/signing-keys.pub")
 fi
 
 env ${tenancy_env[@]+"${tenancy_env[@]}"} \

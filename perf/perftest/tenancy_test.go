@@ -1,10 +1,10 @@
 package perftest
 
-// Reviewer's tests for make perf on an app that declares tenancy (Gas #57),
-// written from the design before the build. An app with tenancy refuses
+// Reviewer's tests for make perf on an app that declares teams (Gas #57),
+// written from the design before the build. An app with teams refuses
 // unsigned Remote-* headers, so make perf puts a signing stand-in for the
 // gateway (perf/gateway) between k6 and the app, and starts the app with
-// the tenancy settings. An app without tenancy runs exactly as before, and
+// the teams settings. An app without teams runs exactly as before, and
 // a stand-in that cannot run makes the run inconclusive, never a pass or a
 // fail.
 
@@ -22,7 +22,7 @@ import (
 // standIn is the stand-in's package, as the design names it.
 const standIn = "perf/gateway"
 
-// tenanted declares tenancy in the copy's app.yaml, as the workspaces
+// tenanted declares teams in the copy's app.yaml, as the teams
 // recipe does. The fake app does not read it; the script must.
 func (r *repo) tenanted() {
 	r.t.Helper()
@@ -31,26 +31,46 @@ func (r *repo) tenanted() {
 	must(r.t, err)
 	s := string(b)
 	if declaresTenancy(s) {
-		// An app that already declares tenancy, such as one built on the
-		// workspaces recipe, is run as it is.
+		// An app that already declares teams, such as one built on the
+		// teams recipe, is run as it is.
 		return
 	}
 	if !strings.Contains(s, "  - table: notes\n") {
-		r.t.Skip("app.yaml declares no notes table, so there is no starter table to keep apart for each workspace; an app with its own tables declares tenancy itself")
+		r.t.Skip("app.yaml declares no notes table, so there is no starter table to keep apart for each team; an app with its own tables declares teams itself")
 	}
 	if !strings.Contains(s, "\nrecords:\n") {
-		r.t.Fatal("app.yaml has no records: section to add tenancy before")
+		r.t.Fatal("app.yaml has no records: section to add teams before")
 	}
-	s = strings.Replace(s, "\nrecords:\n", "\ntenancy:\n  label: Workspace\nrecords:\n", 1)
-	s = strings.Replace(s, "  - table: notes\n", "  - table: notes\n    tenant: workspace\n", 1)
+	s = strings.Replace(s, "\nrecords:\n", "\nteams:\n  label: Team\nrecords:\n", 1)
+	s = strings.Replace(s, "  - table: notes\n", "  - table: notes\n    team: team\n", 1)
 	must(r.t, os.WriteFile(p, []byte(s), 0o644))
 	git(r.t, r.dir, "add", "-A")
-	git(r.t, r.dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "tenancy")
+	git(r.t, r.dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "teams")
 }
 
-// declaresTenancy reports whether app.yaml's text declares tenancy.
+var teamsDeclaration = regexp.MustCompile(`(?m)^(teams|tenancy):`)
+
+// declaresTenancy accepts the same declaration spellings as scripts/perf.sh.
 func declaresTenancy(appYAML string) bool {
-	return regexp.MustCompile(`(?m)^tenancy:`).MatchString(appYAML)
+	return teamsDeclaration.MatchString(appYAML)
+}
+
+func TestDeclaresTenancy(t *testing.T) {
+	for _, tc := range []struct {
+		name, yaml string
+		want       bool
+	}{
+		{"teams", "name: app\nteams:\n  label: Team\n", true},
+		{"legacy", "name: app\ntenancy:\n  label: Team\n", true},
+		{"comment", "name: app\n# teams:\n", false},
+		{"none", "name: app\n", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := declaresTenancy(tc.yaml); got != tc.want {
+				t.Errorf("declaresTenancy(%q) = %t, want %t", tc.yaml, got, tc.want)
+			}
+		})
+	}
 }
 
 func (r *repo) fakeFile(name string) string {
@@ -73,17 +93,17 @@ func usesStandIn(goLog string) bool {
 	return strings.Contains(goLog, standIn)
 }
 
-// An app without tenancy is measured as before: no stand-in is built or
-// run, k6 talks to the app directly, and the app gets no tenancy settings.
+// An app without teams is measured as before: no stand-in is built or
+// run, k6 talks to the app directly, and the app gets no teams settings.
 func TestPerfWithoutTenancyIsUnchanged(t *testing.T) {
 	r := newRepo(t)
 	if b, err := os.ReadFile(filepath.Join(r.dir, "app.yaml")); err == nil && declaresTenancy(string(b)) {
-		t.Skip("app.yaml declares tenancy, so there is no run without it to check")
+		t.Skip("app.yaml declares teams, so there is no run without it to check")
 	}
 	res := r.run()
 	r.expect(res, "pass")
 	if usesStandIn(r.goLog()) {
-		t.Errorf("an app without tenancy built or ran the stand-in:\n%s", r.goLog())
+		t.Errorf("an app without teams built or ran the stand-in:\n%s", r.goLog())
 	}
 	addr := strings.TrimSpace(r.fakeFile("server.addr"))
 	for _, b := range r.k6Bases() {
@@ -91,12 +111,12 @@ func TestPerfWithoutTenancyIsUnchanged(t *testing.T) {
 			t.Errorf("k6 was pointed at %s, not the app at %s", b, addr)
 		}
 	}
-	if env := r.fakeFile("server.env"); !strings.Contains(env, "GATEWAY_SENDS_TENANT=\n") {
-		t.Errorf("an app without tenancy was started with tenancy settings:\n%s", env)
+	if env := r.fakeFile("server.env"); !strings.Contains(env, "GATEWAY_SENDS_TEAM=\n") {
+		t.Errorf("an app without teams was started with teams settings:\n%s", env)
 	}
 }
 
-// An app with tenancy is started with the three settings, and k6 goes
+// An app with teams is started with the three settings, and k6 goes
 // through the stand-in rather than straight to the app.
 func TestPerfWithTenancyGoesThroughTheStandIn(t *testing.T) {
 	r := newRepo(t)
@@ -104,10 +124,10 @@ func TestPerfWithTenancyGoesThroughTheStandIn(t *testing.T) {
 	res := r.run()
 	r.expect(res, "pass")
 	if !usesStandIn(r.goLog()) {
-		t.Errorf("an app with tenancy did not build the stand-in %s:\n%s", standIn, r.goLog())
+		t.Errorf("an app with teams did not build the stand-in %s:\n%s", standIn, r.goLog())
 	}
 	env := r.fakeFile("server.env")
-	for _, want := range []string{"GATEWAY_SENDS_TENANT=true\n", "GATEWAY_ASSERTION=enforce\n"} {
+	for _, want := range []string{"GATEWAY_SENDS_TEAM=true\n", "GATEWAY_ASSERTION=enforce\n"} {
 		if !strings.Contains(env, want) {
 			t.Errorf("the app was not started with %q:\n%s", strings.TrimSpace(want), env)
 		}

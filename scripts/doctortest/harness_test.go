@@ -54,7 +54,7 @@ func TestMain(m *testing.M) {
 
 const fakeGo = `#!/bin/sh
 echo "go GOTOOLCHAIN=${GOTOOLCHAIN:-unset} $*" >> "$FAKE_DIR/calls.log"
-v="${FAKE_GO_VERSION:-go1.27.4}"
+v="${FAKE_GO_VERSION:-go1.27.5}"
 case "$*" in
   "env GOVERSION") echo "$v" ;;
   version) echo "go version $v ${FAKE_GO_PLATFORM:-darwin/arm64}" ;;

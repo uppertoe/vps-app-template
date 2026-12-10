@@ -35,6 +35,7 @@ lint:
 # Everything CI runs, on this computer: lint, the race tests, the generated
 # files, then gitleaks, the image, the locked-down probe and kitgate when
 # Docker is running, and kitmutate. scripts/ci.sh says what it skipped.
+# If local port 18080 is busy, use CI_SMOKE_HTTP_PORT=28080 make ci.
 ci:
 	scripts/ci.sh
 

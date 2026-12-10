@@ -8,6 +8,16 @@
 # minute or two, so set SKIP_MUTATE=1 to leave it out.
 set -euo pipefail
 
+# The published image stays on loopback. Only its local test port is configurable.
+smoke_http_port=${CI_SMOKE_HTTP_PORT-18080}
+if [[ "$smoke_http_port" =~ ^0*([1-9][0-9]{0,4})$ ]] && (( BASH_REMATCH[1] <= 65535 )); then
+  smoke_http_port=${BASH_REMATCH[1]}
+else
+  echo "CI_SMOKE_HTTP_PORT must be a decimal port between 1 and 65535" >&2
+  exit 1
+fi
+probe_url="http://127.0.0.1:$smoke_http_port"
+
 cd "$(dirname "$0")/.."
 
 KIT=github.com/uppertoe/vps-app-kit
@@ -80,15 +90,15 @@ if docker info >/dev/null 2>&1; then
     --security-opt no-new-privileges:true --memory 256m --pids-limit 128 \
     -v app-ci-data:/data -e PUBLIC_URL=https://app.example.org \
     ${tenancy[@]+"${tenancy[@]}"} \
-    -p 127.0.0.1:18080:8080 app:ci >/dev/null
+    -p "127.0.0.1:$smoke_http_port:8080" app:ci >/dev/null
   for _ in $(seq 1 30); do docker exec app-ci /app -healthcheck >/dev/null 2>&1 && break; sleep 1; done
   docker exec app-ci /app -healthcheck
   user="$(docker inspect -f '{{.Config.User}}' app-ci)"
   case "$user" in ""|0|root|0:*|root:*) echo "The image runs as root." >&2; exit 1 ;; esac
   code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
-  test "$(code http://127.0.0.1:18080/dev/identity)" = 404 || { echo "/dev/identity is served by the image." >&2; exit 1; }
+  test "$(code "$probe_url/dev/identity")" = 404 || { echo "/dev/identity is served by the image." >&2; exit 1; }
   for path in $(docker exec app-ci /app -routes | awk '$3 != "public" && $1 == "GET" && $2 !~ /[{]/ {print $2}'); do
-    got="$(code -H 'Remote-Email: x@example.org' -H 'Remote-Email: y@example.org' -H 'Remote-Groups: admin' "http://127.0.0.1:18080$path")"
+    got="$(code -H 'Remote-Email: x@example.org' -H 'Remote-Email: y@example.org' -H 'Remote-Groups: admin' "$probe_url$path")"
     test "$got" = 401 || { echo "GET $path with repeated identity headers answered $got" >&2; exit 1; }
   done
   docker rm -f app-ci >/dev/null

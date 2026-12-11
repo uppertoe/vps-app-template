@@ -1,0 +1,28 @@
+# The headless demonstration's manifest, read by the kit's manifest package
+# exactly as the web app's is. The kit's manifest still requires a subdomain
+# and a port, so a service with no site names them anyway; they are unused
+# until the kit's manifest learns that a service may have no site (see the
+# report, "separating the declaration from the routes").
+name: readings
+title: Readings service
+subdomain: readings
+port: 8080
+
+data_class: none
+health_attestation: compliance/health-attestation.md
+
+outbound: []
+
+# The one sender that may call the API. Its secret is READINGS_WEBHOOK_SECRET.
+webhooks:
+  - path: /v1/readings
+    from: The sensor gateway
+    purpose: Delivers one reading at a time
+
+roles: []
+records: []
+members: []
+
+libraries:
+  - module: gopkg.in/yaml.v3
+    purpose: Reads service.yaml

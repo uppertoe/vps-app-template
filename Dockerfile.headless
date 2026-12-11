@@ -1,0 +1,24 @@
+# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+
+# The headless service's image: the same pins and the same hardening as the
+# web app's Dockerfile, without the stylesheets, fonts, templates and brand
+# files. Build it with: docker build -f Dockerfile.headless .
+FROM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+ARG RELEASE_ID=
+RUN CGO_ENABLED=0 go build -trimpath \
+    -ldflags="-s -w -X github.com/uppertoe/vps-app-kit/release.ID=${RELEASE_ID}" \
+    -o /out/app ./cmd/headless
+RUN mkdir -p /data/snapshot && chown -R 65532:65532 /data && chmod -R 700 /data
+
+# The time-zone database is compiled into the binary (the kit's wallclock
+# package imports time/tzdata), so the image carries no zoneinfo file.
+FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
+COPY --from=build /out/app /app
+COPY --from=build --chown=65532:65532 /data /data
+ENV SQLITE_PATH=/data/app.db SNAPSHOT_PATH=/data/snapshot/app.db HEARTBEAT_PATH=/tmp/heartbeat
+USER nonroot:nonroot
+ENTRYPOINT ["/app"]

@@ -204,6 +204,7 @@ if [[ -d testdata ]]; then
   find testdata -mindepth 1 -maxdepth 1 ! -name dev-signing-keys.pub -exec rm -rf {} +
 fi
 rm -rf docs/design-note.md template-docs .github/workflows/template-selftest.yml
+rm -f capabilities.yaml
 # The template's promise that apps on a version 1 pack, or on their own
 # palette, render as before: tests of the template's own output, not the app's.
 rm -rf brand/v1_golden_test.go brand/golden_cases_test.go brand/testdata/v1 internal/web/v1_golden_test.go internal/web/testdata/v1

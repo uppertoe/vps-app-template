@@ -13,6 +13,7 @@ fail() { echo "check-init-testdata: $*" >&2; exit 1; }
 
 key=testdata/dev-signing-keys.pub
 [[ -f "$root/$key" ]] || fail "the template has no $key to keep"
+[[ -f "$root/capabilities.yaml" ]] || fail "the template has no capability manifest to remove"
 
 app="$work/app"
 mkdir "$app"
@@ -24,6 +25,7 @@ mkdir "$app"
   || { tail -40 "$work/init.log" >&2; fail "init.sh failed"; }
 
 cd "$app"
+[[ ! -e capabilities.yaml ]] || fail "init.sh left the template's capability manifest in the app"
 [[ -f "$key" ]] || fail "init.sh removed $key, which the workspaces recipe tells make run to use"
 cmp -s "$root/$key" "$key" || fail "init.sh changed $key"
 left="$(find testdata -mindepth 1 ! -path "$key" | sort)"

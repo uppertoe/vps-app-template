@@ -1,0 +1,44 @@
+schema: 1
+component: Gas
+slug: gas
+
+capabilities:
+  - id: gas.starter-app
+    name: Go and SQLite application starter
+    kind: capability
+    summary: Start a server-rendered Go app with typed route access, a SQLite store and a sample notes workflow.
+    aka: [app template, starter app, server-rendered app, sample notes]
+    code: [cmd/server, internal/web, internal/store]
+    tests:
+      - internal/web/web_test.go
+      - internal/web/access_matrix_test.go
+      - internal/store/store_test.go
+      - internal/store/migrations_test.go
+    docs: [README.md, docs/CONVENTIONS.md]
+
+  - id: gas.server-app-bundle
+    name: Scaffold server app bundle
+    kind: capability
+    summary: Generate the starter app's route snippet and deployment declaration alongside its Compose bundle for a Machine server.
+    aka: [app image, compose bundle, route generation, deployment declaration]
+    code: [Makefile, deploy/apps/starterapp, deploy/declaration.json]
+    tests: [testdata/check-deploy-bundle.sh]
+    docs: [docs/DEPLOYING.md]
+
+  - id: gas.standalone-app
+    name: Standalone application profile
+    kind: capability
+    summary: Run a generated app on a Linux Docker host behind Caddy and Authelia with its generated routes.
+    aka: [standalone profile, run without Backbar, portable app]
+    code: [deploy/standalone]
+    tests: [scripts/standalone-check.sh]
+    docs: [docs/STANDALONE.md]
+
+  - id: gas.app-brand-styles
+    name: Application brand styles
+    kind: capability
+    summary: Generate an app's brand CSS from its local palette or a selected organisation brand pack.
+    aka: [brand palette, brand pack, application colours]
+    code: [brand]
+    tests: [brand/palette_test.go, brand/pack_test.go, brand/v1_golden_test.go, brand/v2_test.go]
+    docs: [docs/DESIGN.md]
